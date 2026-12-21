@@ -695,6 +695,7 @@ function bindPointer(){
     }
   }
   function up(ev){
+    if(typeof window !== 'undefined'){ window.__v3dups = (window.__v3dups || 0) + 1; }
     pts.delete(ev.pointerId);
     if(pts.size) return;
     if(mode === 'drag' && dragId){
