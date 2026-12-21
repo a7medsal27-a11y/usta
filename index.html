@@ -463,7 +463,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
 var APP_VERSION = '1.7.2';
-var BUILD = 'b';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var BUILD = 'c';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -4098,8 +4098,8 @@ function aiFailFrom(tries){
   var busy = any(['500', '502', '503', '504', 'شبكة']);
   var all404 = codes.length > 0 && codes.every(function(c){ return c === '404'; });
   var msg;
-  if(quota) msg = 'وصلت لحد الاستخدام المجاني دلوقتي. جرّب بعد شوية، والحد بيرجع الساعة 10 الصبح بتوقيتنا.';
-  else if(busy) msg = 'جوجل مشغول دلوقتي على كل الموديلات. جرّب تاني بعد دقيقة.';
+  if(quota) msg = 'وصلت لحد الاستخدام المجاني دلوقتي. جرّب بعد شوية.';
+  else if(busy) msg = 'السيرفر مشغول دلوقتي على كل الموديلات. جرّب تاني بعد دقيقة.';
   else if(all404) msg = 'المساعد مش متاح دلوقتي. جرّب بعد شوية.';
   else msg = 'المساعد مردّش. جرّب تاني بعد شوية.';
   return {ok: false, busy: (quota || busy), msg: msg, detail: aiDetail(tries)};
