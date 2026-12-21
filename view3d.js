@@ -611,24 +611,33 @@ export function setWalk(on){
       const cx = (x0 + x1) / 2, cz = (y0 + y1) / 2;
       const door = (S.job.symbols || []).filter(function(s){ return DOOR_KINDS[s.kind]; })[0] || null;
       const dxp = door ? num(door.x) : cx, dzp = door ? num(door.y) : y0;
-      /* نقف جوّه الغرفة على الباب ووشّنا على باقي الغرفة */
-      let ux = cx - dxp, uz = cz - dzp;
-      const len = Math.hypot(ux, uz) || 1;
-      ux = ux / len; uz = uz / len;
-      let px = dxp + ux * 1.0, pz = dzp + uz * 1.0;
+      /* نتجاه الحيط اللي فيه الباب وندخل جوّه */
+      let nx = 0, nz = 1;
+      if(dzp - y0 <= Math.min(dxp - x0, x1 - dxp, y1 - dzp)){ nx = 0; nz = 1; }
+      else if(y1 - dzp <= Math.min(dxp - x0, x1 - dxp)){ nx = 0; nz = -1; }
+      else if(dxp - x0 <= x1 - dxp){ nx = 1; nz = 0; }
+      else { nx = -1; nz = 0; }
+      let px = dxp + nx * 1.0, pz = dzp + nz * 1.0;
       px = Math.min(Math.max(px, x0 + 0.35), x1 - 0.35);
       pz = Math.min(Math.max(pz, y0 + 0.35), y1 - 0.35);
+      /* نبص على نصّ الحيطة اللي قصادنا */
+      let tx, tz;
+      if(nz !== 0){ tx = cx; tz = (nz > 0 ? y1 : y0); }
+      else { tx = (nx > 0 ? x1 : x0); tz = cz; }
+      let vx = tx - px, vz = tz - pz;
+      let vlen = Math.hypot(vx, vz) || 1;
+      vx = vx / vlen; vz = vz / vlen;
       for(let tries = 0; tries < 10; tries++){
         let clash = false;
         S.fixtures.forEach(function(f){
           if(Math.hypot(f.obj.position.x - px, f.obj.position.z - pz) < 0.5) clash = true;
         });
         if(!clash) break;
-        px = Math.min(Math.max(px + ux * 0.25, x0 + 0.35), x1 - 0.35);
-        pz = Math.min(Math.max(pz + uz * 0.25, y0 + 0.35), y1 - 0.35);
+        px = Math.min(Math.max(px + vx * 0.25, x0 + 0.35), x1 - 0.35);
+        pz = Math.min(Math.max(pz + vz * 0.25, y0 + 0.35), y1 - 0.35);
       }
       S.pos.set(px, S.eye, pz);
-      S.yaw = Math.atan2(ux, uz);
+      S.yaw = Math.atan2(vx, vz);
       S.pitch = -0.30;
     } else if(b){
       S.pos.set((b.x0 + b.x1) / 2, S.eye, (b.y0 + b.y1) / 2);
