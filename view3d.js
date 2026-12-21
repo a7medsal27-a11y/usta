@@ -319,6 +319,7 @@ export function mount(host, job, SYMS, cb){
     cam: {theta: -1.0, phi: 0.98, r: 8, target: new THREE.Vector3()}
   };
   S = st;
+  window.__v3d = st;   /* مقبض للتشخيص */
 
   buildScene();
   fitCamera();   /* دايمًا نبدأ بتأطير كامل للمخطط، مش بكاميرا قديمة محفوظة */
