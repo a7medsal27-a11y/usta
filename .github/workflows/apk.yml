@@ -1,0 +1,30 @@
+name: apk
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/apk.yml'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: build apk
+        env:
+          USTA_KEYSTORE_B64: ${{ secrets.USTA_KEYSTORE_B64 }}
+          USTA_KEYSTORE_PASS: ${{ secrets.USTA_KEYSTORE_PASS }}
+          USTA_KEY_PASS: ${{ secrets.USTA_KEY_PASS }}
+          USTA_KEY_ALIAS: ${{ secrets.USTA_KEY_ALIAS }}
+          USTA_VERSION_CODE: '1'
+          USTA_VERSION_NAME: '1.8.0'
+        run: bash android/ci-build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: usta-apk
+          path: android/out/usta.apk
