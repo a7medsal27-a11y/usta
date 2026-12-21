@@ -151,7 +151,7 @@ function floorLabel(txt, w, d){
   c = cv.getContext('2d');
   c.font = 'bold ' + fs + 'px Tahoma, Arial, sans-serif';
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillStyle = 'rgba(15,107,70,0.17)';
+  c.fillStyle = 'rgba(15,107,70,0.34)';
   c.fillText(txt, cv.width / 2, cv.height / 2);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;

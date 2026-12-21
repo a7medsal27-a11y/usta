@@ -1,5 +1,5 @@
 /* أسطى — service worker: يخلي التطبيق يفتح من غير نت */
-var CACHE = 'usta-v1.8.3';
+var CACHE = 'usta-v1.8.3b';
 
 /* كل الملفات الأساسية + ملفات الـ3D والموديلات، عشان تشتغل من غير نت من أول مرة */
 var BASE = [
@@ -68,6 +68,20 @@ self.addEventListener('fetch', function(e){
       }).catch(function(){
         return caches.match('./index.html').then(function(r){ return r || caches.match('./'); });
       })
+    );
+    return;
+  }
+
+  /* ملف الـ3D بيتغير من غير ما اسمه يتغير — بنجيبه من الشبكة الأول */
+  if(/\/view3d\.js$/.test(url.pathname)){
+    e.respondWith(
+      fetch(new Request(req.url, { cache: 'reload', credentials: 'same-origin' })).then(function(res){
+        if(res && res.ok){
+          var copy = res.clone();
+          e.waitUntil(caches.open(CACHE).then(function(c){ return c.put(req, copy); }));
+        }
+        return res;
+      }).catch(function(){ return caches.match(req).then(function(r){ return r || caches.match('./view3d.js'); }); })
     );
     return;
   }
