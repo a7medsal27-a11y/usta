@@ -226,7 +226,7 @@ function buildRoom(job, room, group, mats, SYMS){
   group.add(floor);
 
   const gw = Math.max(1, Math.round(num(room.w) / 0.5)), gd = Math.max(1, Math.round(num(room.d) / 0.5));
-  const grid = new THREE.GridHelper(Math.max(num(room.w), num(room.d)) , Math.max(gw, gd), 0xdcd4c2, 0xe4ddcd);
+  const grid = new THREE.GridHelper(Math.max(num(room.w), num(room.d)) , Math.max(gw, gd), 0xc9bda3, 0xdcd2bc);
   grid.position.set((x0 + x1) / 2, 0.006, (y0 + y1) / 2);
   grid.scale.z = num(room.d) / Math.max(num(room.w), num(room.d));
   group.add(grid);
@@ -258,6 +258,12 @@ function buildRoom(job, room, group, mats, SYMS){
         group.add(cap);
       }
     }
+    /* وزرة خضرا على أرض الحيطة — تبيّن الحيطة من الأرض */
+    const sk = wallBox(sd.axis === 'x' ? (sd.a1 - sd.a0) : 0.025, 0.055, sd.axis === 'x' ? 0.025 : (sd.a1 - sd.a0), mats.cap);
+    sk.position.set(sd.axis === 'x' ? (sd.a0 + sd.a1) / 2 : sd.fixed, 0.03, sd.axis === 'x' ? sd.fixed : (sd.a0 + sd.a1) / 2);
+    sk.userData.n = OUT_N[i];
+    sk.userData.c = roomC;
+    group.add(sk);
     let cur = sd.a0;
     list.forEach(function(o){
       put(cur, o.a, 0, H);
@@ -295,8 +301,8 @@ export function mount(host, job, SYMS, cb){
   const d2 = new THREE.DirectionalLight(0xe8f0ff, 0.42); d2.position.set(-6, 7, -5); scene.add(d2);
 
   const mats = {
-    wall: new THREE.MeshStandardMaterial({color: 0xfbf8f1, roughness: 0.96, metalness: 0, side: THREE.DoubleSide}),
-    floor: new THREE.MeshStandardMaterial({color: 0xe9e0cd, roughness: 1, metalness: 0}),
+    wall: new THREE.MeshStandardMaterial({color: 0xfdfaf4, roughness: 0.96, metalness: 0, side: THREE.DoubleSide}),
+    floor: new THREE.MeshStandardMaterial({color: 0xf0e8d6, roughness: 1, metalness: 0}),
     cap: new THREE.MeshStandardMaterial({color: 0x0f6b46, roughness: 0.75, metalness: 0})
   };
 
@@ -595,11 +601,32 @@ export function setWalk(on){
   if(!S) return;
   S.walk = !!on;
   if(S.walk){
+    const r = (S.job.rooms || [])[0] || null;
     const b = bounds();
-    if(b){
-      S.pos.set((b.x0 + b.x1) / 2, S.eye, Math.min(b.y1 - 0.3, b.y0 + (b.y1 - b.y0) * 0.9));
+    if(r){
+      const x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+      const cx = (x0 + x1) / 2, cz = (y0 + y1) / 2;
+      /* نقف في نص الغرفة بعيد عن أي قطعة، ووشّنا على باب الغرفة */
+      let px = cx, pz = cz;
+      const door = (S.job.symbols || []).filter(function(s){ return DOOR_KINDS[s.kind]; })[0] || null;
+      const doorX = door ? num(door.x) : cx;
+      for(let tries = 0; tries < 12; tries++){
+        let clash = false;
+        S.fixtures.forEach(function(f){
+          const d = Math.hypot(f.obj.position.x - px, f.obj.position.z - pz);
+          if(d < 0.55) clash = true;
+        });
+        if(!clash) break;
+        px = Math.min(Math.max(doorX, x0 + 0.4), x1 - 0.4);
+        pz = Math.min(y1 - 0.45, pz + 0.25);
+      }
+      S.pos.set(px, S.eye, pz);
+      S.yaw = Math.atan2(doorX - px, (y0 + 0.2) - pz);
+      S.pitch = -0.05;
+    } else if(b){
+      S.pos.set((b.x0 + b.x1) / 2, S.eye, (b.y0 + b.y1) / 2);
+      S.yaw = Math.PI; S.pitch = -0.06;
     }
-    S.yaw = Math.PI; S.pitch = -0.06;
   }
   updateCam();
 }
@@ -608,8 +635,18 @@ export function walkStep(dir){
   if(!S || !S.walk) return;
   const step = 0.30;
   const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
-  if(dir === 'f'){ S.pos.x += fx * step; S.pos.z += fz * step; }
-  else { S.pos.x -= fx * step; S.pos.z -= fz * step; }
+  const r = (S.job.rooms || [])[0] || null;
+  let nx = S.pos.x + (dir === 'f' ? fx * step : -fx * step);
+  let nz = S.pos.z + (dir === 'f' ? fz * step : -fz * step);
+  if(r){
+    /* الحيطة سد: مش بنعدّيها ولا بنخرج من الغرفة */
+    const x0 = num(r.x) + 0.28, y0 = num(r.y) + 0.28;
+    const x1 = num(r.x) + num(r.w) - 0.28, y1 = num(r.y) + num(r.d) - 0.28;
+    nx = Math.min(Math.max(nx, x0), Math.max(x0, x1));
+    nz = Math.min(Math.max(nz, y0), Math.max(y0, y1));
+  }
+  S.pos.x = nx;
+  S.pos.z = nz;
   S.pos.y = S.eye;
   updateCam();
 }
@@ -758,30 +795,59 @@ function bindPointer(){
 }
 
 /* ---------------------------- أوامر ---------------------------- */
+function clearSelMark(){
+  const st = S;
+  if(!st) return;
+  if(st.selMark && st.selMark.parent) st.selMark.parent.remove(st.selMark);
+  st.selMark = null;
+  if(st.selWall && st.selWall.parent) st.selWall.parent.remove(st.selWall);
+  st.selWall = null;
+}
+
 export function select(id){
   if(!S) return;
   S.sel = id || null;
-  S.fixtures.forEach(function(f){
-    if(!f.mesh) return;
-    const on = f.id === S.sel;
-    f.mesh.traverse(function(o){
-      if(!o.isMesh || !o.material) return;
-      if(!o.userData.base) o.userData.base = o.material;
-      if(on){
-        if(!o.userData.hl){
-          o.userData.hl = new THREE.MeshStandardMaterial({color: 0x7c3aed, roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide});
-        }
-        o.material = o.userData.hl;
-      } else {
-        o.material = o.userData.base;
-      }
-    });
-  });
+  clearSelMark();
+  const rec = S.sel ? S.byId[S.sel] : null;
+  if(rec && rec.obj){
+    const want = effSize(rec.sym, S.SYMS);
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(Math.max(want.w, want.h) * 0.5, Math.max(want.w, want.h) * 0.5 + 0.04, 28),
+      new THREE.MeshBasicMaterial({color: 0x0f6b46, side: THREE.DoubleSide}));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.014;
+    g.add(ring);
+    const hh = 0.95;
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(want.w + 0.05, hh, want.h + 0.05)),
+      new THREE.LineBasicMaterial({color: 0x0f6b46, transparent: true, opacity: 0.95})
+    );
+    edges.position.y = hh / 2;
+    g.add(edges);
+    rec.obj.add(g);
+    S.selMark = g;
+
+    const w = nearestWall(num(rec.sym.x), num(rec.sym.y));
+    const room = roomOf(num(rec.sym.x), num(rec.sym.y));
+    if(w && room){
+      const x0 = num(room.x), y0 = num(room.y), x1 = x0 + num(room.w), y1 = y0 + num(room.d);
+      const T = 0.03;
+      let bw = 0, bd = 0, px = 0, pz = 0;
+      if(w.side === 0){ bw = x1 - x0; bd = T; px = (x0 + x1) / 2; pz = y0; }
+      else if(w.side === 1){ bw = x1 - x0; bd = T; px = (x0 + x1) / 2; pz = y1; }
+      else if(w.side === 2){ bw = T; bd = y1 - y0; px = x0; pz = (y0 + y1) / 2; }
+      else { bw = T; bd = y1 - y0; px = x1; pz = (y0 + y1) / 2; }
+      const line = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.035, bd),
+        new THREE.MeshBasicMaterial({color: 0x0f6b46}));
+      line.position.set(px, 0.02, pz);
+      S.wallsG.add(line);
+      S.selWall = line;
+    }
+  }
   S.dirty = true;
   if(S.cb.onSelect) S.cb.onSelect(S.sel);
 }
 
-/* القطعة المختارة تروح للنقطة اللي دُست عليها — دوسة واحدة على الحيطة أو الأرض */
 export function placeSelectedAt(p){
   if(!S || !S.sel || !p) return false;
   const st = S, rec = st.byId[st.sel];

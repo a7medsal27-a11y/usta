@@ -442,7 +442,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 'use strict';
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
-var APP_VERSION = '1.5.0';
+var APP_VERSION = '1.5.1';
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -525,6 +525,43 @@ function fmtTime(ts){ var d=new Date(ts); return d.getDate()+' '+MONTHS[d.getMon
 function toast(msg){ var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(t._h); t._h=setTimeout(function(){ t.classList.remove('show'); },2600); }
 function job(id){ return DB.jobs.filter(function(j){ return j.id===id; })[0]; }
+
+/* ===== كل مكان ليه باب وشباك تلقائي ===== */
+var FIX_WALL = {toilet:1, sink:1, heater:1, ksink:1};
+var DOOR_KINDS2 = {door:1, dooropen:1};
+var WIN_KINDS2 = {window:1, windowopen:1};
+
+function roomNearSymbol(j, r, kinds){
+  var x0=num(r.x), y0=num(r.y), x1=x0+num(r.w), y1=y0+num(r.d);
+  return (j.symbols||[]).some(function(s){
+    if(!kinds[s.kind]) return false;
+    var x=num(s.x), y=num(s.y);
+    if(x < x0-0.7 || x > x1+0.7 || y < y0-0.7 || y > y1+0.7) return false;
+    return Math.abs(x-x0) <= 0.7 || Math.abs(x-x1) <= 0.7 || Math.abs(y-y0) <= 0.7 || Math.abs(y-y1) <= 0.7;
+  });
+}
+function ensureRoomOpenings(j){
+  if(!j) return false;
+  if(!j.rooms) j.rooms = [];
+  if(!j.symbols) j.symbols = [];
+  if(!j.rooms.length) return false;
+  var changed = false;
+  j.rooms.forEach(function(r){
+    var x0=num(r.x), y0=num(r.y), w=num(r.w), d=num(r.d);
+    if(!roomNearSymbol(j, r, DOOR_KINDS2)){
+      var dx = x0 + Math.min(Math.max(w * 0.72, 0.55), Math.max(w - 0.55, 0.55));
+      j.symbols.push({id:uid(), kind:'door', x:Math.round(dx*100)/100, y:Math.round(y0*100)/100, r:0, w:0.9, h:0.9, sc:1, auto:1});
+      changed = true;
+    }
+    if(!roomNearSymbol(j, r, WIN_KINDS2)){
+      var wx = x0 + w/2;
+      j.symbols.push({id:uid(), kind:'window', x:Math.round(wx*100)/100, y:Math.round((y0+d)*100)/100, r:0, w:1.2, h:0.2, sc:1, auto:1});
+      changed = true;
+    }
+  });
+  return changed;
+}
+
 function normJob(j){
   if(!j.rooms) j.rooms=[];
   if(!j.symbols) j.symbols=[];
@@ -534,6 +571,7 @@ function normJob(j){
   if(!j.trade) j.trade = (DB && DB.profile && DB.profile.trade) || 'سباكة';
   if(j.done===undefined) j.done = false;
   if(j.price===undefined) j.price = 0;
+  ensureRoomOpenings(j);
   return j;
 }
 function jobPaid(j){
@@ -1507,6 +1545,7 @@ function addRoom(e, id){
   var eh = numMsg('الارتفاع', h); if(eh) return failForm(f, f.h, eh);
   clearFormErrs(f);
   j.rooms.push({id:uid(), name:name, w:w, d:d, h:h, x:nextRoomX(j), y:0});
+  ensureRoomOpenings(j);
   saveNow(); toast('المكان اتضاف'); render(); return false;
 }
 function nextRoomX(j){
@@ -2586,6 +2625,21 @@ function open3DLayouts(){
   document.body.appendChild(d);
 }
 
+function nearestSideOf(r, x, y){
+  var x0=num(r.x), y0=num(r.y), x1=x0+num(r.w), y1=y0+num(r.d);
+  var d=[Math.abs(y-y0), Math.abs(y-y1), Math.abs(x-x0), Math.abs(x-x1)];
+  var i=0; for(var k=1;k<4;k++){ if(d[k] < d[i]) i = k; }
+  return i;
+}
+function snapToWall(r, kind, x, y){
+  if(!FIX_WALL[kind]) return {x:x, y:y};
+  var x0=num(r.x), y0=num(r.y), x1=x0+num(r.w), y1=y0+num(r.d);
+  var s=nearestSideOf(r, x, y);
+  if(s===0) return {x:Math.min(Math.max(x,x0+0.25),x1-0.25), y:y0};
+  if(s===1) return {x:Math.min(Math.max(x,x0+0.25),x1-0.25), y:y1};
+  if(s===2) return {x:x0, y:Math.min(Math.max(y,y0+0.25),y1-0.25)};
+  return {x:x1, y:Math.min(Math.max(y,y0+0.25),y1-0.25)};
+}
 function applyLayout(lid){
   closeSheet('v3dlay');
   var j = V3D_JOB, L = null;
@@ -2593,10 +2647,49 @@ function applyLayout(lid){
   if(!j || !L) return;
   var room = (j.rooms || [])[0];
   if(!room){ toast('ضيف مكان في المخطط الأول'); return; }
-  var maxX = num(room.x) + num(room.w), maxY = num(room.y) + num(room.d);
+  ensureRoomOpenings(j);
+  var x0=num(room.x), y0=num(room.y), x1=x0+num(room.w), y1=y0+num(room.d);
+  var placed = [];
+  var doors = (j.symbols || []).filter(function(s){ return DOOR_KINDS2[s.kind]; })
+    .map(function(s){ return {x:num(s.x), y:num(s.y), r:1.0}; });
+  function free(p, rad, onWall){
+    var i, q;
+    for(i=0;i<placed.length;i++){
+      q = placed[i];
+      if(Math.hypot(q.x-p.x, q.y-p.y) < q.r + rad + 0.06) return false;
+    }
+    for(i=0;i<doors.length;i++){
+      q = doors[i];
+      if(Math.hypot(q.x-p.x, q.y-p.y) < q.r + rad) return false;
+    }
+    if(!onWall){
+      if(p.x < x0+rad || p.x > x1-rad) return false;
+      if(p.y < y0+rad || p.y > y1-rad) return false;
+    }
+    return true;
+  }
   j.symbols = (j.symbols || []).filter(function(s){ return !FIX_KINDS[s.kind]; });
   L.items.forEach(function(it){
-    j.symbols.push({id:uid(), kind:it.k, x:Math.min(it.x, maxX - 0.06), y:Math.min(it.y, maxY - 0.06), r:0, k:1});
+    var d = SYMS[it.k] || {w:0.5,h:0.5};
+    var rad = Math.max(num(d.w), num(d.h)) / 2;
+    var onWall = !!FIX_WALL[it.k];
+    var bx = Math.min(Math.max(x0 + it.x, x0 + 0.2), x1 - 0.2);
+    var by = Math.min(Math.max(y0 + it.y, y0 + 0.2), y1 - 0.2);
+    var p = snapToWall(room, it.k, bx, by);
+    var best = free(p, rad, onWall) ? p : null;
+    if(!best){
+      for(var step = 0.1; step <= Math.max(num(room.w), num(room.d)); step += 0.1){
+        var cands = onWall
+          ? [snapToWall(room, it.k, p.x + step, p.y), snapToWall(room, it.k, p.x - step, p.y),
+             snapToWall(room, it.k, p.x, p.y + step), snapToWall(room, it.k, p.x, p.y - step)]
+          : [{x:p.x+step,y:p.y},{x:p.x-step,y:p.y},{x:p.x,y:p.y+step},{x:p.x,y:p.y-step}];
+        for(var c=0;c<cands.length;c++){ if(free(cands[c], rad, onWall)){ best = cands[c]; break; } }
+        if(best) break;
+      }
+    }
+    if(!best) best = p;
+    placed.push({x:best.x, y:best.y, r:rad});
+    j.symbols.push({id:uid(), kind:it.k, x:Math.round(best.x*100)/100, y:Math.round(best.y*100)/100, r:0, k:1});
   });
   saveNow();
   if(V3D){ V3D.buildScene(); V3D.fitCamera(); }
