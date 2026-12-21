@@ -619,7 +619,7 @@ function bindPointer(){
   const st = S;
   const el = st.renderer.domElement;
   const pts = new Map();
-  let mode = null, last = null, pinch0 = 0, r0 = 0, dragId = null, dragOff = null, moved = 0;
+  let mode = null, last = null, pinch0 = 0, r0 = 0, dragId = null, dragOff = null, moved = 0, tapWasSel = false;
 
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -662,6 +662,7 @@ function bindPointer(){
       if(!st.walk){
         const f = hitFixture(ev);
         if(f){
+          tapWasSel = (st.sel === f.id);
           select(f.id);
           dragId = f.id;
           const fp = floorPoint(ev);
@@ -721,6 +722,7 @@ function bindPointer(){
     pts.delete(ev.pointerId);
     if(pts.size) return;
     if(mode === 'drag' && dragId){
+      if(moved < 8 && tapWasSel){ select(null); }
       const rec = st.byId[dragId];
       if(rec){
         if(WALL_KINDS[rec.kind]){
@@ -741,8 +743,8 @@ function bindPointer(){
       if(f){
         select(st.sel === f.id ? null : f.id);
       } else if(st.sel){
-        const p = wallPoint(ev) || floorPoint(ev);
-        if(p) placeSelectedAt(p);
+        const wp = wallPoint(ev);
+        if(wp) placeSelectedAt(wp); else select(null);
       } else {
         select(null);
       }
