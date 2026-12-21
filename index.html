@@ -221,6 +221,10 @@ audio{width:100%;margin-top:8px}
   display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .mode h3{margin:0;font-size:16px}
 .mode p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+#ar-state{text-align:start;line-height:1.6}
+#ar-state b{display:block;font-weight:800;font-size:14.5px;margin-bottom:4px}
+#ar-state.alert{background:#fff3f1;border:1px solid #f2c4bd;border-radius:12px;padding:9px 11px;margin-top:6px}
+#ar-state.alert .alt{display:block;margin-top:5px;font-weight:700;color:#2f6b46}
 .mode.off{opacity:.55}
 .planwrap{position:relative;background-color:#fcfbf7;border:1px solid var(--line);border-radius:14px;
   overflow:hidden;height:46vh;touch-action:none;
@@ -463,7 +467,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
 var APP_VERSION = '1.8.0';
-var BUILD = 'b';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var BUILD = 'c';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -1693,7 +1697,7 @@ function viewMeasure(id){
 function setArState(ok, msg, html){
   var el = document.getElementById('ar-state');
   if(!el) return;
-  if(html) el.innerHTML = html; else el.textContent = msg;
+  if(html){ el.innerHTML = html; el.classList.add('alert'); } else { el.textContent = msg; el.classList.remove('alert'); }
   el.style.color = ok ? 'var(--brand-dark)' : 'var(--danger)';
 }
 function fillDim(which, val){
@@ -1721,8 +1725,8 @@ function arReasonText(reason){
   return 'مش قادر أتأكد من دعم الكاميرا على الجهاز ده. استخدم قياس بالصورة أو إدخال يدوي.';
 }
 function arAlertHtml(reason){
-  return '<b>القياس بالكاميرا مش متاح على الجهاز ده</b><br>' + arReasonText(reason) +
-    '<br><span style="opacity:.8">القياس بالصورة والإدخال اليدوي شغالين عادي تحت.</span>';
+  return '<b>القياس بالكاميرا مش متاح على الجهاز ده</b>' + arReasonText(reason) +
+    '<span class="alt">الحل: قياس بالصورة أو إدخال يدوي — الاتنين شغالين تحت.</span>';
 }
 function arErrText(err){
   var n = (err && err.name) || '';
