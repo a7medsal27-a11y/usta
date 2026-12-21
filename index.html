@@ -472,8 +472,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.9.1';
-var BUILD = 'b';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.9.2';
+var BUILD = 'c';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -1671,7 +1671,9 @@ function saveRoomEdit(e, id, rid){
     note = ' — الأرض وقفت المقاس عند ' + m2(w) + ' × ' + m2(d) + ' م';
   }
   var hitRoom = roomClashAt(j, r.id, num(r.x), num(r.y), w, d);
-  if(hitRoom){ toast(clashMsg(hitRoom.name || 'مكان تاني')); return false; }
+  if(hitRoom && overlapArea(j, r.id, num(r.x), num(r.y), w, d) > overlapArea(j, r.id, num(r.x), num(r.y), num(r.w), num(r.d)) + 0.001){
+    toast(clashMsg(hitRoom.name || 'مكان تاني')); return false;
+  }
   r.name = name; r.w = w; r.d = d; r.h = h;   /* المكان في المخطط (x/y) زي ما هو */
   saveNow(); closeRoomEdit(); toast('المكان اتعدل' + note); render();
   return false;
@@ -2928,6 +2930,17 @@ function roomClashName(j, r){
   return hit ? (hit.name || 'مكان تاني') : '';
 }
 function clashMsg(name){ return 'المكان ده داخل في «' + name + '» — حرّكه أو صغّره'; }
+/* قد إيه المكان داخل في الأماكن التانية — عشان نقدر نصلّح تداخل قديم بالتحريك */
+function overlapArea(j, rid, x, y, w, d){
+  var tot = 0;
+  (j.rooms||[]).forEach(function(r){
+    if(r.id === rid) return;
+    var ox = Math.min(x + w, num(r.x) + num(r.w)) - Math.max(x, num(r.x));
+    var oy = Math.min(y + d, num(r.y) + num(r.d)) - Math.max(y, num(r.y));
+    if(ox > 0.02 && oy > 0.02) tot += ox * oy;
+  });
+  return tot;
+}
 /* مساحة الأرضية الحقيقية: المكان المتداخل ما بيتحسبش مرتين */
 function unionFloorArea(rooms){
   var rs = (rooms||[]).map(function(r){ return {x:num(r.x), y:num(r.y), w:num(r.w), d:num(r.d)}; })
@@ -3985,7 +3998,9 @@ function roomStep(dx, dy){
     else { toast('وصلت لحد الأرض — المكان مش هيدخل أكتر'); return; }
   }
   var hitRoom = roomClashAt(j, r.id, nx, ny, num(r.w), num(r.d));
-  if(hitRoom){ toast(clashMsg(hitRoom.name || 'مكان تاني')); return; }
+  if(hitRoom && overlapArea(j, r.id, nx, ny, num(r.w), num(r.d)) > overlapArea(j, r.id, num(r.x), num(r.y), num(r.w), num(r.d)) + 0.001){
+    toast(clashMsg(hitRoom.name || 'مكان تاني')); return;
+  }
   PLAN.undo = {id:r.id, x:num(r.x), y:num(r.y)};
   r.x = nx; r.y = ny;
   saveNow(); redrawRooms(); renderRoomPad();
@@ -4054,9 +4069,12 @@ function onPlanMove(ev){
     var nx = Math.round((PLAN.drag.ox + (pw.x - PLAN.drag.px))*10)/10;
     var ny = Math.round((PLAN.drag.oy + (pw.y - PLAN.drag.py))*10)/10;
     var cName = '';
+    var curOv = overlapArea(jr, rr.id, num(rr.x), num(rr.y), num(rr.w), num(rr.d));
     var freeAt = function(x, y){
       var h2 = roomClashAt(jr, rr.id, x, y, num(rr.w), num(rr.d));
-      if(h2){ cName = h2.name || 'مكان تاني'; return false; }
+      if(h2 && overlapArea(jr, rr.id, x, y, num(rr.w), num(rr.d)) > curOv + 0.001){
+        cName = h2.name || 'مكان تاني'; return false;
+      }
       return true;
     };
     if(rectInLand(jr, nx, ny, num(rr.w), num(rr.d)) && freeAt(nx, ny)){
