@@ -2340,8 +2340,9 @@ function symArt(kind, w, h, sw){
   if(kind === 'toilet'){
     /* التواليت: التانك على الحيطة + الحوض المدوّر قدامه */
     var tank = Math.min(h*0.32, w*0.55);
-    var by = -h/2 + tank + (h - tank)*0.5;
-    var rx = w*0.44, ry = (h - tank)*0.46;
+    var zone = h - tank;
+    var rx = w*0.44, ry = zone*0.48;
+    var by = -h/2 + tank + ry;
     out += '<rect x="' + n4(-w/2) + '" y="' + n4(-h/2) + '" width="' + n4(w) + '" height="' + n4(tank) + '" rx="' + n4(w*0.06) + '" fill="#ffffff" stroke-width="' + n4(sw) + '"/>';
     out += '<ellipse cx="0" cy="' + n4(by) + '" rx="' + n4(rx) + '" ry="' + n4(ry) + '" fill="#ffffff" stroke-width="' + n4(sw) + '"/>';
     out += '<ellipse cx="0" cy="' + n4(by) + '" rx="' + n4(rx*0.62) + '" ry="' + n4(ry*0.6) + '" fill="none" stroke-width="' + n4(sw*0.7) + '"/>';
