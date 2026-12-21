@@ -586,9 +586,9 @@ export function setWalk(on){
   if(S.walk){
     const b = bounds();
     if(b){
-      S.pos.set((b.x0 + b.x1) / 2, S.eye, Math.min(b.y1 - 0.35, b.y0 + (b.y1 - b.y0) * 0.85));
+      S.pos.set((b.x0 + b.x1) / 2, S.eye, Math.min(b.y1 - 0.3, b.y0 + (b.y1 - b.y0) * 0.9));
     }
-    S.yaw = Math.PI; S.pitch = -0.04;
+    S.yaw = Math.PI; S.pitch = -0.06;
   }
   updateCam();
 }
@@ -700,8 +700,17 @@ function bindPointer(){
     if(mode === 'drag' && dragId){
       const rec = st.byId[dragId];
       if(rec){
-        const rr = WALL_KINDS[rec.kind] ? backRotation(rec.sym.x, rec.sym.y) : null;
-        if(rr !== null) rec.obj.rotation.y = rr;
+        if(WALL_KINDS[rec.kind]){
+          const sn = wallSnap(rec.sym.x, rec.sym.y);
+          if(sn){
+            rec.obj.position.x = sn.x; rec.obj.position.z = sn.z;
+            rec.obj.rotation.y = sn.rot;
+            rec.sym.x = Math.round(sn.x * 100) / 100;
+            rec.sym.y = Math.round(sn.z * 100) / 100;
+          }
+        } else {
+          rec.obj.rotation.y = -deg(num(rec.sym.r));
+        }
       }
       if(st.cb.onChange) st.cb.onChange();
     } else if(mode === 'orbit' && moved < 8){
