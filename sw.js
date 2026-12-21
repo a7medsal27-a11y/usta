@@ -1,6 +1,6 @@
 /* أسطى — service worker: يخلي التطبيق يفتح من غير نت */
 var CACHE = 'usta-v1.3.7';
-var ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+var ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './bg-paper.jpg'];
 
 self.addEventListener('install', function(e){
   e.waitUntil(

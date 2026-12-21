@@ -287,6 +287,7 @@ audio{width:100%;margin-top:8px}
 @media print{
   @page{ size:A4; margin:12mm 10mm 12mm; }
   html,body{background:#fff !important;padding:0 !important;margin:0 !important}
+  body::before,body::after{display:none !important;background:none !important}
   .topbar,.nav,.navfab,.fab,.noprint,.tabs,.hero,.mstrip,.filters,.toast{display:none !important}
   #app{padding:0 !important}
   .card{box-shadow:none;border:0}
@@ -387,6 +388,17 @@ audio{width:100%;margin-top:8px}
 .morelist .ic{width:38px;height:38px;border-radius:11px;background:var(--soft);color:var(--brand-2);
   display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .morelist small{display:block;font-weight:400;color:var(--muted);font-size:12px;margin-top:2px}
+
+/* ===== خلفية الورق (صورة) على كل الشاشات ===== */
+html{ background:#eef2f1; }
+body{ background:transparent; }
+body::before{ content:""; position:fixed; inset:0; z-index:-2; pointer-events:none;
+  background:#eef2f1 url('bg-paper.jpg') center top / cover no-repeat; }
+body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:linear-gradient(180deg, rgba(244,246,244,.62) 0%, rgba(244,246,244,.66) 50%, rgba(246,246,242,.55) 100%); }
+.welcome{ background:radial-gradient(ellipse at 50% 42%, rgba(252,251,247,.94) 0%, rgba(252,251,247,.82) 55%, rgba(252,251,247,.58) 100%); }
+.welcome p{ color:#3f4f4b; }
+.empty{ color:#42524e; }
 </style>
 </head>
 <body>
