@@ -471,7 +471,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.8.10';
+var APP_VERSION = '1.9.0';
 var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1353,7 +1353,9 @@ function viewNew(editId){
       '<label>عرض الأرض (م)</label><input name="landD" type="number" inputmode="decimal" min="1" step="0.1" placeholder="12" oninput="landHint()">' +
       '<div class="muted small" id="landhint"></div>' +
     '</div>' +
-    '<div id="landcustombox" style="display:none"><div class="muted small">بعد الحفظ هتفتح شاشة الأرض: اسحب الزوايا أو اكتب طول أي ضلع.</div></div>') +
+    '<div id="landcustombox" style="display:none"><div class="muted small">بعد الحفظ هتفتح شاشة الأرض: اسحب الزوايا أو اكتب طول أي ضلع.</div></div>' +
+    '<button type="button" class="btn sec" id="sketchbtn" style="margin-top:10px" onclick="sketchWant()">📷 صوّر مخطط وأنا أقراه</button>' +
+    '<div class="muted small" id="sketchhint">تصوّر المخطط بإيدك، والتطبيق يقرا الأوض والمقاسات ويحطها — بعد الحفظ.</div>') +
     '<label>ملاحظات (اختياري)</label><textarea name="desc" placeholder="أي تفاصيل تحب تفتكرها">' + v('desc') + '</textarea>' +
     '<button class="btn" type="submit">' + (j ? 'حفظ التعديل' : 'احفظ الشغالة') + '</button>' +
     '</form></div>';
@@ -1364,6 +1366,12 @@ function viewNew(editId){
       '<button class="btn danger" style="margin-top:16px" onclick="delJob(\'' + j.id + '\')">مسح الشغالة</button></div>';
   }
   return html;
+}
+function sketchWant(){
+  SKETCH.afterSave = !SKETCH.afterSave;
+  var b = document.getElementById('sketchbtn'), h = document.getElementById('sketchhint');
+  if(b) b.textContent = SKETCH.afterSave ? '✓ هيفتح بعد الحفظ' : '📷 صوّر مخطط وأنا أقراه';
+  if(h) h.textContent = SKETCH.afterSave ? 'احفظ الشغالة، وبعدها الكاميرا هتفتح على طول.' : 'تصوّر المخطط بإيدك، والتطبيق يقرا الأوض والمقاسات ويحطها — بعد الحفظ.';
 }
 function landPick(mode){
   var h = document.getElementById('landmode'); if(h) h.value = mode;
@@ -1416,7 +1424,10 @@ function saveNew(e, editId){
     nj.land = {pts: landRectPts(10, 10)};
   }
   DB.jobs.push(nj); saveNow(); toast('الشغالة اتعملت');
+  var wantSketch = SKETCH.afterSave;
+  SKETCH.afterSave = false;
   go(lm === 'custom' ? ('#/land/' + nj.id) : ('#/job/' + nj.id));
+  if(wantSketch) setTimeout(function(){ sketchSheet(nj.id); }, 450);
   return false;
 }
 function toggleDone(id){
@@ -1793,6 +1804,243 @@ function shareJob(id){
   if(navigator.share){ navigator.share({text:txt}).catch(function(){}); }
   else if(j.phone){ window.open(waLink(j.phone,txt),'_blank'); }
   else { window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank'); }
+}
+
+/* ================= صوّر مخطط — قراءة المخطط بالصور ================= */
+var SKETCH = {jobId:'', busy:false, rooms:[], photo:'', afterSave:false};
+
+function sketchPrompt(){
+  return 'انت مساعد صنايعي مصري. الصورة دي مخطط شقة أو بيت مرسوم بإيد. اقرا الأوض اللي فيه.\n' +
+    'رجّع JSON بس، من غير أي كلام قبله أو بعده، بالشكل ده بالظبط:\n' +
+    '{"rooms":[{"name":"اسم المكان بالعربي","w":4.2,"d":3.0}],"note":""}\n' +
+    'قواعد:\n' +
+    '- name: اسم المكان زي ما هو مكتوب (مطبخ، حمام، صالة، أوضة نوم...). لو الاسم مش مكتوب سيبه "" .\n' +
+    '- w: الطول بالمتر. d: العرض بالمتر.\n' +
+    '- لو المقاس مش مكتوب أو مش مقروء، ما تحطش المفتاح خالص. ممنوع تخترع أو تخمّن أي رقم.\n' +
+    '- لو الأبعاد بالسنتيمتر حوّلها لمتر (300 سم = 3.0).\n' +
+    '- لو الصورة مش مخطط أو مش واضحة، رجّع {"rooms":[],"note":"مش واضح"}.\n' +
+    '- ما تزيدش عن 20 مكان.';
+}
+
+function sketchSheet(jobId){
+  var j = job(jobId); if(!j) return;
+  SKETCH.jobId = jobId; SKETCH.rooms = []; SKETCH.photo = ''; SKETCH.busy = false;
+  var old = document.getElementById('sketchsheet'); if(old) old.remove();
+  var d = document.createElement('div');
+  d.id = 'sketchsheet';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:135;display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML = '<div style="background:#fff;width:100%;max-width:430px;border-radius:16px;padding:16px;max-height:92vh;overflow:auto">' +
+    '<h2 style="margin:0 0 6px;font-size:18px">صوّر مخطط</h2>' +
+    '<div class="muted small">صوّر المخطط اللي مرسوم بإيدك، وأنا أقرا الأوض والمقاسات وأحطها في الشغلانة. أنت بتراجع وتعدّل قبل ما تتضاف.</div>' +
+    '<div class="two" style="gap:8px;margin-top:12px">' +
+      '<button class="btn" onclick="sketchPick(1)">📷 صوّر بالكاميرا</button>' +
+      '<button class="btn sec" onclick="sketchPick(0)">🖼️ من المعرض</button>' +
+    '</div>' +
+    '<div id="sketchbody" style="margin-top:10px"></div>' +
+    '<button class="btn ghost" style="margin-top:12px" onclick="closeSheet(\'sketchsheet\')">قفل</button>' +
+    '<div class="muted small" style="margin-top:8px">محتاج مفتاح Groq من الإعدادات. لو المفتاح مش بيقرا صور، الكتابة بإيدك شغالة عادي.</div>' +
+  '</div>';
+  document.body.appendChild(d);
+}
+
+function sketchPick(cam){
+  var inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  if(cam) inp.setAttribute('capture', 'environment');
+  inp.style.display = 'none';
+  document.body.appendChild(inp);
+  inp.onchange = function(){
+    var f = inp.files && inp.files[0];
+    try{ inp.remove(); }catch(e){}
+    if(f) sketchHandleFile(f);
+  };
+  inp.click();
+}
+
+function sketchBody(html){ var b = document.getElementById('sketchbody'); if(b) b.innerHTML = html; }
+function sketchBusy(txt){
+  sketchBody('<div class="card" style="padding:12px;margin:0"><div class="muted small">' + esc(txt) + '</div>' +
+    '<div style="height:6px;background:#eee;border-radius:6px;margin-top:10px;overflow:hidden"><div style="width:60%;height:100%;background:#0f6b46;border-radius:6px"></div></div></div>');
+}
+function sketchErr(msg, canRetry){
+  var b = document.getElementById('sketchbody'); if(!b) return;
+  b.innerHTML = '<div class="card" style="padding:12px;margin:0;background:#fff5f4;border:1px solid #f3c9c4">' +
+    '<div style="color:#b3261e;font-size:14px;line-height:1.6">' + esc(msg) + '</div>' +
+    '<div class="wrap" style="gap:8px;margin-top:10px">' +
+      (canRetry ? '<button class="btn sm sec" onclick="sketchPick(1)">جرّب صورة تانية</button>' : '') +
+      '<button class="btn sm ghost" onclick="closeSheet(\'sketchsheet\')">قفل</button>' +
+    '</div></div>';
+}
+
+function sketchHandleFile(file){
+  if(!file) return;
+  if(!/^image\//.test(file.type || '')){ sketchErr('الملف ده مش صورة — صوّر المخطط تاني.', true); return; }
+  sketchBusy('بقرا الصورة...');
+  var reader = new FileReader();
+  reader.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      var max = 1400;
+      var w = img.width, h = img.height;
+      var k = Math.min(1, max / Math.max(w, h));
+      var cw = Math.max(1, Math.round(w*k)), ch = Math.max(1, Math.round(h*k));
+      var cv = document.createElement('canvas');
+      cv.width = cw; cv.height = ch;
+      var cx2 = cv.getContext('2d');
+      cx2.fillStyle = '#fff'; cx2.fillRect(0,0,cw,ch);
+      cx2.drawImage(img, 0, 0, cw, ch);
+      var dataUrl = '';
+      try{ dataUrl = cv.toDataURL('image/jpeg', 0.82); }catch(e){ dataUrl = ''; }
+      if(!dataUrl){ sketchErr('مقدرتش أجهّز الصورة — جرّب صورة تانية.', true); return; }
+      SKETCH.photo = dataUrl;
+      sketchSend(dataUrl);
+    };
+    img.onerror = function(){ sketchErr('الصورة مش مقروءة — جرّب صورة تانية.', true); };
+    img.src = String(reader.result || '');
+  };
+  reader.onerror = function(){ sketchErr('مقدرتش أقرا الملف من التليفون.', true); };
+  reader.readAsDataURL(file);
+}
+
+function sketchSend(dataUrl){
+  var key = aiKeyOf('groq');
+  if(!key){ sketchErr('مفيش مفتاح Groq على التطبيق. حطّه من الإعدادات (المفتاح مجاني)، أو اكتب الأوض بإيدك من شاشة الشغالة.', false); return; }
+  if(navigator && navigator.onLine === false){ sketchErr('مفيش نت دلوقتي. جرّب لما النت يرجع، أو اكتب الأوض بإيدك.', true); return; }
+  sketchBusy('بقرا المخطط... ممكن ياخد ثواني.');
+  var body = {
+    model: 'qwen/qwen3.8-27b',
+    temperature: 0.1,
+    max_completion_tokens: 1500,
+    response_format: {type: 'json_object'},
+    messages: [{
+      role: 'user',
+      content: [
+        {type: 'text', text: sketchPrompt()},
+        {type: 'image_url', image_url: {url: dataUrl}}
+      ]
+    }]
+  };
+  var ctrl = null, timer = null;
+  try{ if(typeof AbortController !== 'undefined') ctrl = new AbortController(); }catch(e){ ctrl = null; }
+  var opt = {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer ' + key}, body: JSON.stringify(body)};
+  if(ctrl){ opt.signal = ctrl.signal; timer = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 45000); }
+  fetch('https://api.groq.com/openai/v1/chat/completions', opt).then(function(r){
+    if(timer) clearTimeout(timer);
+    return r.text().then(function(t){ return {status:r.status, body:t}; });
+  }).then(function(res){
+    if(res.status === 200){
+      var txt = '';
+      try{
+        var o = JSON.parse(res.body);
+        txt = (o.choices && o.choices[0] && o.choices[0].message && o.choices[0].message.content) || '';
+      }catch(e){ txt = ''; }
+      var parsed = sketchParse(txt);
+      if(!parsed || !parsed.rooms || !parsed.rooms.length){
+        sketchErr('مقدرتش أطلع أوض من الصورة دي. جرّب صورة أوضح وأقرب للمخطط، أو اكتب الأوض بإيدك.', true);
+        return;
+      }
+      SKETCH.rooms = parsed.rooms;
+      sketchReview(parsed.note || '');
+      return;
+    }
+    var msg = String(res.body || '');
+    if(res.status === 401){ sketchErr('المفتاح مش شغال — راجع مفتاح Groq من الإعدادات.', false); return; }
+    if(res.status === 403 || res.status === 404 || /model|not found|decommission|not available/i.test(msg)){
+      sketchErr('قراءة الصور محتاجة موديل مفتاحك مش مسموح له بيه دلوقتي. قياس الكاميرا وإدخال المقاسات بإيدك شغالين عادي.', false);
+      return;
+    }
+    if(res.status === 413){ sketchErr('الصورة كبيرة على القراءة — جرّب صورة أصغر.', true); return; }
+    if(res.status === 429){ sketchErr('الطلبات كتير على المفتاح — استنى دقيقة وجرّب تاني.', true); return; }
+    if(res.status >= 500){ sketchErr('خدمة القراءة واقعة دلوقتي — جرّب بعد شوية، أو اكتب الأوض بإيدك.', true); return; }
+    sketchErr('مقدرتش أقرا المخطط (' + res.status + '). جرّب صورة تانية أو اكتب الأوض بإيدك.', true);
+  }).catch(function(e){
+    if(timer) clearTimeout(timer);
+    sketchErr('الاتصال اتقطع أو النت فصل — جرّب تاني، أو اكتب الأوض بإيدك.', true);
+  });
+}
+
+function sketchParse(txt){
+  var s = String(txt || '').trim();
+  if(!s) return null;
+  var i = s.indexOf('{'), k = s.lastIndexOf('}');
+  if(i < 0 || k <= i) return null;
+  var obj = null;
+  try{ obj = JSON.parse(s.slice(i, k+1)); }catch(e){ return null; }
+  var list = null;
+  if(Object.prototype.toString.call(obj) === '[object Array]') list = obj;
+  else if(obj && Object.prototype.toString.call(obj.rooms) === '[object Array]') list = obj.rooms;
+  if(!list) return null;
+  var out = [], note = (obj && typeof obj.note === 'string') ? obj.note : '';
+  list.slice(0, 20).forEach(function(r){
+    if(!r || typeof r !== 'object') return;
+    var name = String(r.name == null ? '' : r.name).trim().slice(0, 40);
+    var w = sketchNum(r.w), d = sketchNum(r.d);
+    if(!name && w == null && d == null) return;
+    out.push({name: name, w: w, d: d});
+  });
+  return {rooms: out, note: note};
+}
+function sketchNum(v){
+  if(v == null || v === '') return null;
+  var s = String(v);
+  var cm = /(سم|cm)/i.test(s);
+  var n = parseFloat(s.replace(/[^\d.\-]/g, ''));
+  if(!isFinite(n) || n <= 0) return null;
+  if(cm) n = n / 100;
+  if(n <= 0 || n > 100) return null;
+  return Math.round(n*100)/100;
+}
+
+function sketchReview(note){
+  var rows = SKETCH.rooms.map(function(r, i){
+    var missing = (r.w == null || r.d == null);
+    return '<div class="card" style="padding:10px;margin:8px 0 0;' + (missing ? 'border:1px solid #f3c9c4;background:#fff8f7' : '') + '">' +
+      '<div class="row"><b style="font-size:13px">' + (i+1) + '. ' + esc(r.name || 'مكان') + '</b>' +
+        '<button class="btn sm ghost" onclick="sketchDrop(' + i + ')">مسح</button></div>' +
+      '<div class="two" style="gap:8px;margin-top:6px">' +
+        '<div><label style="font-size:11px">الاسم</label><input id="skn' + i + '" value="' + esc(r.name || '') + '" style="padding:8px"></div>' +
+        '<div><label style="font-size:11px">الطول (م)</label><input id="skw' + i + '" inputmode="decimal" value="' + (r.w == null ? '' : r.w) + '" placeholder="اكتبها" style="padding:8px' + (r.w == null ? ';border-color:#b3261e' : '') + '"></div>' +
+      '</div>' +
+      '<div style="margin-top:6px"><label style="font-size:11px">العرض (م)</label><input id="skd' + i + '" inputmode="decimal" value="' + (r.d == null ? '' : r.d) + '" placeholder="اكتبها" style="padding:8px' + (r.d == null ? ';border-color:#b3261e' : '') + '"></div>' +
+      (missing ? '<div class="muted small" style="color:#b3261e;margin-top:4px">المقاس ده مش مقروء من الصورة — اكتبه انت</div>' : '') +
+    '</div>';
+  }).join('');
+  sketchBody('<div class="muted small">قريت ' + SKETCH.rooms.length + ' مكان. راجعهم وعدّل اللي غلط قبل ما يتضافوا.' +
+      (note ? ' <b>(' + esc(note) + ')</b>' : '') + '</div>' +
+    '<div style="max-height:44vh;overflow:auto">' + rows + '</div>' +
+    '<button class="btn" style="margin-top:10px" onclick="sketchAdd()">ضيف الأوض للمخطط</button>' +
+    '<button class="btn sec" style="margin-top:8px" onclick="sketchPick(1)">صورة تانية</button>');
+}
+function sketchDrop(i){
+  SKETCH.rooms.splice(i,1);
+  if(!SKETCH.rooms.length){ sketchErr('مفيش أوض فاضلة — جرّب صورة تانية.', true); return; }
+  sketchReview('');
+}
+function sketchAdd(){
+  var j = job(SKETCH.jobId); if(!j) return;
+  var add = [], bad = 0, outLand = 0;
+  SKETCH.rooms.forEach(function(r, i){
+    var nameEl = document.getElementById('skn' + i), wEl = document.getElementById('skw' + i), dEl = document.getElementById('skd' + i);
+    if(!wEl || !dEl) return;
+    var w = sketchNum(wEl.value), d = sketchNum(dEl.value);
+    var nm = (nameEl && nameEl.value.trim()) || ('مكان ' + (i+1));
+    if(w == null || d == null){ bad++; return; }
+    add.push({name: nm.slice(0,40), w: w, d: d});
+  });
+  if(bad){ toast('فيه ' + bad + ' مكان مقاسه ناقص — كمّله أو امسحه'); return; }
+  if(!add.length){ toast('مفيش حاجة تتضاف'); return; }
+  add.forEach(function(r){
+    var pos = nextRoomPos(j, r.w, r.d);
+    if(pos.out) outLand++;
+    j.rooms.push({id:uid(), name:r.name, w:r.w, d:r.d, h:2.8, x:pos.x, y:pos.y});
+  });
+  ensureRoomOpenings(j);
+  saveNow();
+  closeSheet('sketchsheet');
+  render();
+  go('#/plan/' + j.id);
+  toast(outLand ? ('اتضاف ' + add.length + ' مكان — ' + outLand + ' منهم جنب الأرض لأن مفيش مكان جواها')
+                : ('اتضاف ' + add.length + ' مكان من الصورة — اسحبهم في مكانهم'));
 }
 
 /* ================= شاشة القياس ================= */
@@ -2708,6 +2956,7 @@ function viewPlan(id){
     (landArea(j) > 0 ? '<div class="muted small" id="plandsum" style="margin-top:6px">' + landSummary(j) + '</div>' : '') +
     '<div class="wrap" style="gap:6px;margin-top:8px">' +
       '<button class="btn sm sec" onclick="go(\'#/land/' + id + '\')">' + (landArea(j) > 0 ? 'عدّل الأرض' : 'حدد مساحة الأرض') + '</button>' +
+      '<button class="btn sm sec" onclick="sketchSheet(\'' + id + '\')">📷 صوّر مخطط</button>' +
     '</div>' +
     '<div id="roompad" style="display:none;margin-top:8px"></div>' +
     '<div class="planwrap" id="planwrap" style="margin-top:10px">' +
