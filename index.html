@@ -471,7 +471,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.8.4';
+var APP_VERSION = '1.8.5';
 var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -3624,11 +3624,12 @@ function planFit(){
   applyTransform();
 }
 /* ================= شاشة تحرير الأرض ================= */
-var LAND_ED = {jobId:'', drag:-1, selEdge:-1};
+var LAND_ED = {jobId:'', drag:-1, selEdge:-1, zoom:1, tx:0, ty:0, pan:null, vb:null, scale:32};
 function viewLand(id){
   var j = job(id);
   if(!j) return topbar('مساحة الأرض', '', true) + '<div class="empty">الشغالة مش موجودة.</div>';
   LAND_ED.jobId = id; LAND_ED.drag = -1; LAND_ED.selEdge = -1;
+  LAND_ED.zoom = 1; LAND_ED.tx = 0; LAND_ED.ty = 0; LAND_ED.vb = null;
   var p = landPts(j);
   var html = topbar('مساحة الأرض', j.title || '', true);
   if(!p){
@@ -3642,47 +3643,184 @@ function viewLand(id){
     afterRender = function(){};
     return html;
   }
-  var b = planBounds(j);
+  var vb0 = landViewBox(j, 0.78);
+  LAND_ED.vb = vb0;
   html += '<div class="card">' +
     '<div class="row"><span class="muted small">مساحة الأرض</span><b id="landarea">' + m2(landArea(j)) + ' م²</b></div>' +
+    '<div id="landwarn" class="small" style="margin-top:4px"></div>' +
     '<div class="planwrap" style="margin-top:10px">' +
-      '<svg class="plansvg" id="landsvg" viewBox="' + b.x + ' ' + b.y + ' ' + b.w + ' ' + b.h + '" preserveAspectRatio="xMidYMid meet" style="touch-action:none">' +
+      '<svg class="plansvg" id="landsvg" viewBox="' + landVbStr(vb0) + '" preserveAspectRatio="xMidYMid meet" style="touch-action:none">' +
         '<g id="landroot">' + landEditorSvg(j) + '</g>' +
       '</svg>' +
     '</div>' +
-    '<div class="muted small" style="margin-top:8px">اسحب أي زاوية عشان تحركها. دوس على ضلع عشان تكتب طوله بالمتر بالظبط.</div>' +
+    '<div class="wrap" style="gap:6px;margin-top:8px">' +
+      '<button class="btn sm sec" onclick="landZoom(0.8)">−</button>' +
+      '<button class="btn sm sec" onclick="landFit()">ملاءمة</button>' +
+      '<button class="btn sm sec" onclick="landZoom(1.25)">+</button>' +
+    '</div>' +
+    '<div class="muted small" style="margin-top:8px">اسحب الزاوية عشان تحركها. دوس على ضلع عشان تكتب طوله بالمتر. اسحب في أي مكان فاضي عشان تحرّك الرسمة.</div>' +
     '<div id="landedge" style="margin-top:8px"></div>' +
     '<div class="wrap" style="gap:6px;margin-top:10px">' +
       '<button class="btn sm sec" onclick="landAddCorner()">+ زاوية</button>' +
       '<button class="btn sm sec" onclick="landDelCorner()">امسح الزاوية</button>' +
+      '<button class="btn sm sec" onclick="landTidy()">نظّف الزوايا</button>' +
       '<button class="btn sm sec" onclick="landResetRect()">رجّع مستطيل</button>' +
+      '<button class="btn sm sec" onclick="landAskClear()">امسح الأرض</button>' +
     '</div>' +
   '</div>' +
   '<div class="card"><div class="muted small">لو الأرض فيها انحناء، اعملها كذا ضلع قصير على قد الانحناء — مش محتاج منحنيات.</div>' +
     '<button class="btn" style="margin-top:12px" onclick="landDone()">تم</button></div><div style="height:16px"></div>';
-  afterRender = function(){ bindLand(); };
+  afterRender = function(){ landReflow(); bindLand(); };
   return html;
 }
+
+/* ---------- حدود الأرض لوحدها (من غير الأوض) ---------- */
+function landBox(j){
+  var b = landBounds(j);
+  if(!b || !(b.x1 > b.x0) || !(b.y1 > b.y0)) b = {x0:0,y0:0,x1:10,y1:10};
+  var w = Math.max(2, b.x1-b.x0), h = Math.max(2, b.y1-b.y0);
+  var pad = Math.max(0.8, Math.max(w,h)*0.10);
+  return {x:b.x0-pad, y:b.y0-pad, w:w+pad*2, h:h+pad*2};
+}
+function landViewBox(j, aspect){
+  var b = landBox(j);
+  var z = Math.max(0.35, Math.min(4, LAND_ED.zoom || 1));
+  var w = b.w/z, h = b.h/z;
+  if(aspect && aspect > 0.2 && aspect < 6){
+    if(w/h < aspect) w = h*aspect; else h = w/aspect;
+  }
+  var cx = b.x + b.w/2 + (LAND_ED.tx || 0), cy = b.y + b.h/2 + (LAND_ED.ty || 0);
+  return {x:cx-w/2, y:cy-h/2, w:w, h:h};
+}
+function landVbStr(b){
+  function r(v){ return Math.round(v*1000)/1000; }
+  return r(b.x) + ' ' + r(b.y) + ' ' + r(b.w) + ' ' + r(b.h);
+}
+function landScaleNow(){
+  var svg = document.getElementById('landsvg'), vb = LAND_ED.vb;
+  if(svg && vb && vb.w > 0){
+    var r = svg.getBoundingClientRect();
+    if(r.width > 20 && r.height > 20) return Math.min(r.width/vb.w, r.height/vb.h);
+  }
+  return LAND_ED.scale || 32;
+}
+function landReflow(){
+  var j = job(LAND_ED.jobId); if(!j) return;
+  var svg = document.getElementById('landsvg'); if(!svg) return;
+  var r = svg.getBoundingClientRect();
+  var aspect = (r.width > 20 && r.height > 20) ? (r.width/r.height) : 0.78;
+  LAND_ED.vb = landViewBox(j, aspect);
+  svg.setAttribute('viewBox', landVbStr(LAND_ED.vb));
+  LAND_ED.scale = landScaleNow();
+  redrawLand();
+}
+function landFit(){ LAND_ED.zoom = 1; LAND_ED.tx = 0; LAND_ED.ty = 0; landReflow(); }
+function landZoom(f){
+  LAND_ED.zoom = Math.max(0.35, Math.min(4, (LAND_ED.zoom || 1) * f));
+  landReflow();
+}
+
+/* ---------- الشكل بيتقاطع مع نفسه؟ ---------- */
+function landSegX(a,b,c,d){
+  function cr(o,p,q){ return (p.x-o.x)*(q.y-o.y) - (p.y-o.y)*(q.x-o.x); }
+  var d1=cr(c,d,a), d2=cr(c,d,b), d3=cr(a,b,c), d4=cr(a,b,d);
+  return ((d1>0&&d2<0)||(d1<0&&d2>0)) && ((d3>0&&d4<0)||(d3<0&&d4>0));
+}
+function landCrossList(p){
+  var bad = [];
+  if(!p || p.length < 4) return bad;
+  for(var i=0;i<p.length;i++){
+    for(var k=i+1;k<p.length;k++){
+      if(k === i || (k+1)%p.length === i || (i+1)%p.length === k) continue;
+      if(landSegX(p[i], p[(i+1)%p.length], p[k], p[(k+1)%p.length])){ bad.push(i); bad.push(k); }
+    }
+  }
+  return bad;
+}
+function landInPoly(p, q){
+  var inside = false;
+  for(var i=0,j=p.length-1;i<p.length;j=i++){
+    var xi=num(p[i].x), yi=num(p[i].y), xj=num(p[j].x), yj=num(p[j].y);
+    if(((yi > q.y) !== (yj > q.y)) && (q.x < (xj-xi)*(q.y-yi)/((yj-yi)||1e-9)+xi)) inside = !inside;
+  }
+  return inside;
+}
+
+/* ---------- رسم المحرر (المقاسات بالبكسل مش بالمتر) ---------- */
 function landEditorSvg(j){
   var p = landPts(j) || [];
-  var b = planBounds(j);
-  var r = Math.max(0.14, b.w / 26);
+  var s = LAND_ED.scale || 32;
+  var u = 1/s;                       /* 1 بكسل بالمتر */
+  var vb = LAND_ED.vb || landViewBox(j, 0.78);
+  var bad = landCrossList(p);
+  var crossing = bad.length > 0;
   var d = p.map(function(q,i){ return (i ? 'L' : 'M') + num(q.x) + ' ' + num(q.y); }).join(' ') + ' Z';
-  var out = '<path d="' + d + '" fill="#eef4f0" stroke="#0a5236" stroke-width="0.1"/>';
-  /* الضلع المحدد */
+  var out = '<path d="' + d + '" fill="' + (crossing ? 'rgba(179,38,30,0.07)' : 'rgba(15,107,70,0.07)') +
+    '" stroke="' + (crossing ? '#b3261e' : '#0a5236') + '" stroke-width="' + (2*u) + '"' +
+    (crossing ? ' stroke-dasharray="' + (7*u) + ' ' + (4*u) + '"' : '') + '/>';
+  /* الضلع المختار */
   if(LAND_ED.selEdge >= 0 && p[LAND_ED.selEdge] && p[(LAND_ED.selEdge+1)%p.length]){
-    var a = p[LAND_ED.selEdge], c = p[(LAND_ED.selEdge+1)%p.length];
-    out += '<line x1="'+num(a.x)+'" y1="'+num(a.y)+'" x2="'+num(c.x)+'" y2="'+num(c.y)+'" stroke="#7c3aed" stroke-width="0.16" stroke-linecap="round"/>';
+    var a0 = p[LAND_ED.selEdge], c0 = p[(LAND_ED.selEdge+1)%p.length];
+    out += '<line x1="'+num(a0.x)+'" y1="'+num(a0.y)+'" x2="'+num(c0.x)+'" y2="'+num(c0.y)+
+      '" stroke="#7c3aed" stroke-width="' + (4*u) + '" stroke-linecap="round" opacity="0.85"/>';
   }
-  p.forEach(function(q,i){
-    out += '<circle data-i="' + i + '" cx="' + num(q.x) + '" cy="' + num(q.y) + '" r="' + r + '" fill="#0f6b46" stroke="#fff" stroke-width="' + (r*0.28) + '"/>';
+  /* أطوال الأضلاع — بالبكسل، وبتتخطى اللي مش فاضي لها */
+  var dotPx = 9;                       /* نص قطر الدايرة على الشاشة */
+  var handlesPx = p.map(function(q){ return {x:(num(q.x)-vb.x)*s, y:(num(q.y)-vb.y)*s}; });
+  var placed = [];
+  function freeBox(bx,by,bw,bh){
+    for(var i=0;i<placed.length;i++){
+      var r = placed[i];
+      if(!(bx+bw < r.x-3 || r.x+r.w+3 < bx || by+bh < r.y-3 || r.y+r.h+3 < by)) return false;
+    }
+    for(var i=0;i<handlesPx.length;i++){
+      var h = handlesPx[i];
+      if(bx-6 < h.x && h.x < bx+bw+6 && by-6 < h.y && h.y < by+bh+6) return false;
+    }
+    return true;
+  }
+  var fsPx = 11, labH = fsPx*1.35;
+  var order = p.map(function(q,i){ return i; });
+  order.sort(function(i,k){
+    var L1 = Math.hypot(num(p[(i+1)%p.length].x)-num(p[i].x), num(p[(i+1)%p.length].y)-num(p[i].y));
+    var L2 = Math.hypot(num(p[(k+1)%p.length].x)-num(p[k].x), num(p[(k+1)%p.length].y)-num(p[k].y));
+    return L2 - L1;
   });
-  /* أطوال الأضلاع */
+  var labels = '';
+  order.forEach(function(i){
+    var a = p[i], b = p[(i+1)%p.length];
+    var dx = num(b.x)-num(a.x), dy = num(b.y)-num(a.y);
+    var len = Math.hypot(dx,dy);
+    if(!(len > 0.05)) return;
+    var edgePx = len * s;
+    if(edgePx < 34) return;                       /* ضلع قصير أوي على الشاشة — منكتبش عليه */
+    var txt = m2(len) + ' م';
+    var wPx = Math.max(34, txt.length * fsPx * 0.62);
+    if(edgePx < wPx + 8) return;
+    var mx = (num(a.x)+num(b.x))/2, my = (num(a.y)+num(b.y))/2;
+    var nx = dy/len, ny = -dx/len;                 /* عمودي على الضلع */
+    var probe = {x: mx + nx*0.05, y: my + ny*0.05};
+    if(landInPoly(p, probe)){ nx = -nx; ny = -ny; } /* نخليه بره الشكل */
+    var off = (labH/2 + 4) * u;
+    var lx = mx + nx*off, ly = my + ny*off;
+    var px = (lx - vb.x)*s, py = (ly - vb.y)*s;
+    var bx = px - wPx/2, by = py - labH/2;
+    if(!freeBox(bx,by,wPx,labH)) return;
+    placed.push({x:bx,y:by,w:wPx,h:labH});
+    labels += '<rect x="' + (bx*u).toFixed(3) + '" y="' + (by*u).toFixed(3) + '" width="' + (wPx*u).toFixed(3) +
+      '" height="' + (labH*u).toFixed(3) + '" rx="' + (3*u).toFixed(3) + '" fill="#ffffff" opacity="0.92"/>' +
+      '<text direction="ltr" x="' + (px*u).toFixed(3) + '" y="' + (py*u + fsPx*0.36*u).toFixed(3) +
+      '" font-size="' + (fsPx*u).toFixed(4) + '" text-anchor="middle" fill="' + (crossing ? '#8a1c14' : '#0a5236') +
+      '" font-family="Tahoma, sans-serif">' + txt + '</text>';
+  });
+  out += labels;
+  /* الزوايا: دايرة صغيرة + منطقة لمس كبيرة مخفية */
   p.forEach(function(q,i){
-    var n = p[(i+1)%p.length];
-    var mx = (num(q.x)+num(n.x))/2, my = (num(q.y)+num(n.y))/2;
-    var len = Math.sqrt(Math.pow(num(n.x)-num(q.x),2) + Math.pow(num(n.y)-num(q.y),2));
-    out += '<text direction="ltr" x="' + mx + '" y="' + (my - r*0.9) + '" font-size="' + (r*1.05) + '" text-anchor="middle" fill="#0a5236" font-family="Tahoma, sans-serif">' + m2(len) + ' م</text>';
+    var sel = (LAND_ED.selEdge === i) || (LAND_ED.drag === i);
+    var rr = (sel ? 11 : dotPx) * u;
+    out += '<circle cx="' + num(q.x) + '" cy="' + num(q.y) + '" r="' + (22*u) + '" fill="transparent" style="pointer-events:all"/>';
+    out += '<circle cx="' + num(q.x) + '" cy="' + num(q.y) + '" r="' + rr + '" fill="' + (sel ? '#7c3aed' : '#0f6b46') +
+      '" stroke="#ffffff" stroke-width="' + (2*u) + '"/>';
   });
   return out;
 }
@@ -3692,70 +3830,117 @@ function redrawLand(){
   if(root) root.innerHTML = landEditorSvg(j);
   var el = document.getElementById('landarea');
   if(el) el.textContent = m2(landArea(j)) + ' م²';
+  var wn = document.getElementById('landwarn');
+  if(wn){
+    var p = landPts(j) || [];
+    wn.innerHTML = landCrossList(p).length
+      ? '<span style="color:#b3261e">⚠ الحدود بتتقاطع — حرّك الزوايا اللي بتعدّي على بعض، أو دوس «نظّف الزوايا».</span>'
+      : '';
+  }
 }
 function bindLand(){
   var svg = document.getElementById('landsvg');
   if(!svg) return;
-  var dragging = -1;
-  function pt(ev){
+  var drag = -1, pan = null;
+  function toWorld(ev){
     var m = svg.getScreenCTM(); if(!m) return {x:0,y:0};
     var q = svg.createSVGPoint(); q.x = ev.clientX; q.y = ev.clientY;
     var l = q.matrixTransform(m.inverse());
     return {x:l.x, y:l.y};
   }
-  function nearestCorner(p){
-    var j = job(LAND_ED.jobId), pts = landPts(j) || [];
-    var b = planBounds(j), r = Math.max(0.14, b.w / 26) * 1.8;
-    var best = -1, bd = 1e9;
-    pts.forEach(function(q,i){
-      var d = Math.hypot(num(q.x)-p.x, num(q.y)-p.y);
-      if(d < bd && d <= r){ bd = d; best = i; }
-    });
-    return best;
+  function scr(w){
+    var m = svg.getScreenCTM(); if(!m) return {x:0,y:0};
+    var q = svg.createSVGPoint(); q.x = w.x; q.y = w.y;
+    var l = q.matrixTransform(m);
+    return {x:l.x, y:l.y};
   }
-  function nearestEdge(p){
-    var j = job(LAND_ED.jobId), pts = landPts(j) || [];
-    var best = -1, bd = 1e9;
+  function cornerAt(ev){
+    var pts = landPts(job(LAND_ED.jobId)) || [];
+    var best = -1, bd = 26;
     pts.forEach(function(q,i){
-      var n = pts[(i+1)%pts.length];
-      var vx = num(n.x)-num(q.x), vy = num(n.y)-num(q.y);
-      var L2 = vx*vx + vy*vy; if(!L2) return;
-      var t = Math.max(0, Math.min(1, ((p.x-num(q.x))*vx + (p.y-num(q.y))*vy)/L2));
-      var d = Math.hypot(p.x-(num(q.x)+t*vx), p.y-(num(q.y)+t*vy));
+      var s = scr(q);
+      var d = Math.hypot(ev.clientX - s.x, ev.clientY - s.y);
       if(d < bd){ bd = d; best = i; }
     });
     return best;
   }
+  function edgeAt(ev){
+    var pts = landPts(job(LAND_ED.jobId)) || [];
+    var best = -1, bd = 16;
+    pts.forEach(function(q,i){
+      var n = pts[(i+1)%pts.length];
+      var A = scr(q), B = scr(n);
+      var vx = B.x-A.x, vy = B.y-A.y, L2 = vx*vx + vy*vy;
+      if(!L2) return;
+      var t = Math.max(0, Math.min(1, ((ev.clientX-A.x)*vx + (ev.clientY-A.y)*vy)/L2));
+      var d = Math.hypot(ev.clientX-(A.x+t*vx), ev.clientY-(A.y+t*vy));
+      if(d < bd){ bd = d; best = i; }
+    });
+    return best;
+  }
+  function snap(v){ return Math.round(num(v)*10)/10; }
   svg.addEventListener('pointerdown', function(ev){
     ev.preventDefault();
-    var p = pt(ev);
-    var ci = nearestCorner(p);
-    if(ci >= 0){ dragging = ci; try{ svg.setPointerCapture(ev.pointerId); }catch(e){} return; }
-    var ei = nearestEdge(p);
-    if(ei >= 0){ LAND_ED.selEdge = ei; redrawLand(); landEdgePanel(); }
+    var ci = cornerAt(ev);
+    if(ci >= 0){
+      drag = ci; LAND_ED.drag = ci; LAND_ED.selEdge = ci;
+      try{ svg.setPointerCapture(ev.pointerId); }catch(e){}
+      redrawLand(); landEdgePanel();
+      return;
+    }
+    var ei = edgeAt(ev);
+    if(ei >= 0){
+      LAND_ED.selEdge = ei; redrawLand(); landEdgePanel();
+      return;
+    }
+    pan = {x:ev.clientX, y:ev.clientY, tx:LAND_ED.tx || 0, ty:LAND_ED.ty || 0};
+    try{ svg.setPointerCapture(ev.pointerId); }catch(e){}
   });
   svg.addEventListener('pointermove', function(ev){
-    if(dragging < 0) return;
-    ev.preventDefault();
-    var j = job(LAND_ED.jobId); if(!j) return;
-    var p = pt(ev);
-    var pts = landPts(j); if(!pts) return;
-    pts[dragging].x = Math.round(p.x*100)/100;
-    pts[dragging].y = Math.round(p.y*100)/100;
-    redrawLand();
+    if(drag >= 0){
+      ev.preventDefault();
+      var j = job(LAND_ED.jobId); if(!j) return;
+      var pts = landPts(j); if(!pts) return;
+      var w = toWorld(ev);
+      pts[drag].x = Math.max(-200, Math.min(200, snap(w.x)));
+      pts[drag].y = Math.max(-200, Math.min(200, snap(w.y)));
+      redrawLand();
+      return;
+    }
+    if(pan){
+      ev.preventDefault();
+      var s = LAND_ED.scale || 32;
+      LAND_ED.tx = pan.tx - (ev.clientX - pan.x)/s;
+      LAND_ED.ty = pan.ty - (ev.clientY - pan.y)/s;
+      var jj = job(LAND_ED.jobId);
+      var r = svg.getBoundingClientRect();
+      LAND_ED.vb = landViewBox(jj, r.width/r.height || 0.78);
+      svg.setAttribute('viewBox', landVbStr(LAND_ED.vb));
+    }
   });
-  svg.addEventListener('pointerup', function(ev){
-    if(dragging < 0) return;
-    dragging = -1;
-    var j = job(LAND_ED.jobId); if(j){ saveNow(); }
-    redrawLand(); landEdgePanel();
-  });
+  function endDrag(){
+    if(drag < 0 && !pan) return;
+    var wasDrag = drag >= 0;
+    drag = -1; LAND_ED.drag = -1; pan = null;
+    if(wasDrag){
+      saveNow();
+      /* لو الزاوية خرجت بره الشاشة، وسّع الرؤية */
+      var j = job(LAND_ED.jobId), pts = landPts(j) || [], vb = LAND_ED.vb;
+      var outOfView = pts.some(function(q){
+        return num(q.x) < vb.x || num(q.x) > vb.x+vb.w || num(q.y) < vb.y || num(q.y) > vb.y+vb.h;
+      });
+      if(outOfView) landFit();
+      redrawLand(); landEdgePanel();
+    }
+  }
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
   landEdgePanel();
 }
 function landEdgePanel(){
   var box = document.getElementById('landedge'); if(!box) return;
   var j = job(LAND_ED.jobId); var p = landPts(j);
-  if(!p || LAND_ED.selEdge < 0){ box.innerHTML = ''; return; }
+  if(!p || LAND_ED.selEdge < 0 || !p[LAND_ED.selEdge]){ box.innerHTML = ''; return; }
   var a = p[LAND_ED.selEdge], b = p[(LAND_ED.selEdge+1)%p.length];
   var len = Math.hypot(num(b.x)-num(a.x), num(b.y)-num(a.y));
   box.innerHTML = '<label>طول الضلع المحدد (م)</label>' +
@@ -3779,7 +3964,7 @@ function landSetEdge(){
 }
 function landAddCorner(){
   var j = job(LAND_ED.jobId); var p = landPts(j); if(!p) return;
-  /* نضيف زاوية في نص أطول ضلع */
+  if(p.length >= 24){ toast('أقصى عدد زوايا 24'); return; }
   var best = 0, bl = 0;
   p.forEach(function(q,i){
     var n = p[(i+1)%p.length];
@@ -3787,8 +3972,9 @@ function landAddCorner(){
     if(L > bl){ bl = L; best = i; }
   });
   var a = p[best], b = p[(best+1)%p.length];
-  p.splice(best+1, 0, {x:Math.round(((num(a.x)+num(b.x))/2)*100)/100, y:Math.round(((num(a.y)+num(b.y))/2)*100)/100});
-  LAND_ED.selEdge = -1;
+  var mx = Math.round(((num(a.x)+num(b.x))/2)*10)/10, my = Math.round(((num(a.y)+num(b.y))/2)*10)/10;
+  p.splice(best+1, 0, {x:mx, y:my});
+  LAND_ED.selEdge = best+1;
   saveNow(); redrawLand(); landEdgePanel(); toast('اتضافت زاوية — اسحبها لمكانها');
 }
 function landDelCorner(){
@@ -3800,33 +3986,77 @@ function landDelCorner(){
   LAND_ED.selEdge = -1;
   saveNow(); redrawLand(); landEdgePanel(); toast('الزاوية اتمسحت');
 }
+function landTidy(){
+  var j = job(LAND_ED.jobId); var p = landPts(j); if(!p) return;
+  var out = [];
+  p.forEach(function(q){
+    var last = out[out.length-1];
+    if(!last || Math.hypot(num(q.x)-num(last.x), num(q.y)-num(last.y)) > 0.15) out.push({x:num(q.x), y:num(q.y)});
+  });
+  while(out.length > 3 && Math.hypot(num(out[0].x)-num(out[out.length-1].x), num(out[0].y)-num(out[out.length-1].y)) <= 0.15) out.pop();
+  var keep = [];
+  for(var i=0;i<out.length;i++){
+    var a = out[(i-1+out.length)%out.length], b = out[i], c = out[(i+1)%out.length];
+    var cr = (num(b.x)-num(a.x))*(num(c.y)-num(a.y)) - (num(b.y)-num(a.y))*(num(c.x)-num(a.x));
+    var l1 = Math.hypot(num(b.x)-num(a.x), num(b.y)-num(a.y));
+    var l2 = Math.hypot(num(c.x)-num(b.x), num(c.y)-num(b.y));
+    var sin = Math.abs(cr)/((l1*l2) || 1);
+    if(sin < 0.04) continue;
+    keep.push(b);
+  }
+  if(keep.length < 3){ toast('الشكل مش نافع بعد التنضيف'); return; }
+  j.land = {pts: keep};
+  LAND_ED.selEdge = -1;
+  saveNow(); landFit(); landEdgePanel();
+  toast('اتنضفت الزوايا: ' + keep.length + ' زاوية');
+}
 function landResetRect(){
   var j = job(LAND_ED.jobId); if(!j) return;
-  if(!confirm('أرجّع الأرض مستطيل؟ الشكل الحالي هيتغيّر.')) return;
   var b = landBounds(j) || {x0:0,y0:0,x1:10,y1:10};
   j.land = {pts: landRectPts(Math.max(2, b.x1-b.x0), Math.max(2, b.y1-b.y0))};
   LAND_ED.selEdge = -1;
-  saveNow(); render(); toast('رجعت مستطيل');
+  saveNow(); landFit(); redrawLand(); landEdgePanel(); toast('رجعت مستطيل');
 }
 function landMakeRect(){
   var w = num((document.getElementById('lw')||{}).value), d = num((document.getElementById('ld')||{}).value);
   var j = job(LAND_ED.jobId); if(!j) return;
   if(!(w >= 1) || !(d >= 1)){ toast('اكتب الطول والعرض (متر)'); return; }
   j.land = {pts: landRectPts(w, d)};
+  LAND_ED.zoom = 1; LAND_ED.tx = 0; LAND_ED.ty = 0;
   saveNow(); render(); toast('الأرض اتحددت ' + m2(w*d) + ' م²');
 }
 function landMakeCustom(){
   var j = job(LAND_ED.jobId); if(!j) return;
   j.land = {pts: landRectPts(10, 10)};
-  saveNow(); render(); toast('ابدأ اسحب الزوايا');
+  LAND_ED.zoom = 1; LAND_ED.tx = 0; LAND_ED.ty = 0;
+  saveNow(); render(); toast('ابدأ من المستطيل: زوّد زاوية أو اسحب أي زاوية');
 }
 function landDone(){ saveNow(); go('#/plan/' + LAND_ED.jobId); }
-function landClear(){
+function landAskClear(){
   var j = job(LAND_ED.jobId); if(!j) return;
-  if(!confirm('تمسح الأرض؟ الأوض هتفضل زي ما هي.')) return;
-  delete j.land; saveNow(); render(); toast('الأرض اتمسحت');
+  var old = document.getElementById('landdel'); if(old) old.remove();
+  var d = document.createElement('div');
+  d.id = 'landdel';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:130;display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML = '<div style="background:#fff;width:100%;max-width:430px;border-radius:16px;padding:16px">' +
+    '<h2 style="margin:0 0 6px;font-size:18px">تمسح مساحة الأرض؟</h2>' +
+    '<div class="muted small">حدود الأرض هتتشال من الشغلة دي، والأوض والقياسات والفلوس زي ما هي.</div>' +
+    '<div class="two" style="margin-top:14px">' +
+      '<button class="btn danger" onclick="landDoClear()">امسح الأرض</button>' +
+      '<button class="btn ghost" onclick="closeSheet(\'landdel\')">إلغاء</button>' +
+    '</div>' +
+  '</div>';
+  document.body.appendChild(d);
 }
-
+function landDoClear(){
+  var j = job(LAND_ED.jobId); if(!j) return;
+  delete j.land;
+  LAND_ED.selEdge = -1; LAND_ED.zoom = 1; LAND_ED.tx = 0; LAND_ED.ty = 0;
+  saveNow();
+  closeSheet('landdel');
+  render();
+  toast('الأرض اتمسحت — الأوض زي ما هي');
+}
 function planPoint(ev){
   var svg = document.getElementById('plansvg');
   var root = document.getElementById('planroot');
