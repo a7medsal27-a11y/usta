@@ -612,7 +612,7 @@ export function setWalk(on){
       let ux = cx - dxp, uz = cz - dzp;
       const len = Math.hypot(ux, uz) || 1;
       ux = ux / len; uz = uz / len;
-      let px = dxp + ux * 0.6, pz = dzp + uz * 0.6;
+      let px = dxp + ux * 1.0, pz = dzp + uz * 1.0;
       px = Math.min(Math.max(px, x0 + 0.35), x1 - 0.35);
       pz = Math.min(Math.max(pz, y0 + 0.35), y1 - 0.35);
       for(let tries = 0; tries < 10; tries++){
@@ -626,7 +626,7 @@ export function setWalk(on){
       }
       S.pos.set(px, S.eye, pz);
       S.yaw = Math.atan2(ux, uz);
-      S.pitch = -0.06;
+      S.pitch = -0.26;
     } else if(b){
       S.pos.set((b.x0 + b.x1) / 2, S.eye, (b.y0 + b.y1) / 2);
       S.yaw = Math.PI; S.pitch = -0.06;
