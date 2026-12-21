@@ -1,5 +1,5 @@
 /* أسطى — service worker: يخلي التطبيق يفتح من غير نت */
-var CACHE = 'usta-v1.4.2';
+var CACHE = 'usta-v1.4.3';
 var ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './bg-paper.jpg'];
 
 /* التثبيت: بنجيب كل ملف من الشبكة (متجاهلين كاش المتصفح) عشان الكاش مايمتلاش بنسخة قديمة */
@@ -49,7 +49,8 @@ self.addEventListener('fetch', function(e){
   e.respondWith(
     caches.match(req).then(function(hit){
       if(hit) return hit;
-      return fetch(req).then(function(res){
+      /* cache:'reload' — عشان النسخة الجديدة ما تتخزنش من كاش المتصفح القديم */
+      return fetch(new Request(req.url, { cache: 'reload', credentials: 'same-origin' })).then(function(res){
         if(res && res.ok){
           var copy = res.clone();
           e.waitUntil(caches.open(CACHE).then(function(c){ return c.put(req, copy); }));
