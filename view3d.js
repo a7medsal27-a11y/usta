@@ -368,6 +368,14 @@ export function buildScene(){
   clearGroup(st.wallsG); clearGroup(st.fixG); clearGroup(st.openG);
   st.fixtures = []; st.byId = {}; st.sel = null;
 
+  /* حدود الأرض */
+  const lp = (st.job.land && st.job.land.pts) || null;
+  if(lp && lp.length >= 3){
+    const v = lp.map(function(q){ return new THREE.Vector3(num(q.x), 0.02, num(q.y)); });
+    v.push(v[0].clone());
+    const lg = new THREE.BufferGeometry().setFromPoints(v);
+    st.wallsG.add(new THREE.Line(lg, new THREE.LineBasicMaterial({color: 0x0a5236, transparent: true, opacity: 0.85})));
+  }
   (st.job.rooms || []).forEach(function(r){ buildRoom(st.job, r, st.wallsG, st.mats, st.SYMS); });
   (st.job.symbols || []).forEach(function(sym){ addFixture3D(sym); });
   (st.job.symbols || []).forEach(function(sym){ placeOpening(sym); });
@@ -539,6 +547,13 @@ function bounds(){
     x0 = Math.min(x0, num(r.x)); y0 = Math.min(y0, num(r.y));
     x1 = Math.max(x1, num(r.x) + num(r.w)); y1 = Math.max(y1, num(r.y) + num(r.d));
   });
+  const lp0 = (S.job.land && S.job.land.pts) || null;
+  if(lp0 && lp0.length >= 3){
+    lp0.forEach(function(q){
+      x0 = Math.min(x0, num(q.x)); y0 = Math.min(y0, num(q.y));
+      x1 = Math.max(x1, num(q.x)); y1 = Math.max(y1, num(q.y));
+    });
+  }
   if(x0 > x1) return null;
   return {x0: x0, y0: y0, x1: x1, y1: y1};
 }
