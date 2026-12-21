@@ -409,7 +409,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 'use strict';
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
-var APP_VERSION = '1.3.7';
+var APP_VERSION = '1.3.8';
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -2324,19 +2324,52 @@ function symSize(kind, r, fit, s){
   var rot = ((num(r) % 180) + 180) % 180;
   return (rot >= 45 && rot < 135) ? {w:h, h:w} : {w:w, h:h};
 }
+/* رسم حقيقي لبعض الرموز على المخطط (من غير إطار أبيض) — باب وتواليت دلوقتي */
+function n4(v){ return Math.round(v*10000)/10000; }
+function isPlainSym(kind){ return kind === 'door' || kind === 'toilet'; }
+function symArt(kind, w, h, sw){
+  var out = '';
+  if(kind === 'door'){
+    /* الباب: ضلفة من المفصلة + ربع دايرة (قوس الفتح) بعرض الفتحة */
+    var o = Math.min(w, h);
+    var hx = -w/2, hy = -h/2;
+    out += '<path d="M' + n4(hx) + ' ' + n4(hy) + 'L' + n4(hx) + ' ' + n4(hy+o) + '" stroke-width="' + n4(sw) + '"/>';
+    out += '<path d="M' + n4(hx) + ' ' + n4(hy+o) + 'A' + n4(o) + ' ' + n4(o) + ' 0 0 1 ' + n4(hx+o) + ' ' + n4(hy) + '" stroke-width="' + n4(sw) + '"/>';
+    return out;
+  }
+  if(kind === 'toilet'){
+    /* التواليت: التانك على الحيطة + الحوض المدوّر قدامه */
+    var tank = Math.min(h*0.32, w*0.55);
+    var by = -h/2 + tank + (h - tank)*0.5;
+    var rx = w*0.44, ry = (h - tank)*0.46;
+    out += '<rect x="' + n4(-w/2) + '" y="' + n4(-h/2) + '" width="' + n4(w) + '" height="' + n4(tank) + '" rx="' + n4(w*0.06) + '" fill="#ffffff" stroke-width="' + n4(sw) + '"/>';
+    out += '<ellipse cx="0" cy="' + n4(by) + '" rx="' + n4(rx) + '" ry="' + n4(ry) + '" fill="#ffffff" stroke-width="' + n4(sw) + '"/>';
+    out += '<ellipse cx="0" cy="' + n4(by) + '" rx="' + n4(rx*0.62) + '" ry="' + n4(ry*0.6) + '" fill="none" stroke-width="' + n4(sw*0.7) + '"/>';
+    return out;
+  }
+  return '';
+}
 function planSymbolsSvg(j){
   return (j.symbols||[]).map(function(s){
     var def = SYMS[s.kind] || SYMS.column;
     var sz = symSize(s.kind, s.r, s.k || 1, s);
-    var k = Math.min(sz.w, sz.h) / 24;
-    var sw = (0.03 / Math.max(k, 0.0001)).toFixed(2);
     var hl = (PLAN.hl === s.id);
-    var ins = 0.035;
-    var ring = hl ? '<rect x="' + (-sz.w/2 + ins) + '" y="' + (-sz.h/2 + ins) + '" width="' + Math.max(0.05, sz.w - 2*ins) + '" height="' + Math.max(0.05, sz.h - 2*ins) + '" rx="0.04" fill="none" stroke="#7c3aed" stroke-width="0.05" stroke-dasharray="0.1 0.07"/>' : '';
+    var plain = isPlainSym(s.kind);
+    var inner, ring = '';
+    if(plain){
+      /* من غير إطار: الرسم الحقيقي بس، وبيلوّن بنفسجي لما يتحدد */
+      inner = '<g fill="none" stroke="' + (hl ? '#7c3aed' : '#0f6b46') + '" stroke-linejoin="round" stroke-linecap="round">' +
+        symArt(s.kind, sz.w, sz.h, 0.025) + '</g>';
+    } else {
+      var k = Math.min(sz.w, sz.h) / 24;
+      var sw = (0.03 / Math.max(k, 0.0001)).toFixed(2);
+      var ins = 0.035;
+      ring = hl ? '<rect x="' + (-sz.w/2 + ins) + '" y="' + (-sz.h/2 + ins) + '" width="' + Math.max(0.05, sz.w - 2*ins) + '" height="' + Math.max(0.05, sz.h - 2*ins) + '" rx="0.04" fill="none" stroke="#7c3aed" stroke-width="0.05" stroke-dasharray="0.1 0.07"/>' : '';
+      inner = '<rect x="' + (-sz.w/2) + '" y="' + (-sz.h/2) + '" width="' + sz.w + '" height="' + sz.h + '" rx="0.03" fill="#ffffff" stroke="#0f6b46" stroke-width="0.025"/>' +
+        '<g transform="scale(' + k + ')" fill="none" stroke="#0f6b46" stroke-width="' + sw + '" stroke-linejoin="round" stroke-linecap="round">' + def.g + '</g>';
+    }
     return '<g class="plansym' + (hl ? ' on' : '') + '" data-id="'+s.id+'" transform="translate('+num(s.x)+','+num(s.y)+') rotate(' + (num(s.r)||0) + ')" style="cursor:grab">' +
-      ring +
-      '<rect x="' + (-sz.w/2) + '" y="' + (-sz.h/2) + '" width="' + sz.w + '" height="' + sz.h + '" rx="0.03" fill="#ffffff" stroke="#0f6b46" stroke-width="0.025"/>' +
-      '<g transform="scale(' + k + ')" fill="none" stroke="#0f6b46" stroke-width="' + sw + '" stroke-linejoin="round" stroke-linecap="round">' + def.g + '</g>' +
+      ring + inner +
       '<text x="0" y="' + (sz.h/2 + 0.12) + '" font-size="0.14" text-anchor="middle" fill="#6b7280" font-family="Tahoma, sans-serif" transform="rotate(' + (-(num(s.r)||0)) + ')">' + m2(sz.w) + ' × ' + m2(sz.h) + ' م</text>' +
     '</g>';
   }).join('');
@@ -2364,8 +2397,13 @@ function paletteSvg(trade){
   }).join('') + '</div>';
   var grid = symsFor(trade, cur).map(function(k){
     var d = SYMS[k];
+    var iconArt = d.g;
+    if(isPlainSym(k)){
+      var fit = 22 / Math.max(d.w || 1, d.h || 1);
+      iconArt = symArt(k, (d.w||1)*fit, (d.h||1)*fit, 1.8);
+    }
     return '<button type="button" class="pal-btn ' + (PLAN.sel===k?'on':'') + '" data-kind="' + k + '">' +
-      '<svg viewBox="-13 -13 26 26" width="26" height="26" style="color:#0f6b46"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">' + d.g + '</g></svg>' +
+      '<svg viewBox="-13 -13 26 26" width="26" height="26" style="color:#0f6b46"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">' + iconArt + '</g></svg>' +
       '<span>' + d.name + '</span></button>';
   }).join('');
   var sizeBox = PLAN.sel ? ('<div class="two" style="gap:8px;margin:6px 0 8px">' +
