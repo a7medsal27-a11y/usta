@@ -569,7 +569,7 @@ export function fitCamera(){
 function updateCam(){
   const st = S, c = st.cam, cam = st.camera;
   /* جوّه المشي بنوسّع زاوية النظر عشان الأوض الصغيرة تبان */
-  const wantFov = st.walk ? 74 : 58;
+  const wantFov = st.walk ? 88 : 58;
   if(cam.fov !== wantFov){ cam.fov = wantFov; cam.updateProjectionMatrix(); }
   if(st.walk){
     cam.position.copy(st.pos);
@@ -637,7 +637,7 @@ export function setWalk(on){
       }
       S.pos.set(px, S.eye, pz);
       S.yaw = Math.atan2(vx, vz);
-      S.pitch = -0.14;
+      S.pitch = -0.20;
     } else if(b){
       S.pos.set((b.x0 + b.x1) / 2, S.eye, (b.y0 + b.y1) / 2);
       S.yaw = Math.PI; S.pitch = -0.06;
