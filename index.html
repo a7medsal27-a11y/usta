@@ -467,7 +467,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
 var APP_VERSION = '1.8.0';
-var BUILD = 'd';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var BUILD = 'e';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -1659,6 +1659,7 @@ function viewMeasure(id){
       '<div style="flex:1"><h3>قياس بالصورة</h3><p>صوّر المكان، حدد طول معروف، وبعدين قيس اللي انت عايزه</p></div>' +
     '</div>' +
     '<input id="photoin" type="file" accept="image/*" capture="environment" style="display:none" onchange="loadPhoto(event)">' +
+    '<div class="muted small" style="margin-top:8px">قياس الصورة بيطلع صح بس لو المرجع واللي بتقيسه على نفس السطح وفي نفس المستوى، والصورة ماخوذة عدل من قدام السطح مش بزاوية. لو الصورة مايلة، الرقم يطلع غلط.</div>' +
     '<div class="muted small" style="margin-top:8px">القياس بالكاميرا تقديري: في حدود ±5 لـ10 سم لو النور كويس والسطح فيه تفاصيل، وأكتر لو التتبع ضعيف. بيشتغل على الأرضية وعلى الحيطة — والنقطتين لازم يكونوا على نفس السطح. مش للقص النهائي.</div>' +
   '</div>';
 
@@ -2141,13 +2142,16 @@ function arEnded(){
   if(ov) ov.remove();
   renderMeasResults();
 }
-function addMeasure(jobId, m, src){
-  var j = job(jobId); if(!j || !(m > 0)) return;
+function addMeasure(jobId, m, src, px){
+  var j = job(jobId); if(!j || !(m > 0)) return null;
   j.measures = j.measures || [];
-  j.measures.push({id:uid(), m:Math.round(m*100)/100, src:src||'camera', ts:Date.now()});
+  var rec = {id:uid(), m:Math.round(m*100)/100, src:src||'camera', ts:Date.now()};
+  if(px) rec.px = px;
+  j.measures.push(rec);
   saveNow();
   renderMeasResults();
   toast('القياس اتحفظ في الشغلة');
+  return rec.id;
 }
 function delMeasure(jobId, mid){
   var j = job(jobId); if(!j) return;
@@ -2170,7 +2174,7 @@ function renderMeasResults(){
 }
 
 /* ================= قياس بالصورة ================= */
-var PM = {img:null, lines:[], sel:-1, scaleM:0.9, drag:null, temp:null, jobId:''};
+var PM = {img:null, lines:[], sel:-1, scaleM:0, drag:null, temp:null, jobId:''};
 var PM_SAVE_T = null, PM_DIRTY = false;
 function pmTouch(){ PM_DIRTY = true; clearTimeout(PM_SAVE_T); pmAutosave(); }   /* القياس والصورة بيتحفظوا على طول */
 function pmAutosave(){
@@ -2194,7 +2198,7 @@ function loadPhoto(e){
   fr.onload = function(){
     var img = new Image();
     img.onload = function(){
-      PM.img = img; PM.lines = []; PM.sel = -1; PM.drag = null; PM.temp = null; PM.scaleM = 0.9;
+      PM.img = img; PM.lines = []; PM.sel = -1; PM.drag = null; PM.temp = null; PM.scaleM = 0;
       PM.jobId = MEAS.jobId || PM.jobId; PM_DIRTY = false;
       document.getElementById('photocard').style.display = 'block';
       var cv = document.getElementById('photocv');
@@ -2203,7 +2207,7 @@ function loadPhoto(e){
       pmDraw();
       pmFields();
       document.getElementById('photocard').scrollIntoView({behavior:'smooth'});
-      setHint('اسحب بإصبعك على الصورة من أول حاجة انت عارف طولها لآخرها (باب، بلاطة، متر).');
+      setHint('١) اسحب خط على حاجة انت عارف طولها بالظبط (باب، بلاطة، متر). ٢) اكتب طوله بالمتر. ٣) بعد كده اسحب اللي عايز تقيسه.');
     };
     img.src = fr.result;
   };
@@ -2220,7 +2224,13 @@ function pmFields(){
     html += '<div class="muted small">أول خط هو خط المقياس — طوله الحقيقي هو اللي بيحدد مقياس الصورة.</div>';
   } else {
     html += '<label>طول خط المقياس بالمتر (باب = 0.9، بلاطة = 0.6…)</label>' +
-      '<input id="scalem" type="number" inputmode="decimal" step="0.01" min="0.05" value="' + PM.scaleM + '" oninput="pmSetScale(this.value)">';
+      '<input id="scalem" type="number" inputmode="decimal" step="0.01" min="0.05" placeholder="مثال: 0.9" value="' + (PM.scaleM > 0 ? PM.scaleM : '') + '" oninput="pmSetScale(this.value)">' +
+      '<div class="wrap" style="margin-top:8px;gap:6px">' +
+        '<button class="btn sm sec" type="button" onclick="pmPreset(\'0.9\')">باب 0.9</button>' +
+        '<button class="btn sm sec" type="button" onclick="pmPreset(\'0.6\')">بلاطة 0.6</button>' +
+        '<button class="btn sm sec" type="button" onclick="pmPreset(\'1\')">متر</button>' +
+      '</div>' +
+      '<div class="muted small" id="noscale" style="margin-top:8px;color:var(--danger);display:' + (PM.scaleM > 0 ? 'none' : 'block') + '">لسه مفيش مقياس — مفيش أي قياس هيتحسب لحد ما تكتب طول المرجع.</div>';
     html += '<div class="wrap" style="margin-top:10px">' +
       '<button class="btn sm sec" onclick="pmDeleteSel()">امسح المحدد</button>' +
       '<button class="btn sm sec" onclick="pmClear()">امسح الكل</button>' +
@@ -2229,7 +2239,31 @@ function pmFields(){
   }
   box.innerHTML = html;
 }
-function pmSetScale(v){ PM.scaleM = num(v); pmDraw(); pmList(); pmTouch(); }
+function pmSetScale(v){
+  PM.scaleM = num(v);
+  pmRescale();
+  pmDraw(); pmList();
+  var warn = document.getElementById('noscale');
+  if(warn) warn.style.display = PM.scaleM > 0 ? 'none' : 'block';
+  pmTouch();
+}
+function pmPreset(v){
+  var el = document.getElementById('scalem'); if(el) el.value = v;
+  pmSetScale(v);
+}
+/* كل قياس اتحفظ من الصورة بيتعاد حسابه من طوله بالبكسل لما المقياس يتغير */
+function pmRescale(){
+  var j = job(PM.jobId || MEAS.jobId); if(!j) return;
+  var changed = false;
+  (PM.lines||[]).forEach(function(l){
+    if(!l.mid) return;
+    var rec = (j.measures||[]).filter(function(m){ return m.id === l.mid; })[0];
+    if(!rec) return;
+    var m = pmLen(l);
+    if(m > 0){ rec.m = Math.round(m*100)/100; rec.px = Math.round(Math.sqrt(Math.pow(l.x2-l.x1,2)+Math.pow(l.y2-l.y1,2))); rec.ts = rec.ts || Date.now(); changed = true; }
+  });
+  if(changed){ saveNow(); renderMeasResults(); }
+}
 function pmScalePx(){
   var s = PM.lines[0];
   if(!s) return 0;
@@ -2283,8 +2317,8 @@ function pmList(){
   if(!PM.lines.length){ box.innerHTML = 'مفيش خطوط لسه.'; return; }
   box.innerHTML = PM.lines.map(function(l, i){
     var m = pmLen(l);
-    return '<div class="measure"><div style="flex:1"><b>' + (i===0 ? 'خط المقياس' : 'خط ' + i) + '</b>' +
-      '<div class="muted small">' + (m>0 ? m.toFixed(2) + ' م' : 'حدد طول المقياس') + '</div></div>' +
+    return '<div class="measure"><div style="flex:1"><b>' + (i===0 ? 'خط المقياس (مرجع)' : 'خط ' + i) + '</b>' +
+      '<div class="muted small">' + (i===0 ? (m>0 ? m.toFixed(2) + ' م (اللي كتبته)' : 'اكتب طوله تحت') : (m>0 ? m.toFixed(2) + ' م' : 'مستني طول المرجع')) + '</div></div>' +
       '<button class="btn sm sec" onclick="pmFill(\'w\',' + m + ')">الطول</button>' +
       '<button class="btn sm sec" onclick="pmFill(\'d\',' + m + ')">العرض</button>' +
       '<button class="iconbtn" style="background:#fdecea;color:var(--danger);min-width:30px;height:30px" onclick="pmDel(' + i + ')">' + ICON.close + '</button></div>';
@@ -2295,6 +2329,8 @@ function pmFill(which, m){
   fillDim(which, m);
 }
 function pmDel(i){
+  var gone = PM.lines[i];
+  if(gone && gone.mid) delMeasure(PM.jobId || MEAS.jobId, gone.mid);
   if(i === 0) PM.lines.shift(); else PM.lines.splice(i,1);
   PM.sel = -1; pmDraw(); pmFields(); pmList(); pmTouch();
 }
@@ -2349,11 +2385,22 @@ function pmUp(ev){
     PM.lines.push(line);
     PM.sel = PM.lines.length - 1;
     var got = pmLen(line);
-    if(got > 0 && PM.lines.length > 1) addMeasure(PM.jobId || MEAS.jobId, got, 'photo');   /* خط المقياس مرجع، مش قياس */
+    if(PM.lines.length > 1){   /* خط المقياس مرجع، مش قياس */
+      if(got > 0){
+        var pxLen = Math.round(Math.sqrt(Math.pow(line.x2-line.x1,2)+Math.pow(line.y2-line.y1,2)));
+        var mid = addMeasure(PM.jobId || MEAS.jobId, got, 'photo', pxLen);
+        if(mid) line.mid = mid;
+        setHint(got > 20
+          ? 'الرقم ده كبير — اتأكد إن المرجع واللي بتقيسه على نفس السطح وفي نفس المستوى.'
+          : 'الخط اتضاف. اسحب خط تاني لو عايز تقيس حاجة تانية.');
+      } else {
+        setHint('لسه مفيش مقياس — اكتب طول خط المقياس الأول (مثال: باب 0.9) والقياسات هتتحسب لوحدها.');
+      }
+    } else {
+      setHint('ده خط المقياس — اكتب طوله الحقيقي بالمتر تحت.');
+      setTimeout(function(){ var el = document.getElementById('scalem'); if(el) el.focus(); }, 150);
+    }
     pmTouch();
-    setHint(PM.lines.length === 1
-      ? 'ده خط المقياس — اكتب طوله الحقيقي بالمتر تحت.'
-      : 'الخط اتضاف. اسحب خط تاني لو عايز تقيس حاجة تانية.');
   }
   pmDraw(); pmFields(); pmList();
 }
