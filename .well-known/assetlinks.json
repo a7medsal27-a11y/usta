@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.a7medsal27.usta",
+    "sha256_cert_fingerprints": ["BE:ED:AA:5F:A0:09:96:C6:35:24:00:3E:79:C0:5F:0B:6B:2E:37:55:B4:14:ED:6E:D6:CA:46:C7:CA:C4:91:25"]
+  }
+}]

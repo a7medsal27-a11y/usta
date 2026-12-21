@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.a7medsal27.usta'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.a7medsal27.usta"
+        minSdk 21
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('USTA_VERSION_CODE') ?: '1')
+        versionName System.getenv('USTA_VERSION_NAME') ?: '1.8.0'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('USTA_KEYSTORE_PATH') ?: 'keystore.jks')
+            storePassword System.getenv('USTA_KEYSTORE_PASS') ?: ''
+            keyAlias System.getenv('USTA_KEY_ALIAS') ?: 'usta'
+            keyPassword System.getenv('USTA_KEY_PASS') ?: ''
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
