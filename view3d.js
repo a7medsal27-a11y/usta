@@ -155,13 +155,11 @@ function floorLabel(txt, w, d){
   c.fillText(txt, cv.width / 2, cv.height / 2);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const h = Math.min(w, d) * 0.30;
-  const wid = h * cv.width / cv.height;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(wid, w * 0.8), h),
-    new THREE.MeshBasicMaterial({map: tex, transparent: true, depthWrite: false}));
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.rotation.z = 0;
-  return mesh;
+  const h = Math.min(w, d) * 0.34;
+  /* Sprite بتفضل دايمًا في وش الكاميرا، فالكلام بيتقري أفقي مهما لفيت */
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, transparent: true, depthWrite: false}));
+  sp.scale.set(Math.min(h * cv.width / cv.height, w * 0.8), h, 1);
+  return sp;
 }
 
 /* ---------------------------- الحيطة ---------------------------- */
@@ -233,7 +231,7 @@ function buildRoom(job, room, group, mats, SYMS){
 
   const lab = floorLabel(room.name || '', num(room.w), num(room.d));
   if(lab){
-    lab.position.set((x0 + x1) / 2, 0.012, (y0 + y1) / 2);
+    lab.position.set((x0 + x1) / 2, 0.05, (y0 + y1) / 2);
     group.add(lab);
   }
 
@@ -323,14 +321,7 @@ export function mount(host, job, SYMS, cb){
   S = st;
 
   buildScene();
-  fitCamera();
-  if(job.cam3d && isFinite(job.cam3d.r)){
-    st.cam.r = job.cam3d.r;
-    st.cam.theta = job.cam3d.theta;
-    st.cam.phi = job.cam3d.phi;
-    st.cam.target.set(num(job.cam3d.tx), num(job.cam3d.ty), num(job.cam3d.tz));
-    updateCam();
-  }
+  fitCamera();   /* دايمًا نبدأ بتأطير كامل للمخطط، مش بكاميرا قديمة محفوظة */
   bindPointer();
   loop();
   return st;
@@ -556,12 +547,18 @@ export function fitCamera(){
   const b = bounds();
   if(!b) return;
   const cx = (b.x0 + b.x1) / 2, cz = (b.y0 + b.y1) / 2;
-  const span = Math.max(b.x1 - b.x0, b.y1 - b.y0, 2);
-  st.cam.target.set(cx, 1.05, cz);
-  st.cam.r = span * 1.15 + 2.6;
-  st.cam.theta = 0.55;
-  st.cam.phi = 0.92;
-  st.pos.set(cx, st.eye, Math.min(b.y1 - 0.3, b.y0 + (b.y1 - b.y0) * 0.8));
+  const w = b.x1 - b.x0, d = b.y1 - b.y0;
+  const diag = Math.max(2, Math.hypot(w, d));
+  /* المسافة بتتحسب من زاوية النظر نفسها (أضيق اتجاه) عشان مفيش حاجة تتقص */
+  const aspect = (st.camera && st.camera.aspect) || 0.55;
+  const fovV = 58 * Math.PI / 180;
+  const fovH = 2 * Math.atan(Math.tan(fovV / 2) * aspect);
+  const fov = Math.max(0.35, Math.min(fovV, fovH));
+  st.cam.target.set(cx, 0.9, cz);
+  st.cam.r = (diag / 2) / Math.tan(fov / 2) * 1.16 + 1.4;
+  st.cam.theta = -0.9;
+  st.cam.phi = 0.62;
+  st.pos.set(cx, st.eye, Math.min(b.y1 - 0.3, b.y0 + d * 0.8));
   st.yaw = Math.PI; st.pitch = 0;
   updateCam();
 }
@@ -737,7 +734,7 @@ function bindPointer(){
     if(mode === 'pinch' && pts.size === 2){
       const a = Array.from(pts.values());
       const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
-      if(pinch0 > 6){ st.cam.r = Math.max(1.2, Math.min(30, r0 * pinch0 / d)); updateCam(); }
+      if(pinch0 > 6){ st.cam.r = Math.max(1.2, Math.min(90, r0 * pinch0 / d)); updateCam(); }
       return;
     }
     const dx = ev.clientX - (last ? last.x : ev.clientX);
