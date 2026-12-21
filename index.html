@@ -463,7 +463,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
 var APP_VERSION = '1.7.2';
-var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var BUILD = 'b';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -4017,6 +4017,10 @@ function aiAsk(j, room, q){
   }
   return aiRunPass(0, bodies, [], false);
 }
+
+var AI_PASSES = 2;        /* بنلف على قائمة الموديلات مرتين قبل ما نستسلم */
+var AI_RETRY_DELAY = 2500; /* استنى 2.5 ثانية بين اللفة والتانية */
+function aiSleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
 
 /* لفة كاملة على كل الموديلات؛ لو كلهم زحمة بنستنى ونعيد اللفة مرة واحدة */
 function aiRunPass(pass, bodies, tries, plain){
