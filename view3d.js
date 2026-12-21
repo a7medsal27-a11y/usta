@@ -387,7 +387,7 @@ function nearestWall(x, y){
 function wallSnap(x, y, maxD){
   const w = nearestWall(x, y);
   if(!w || w.d > (maxD === undefined ? 1.6 : maxD)) return null;
-  const r = room || roomOf(x, y);
+  const r = roomOf(x, y);
   if(!r) return null;
   const x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
   if(w.side === 0) return {x: x, z: y0, rot: 0, side: 0};
