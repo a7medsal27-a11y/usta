@@ -111,6 +111,9 @@ input.bad,select.bad,textarea.bad{border-color:var(--danger);background:#fff8f7;
 .ferr:before{content:'⚠';font-size:14px;line-height:1.4;flex:0 0 auto}
 textarea{min-height:96px;resize:vertical}
 select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7c78' stroke-width='2.4' stroke-linecap='round'><path d='M6 9l6 6 6-6'/></svg>");background-repeat:no-repeat;background-position:14px center;padding-left:38px}
+.datefield{display:flex;gap:8px;align-items:stretch}
+.datefield select{flex:1 1 0;min-width:0;padding:12px 34px 12px 10px;font-size:16px;background-position:10px center}
+.datefield .df-y{flex:0 0 34%}
 
 /* ===== أزرار ===== */
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
@@ -466,8 +469,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 'use strict';
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
-var APP_VERSION = '1.8.0';
-var BUILD = 'f';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.8.1';
+var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -561,6 +564,49 @@ function m2(v){ return (Math.round(num(v)*100)/100).toFixed(2); }
 function m1(v){ return (Math.round(num(v)*10)/10).toFixed(1); }
 function dist(a,b){ return Math.sqrt(Math.pow(a.x-b.x,2)+Math.pow(a.y-b.y,2)); }
 var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+
+/* ===== حقل التاريخ: 3 قوائم (يوم/شهر/سنة) بدل <input type=date> =====
+   input type=date بيتعرض جوه WebView بخط معكوس (موي/رهش/قنس)، فبنستخدم قوائم عادية،
+   والقيمة بتتخزن زي ما هي YYYY-MM-DD عشان كل حاجة قديمة تفضل شغالة. */
+function dfParts(iso){
+  var t = String(iso == null ? '' : iso).trim();
+  var m = t.match(/^(\d{4})[\-\/.](\d{1,2})[\-\/.](\d{1,2})$/);
+  if(m) return {y:+m[1], m:+m[2], d:+m[3]};
+  var m2 = t.match(/^(\d{1,2})[\-\/.](\d{1,2})[\-\/.](\d{4})$/);
+  if(m2) return {y:+m2[3], m:+m2[2], d:+m2[1]};
+  return null;
+}
+function dfDaysIn(y, m){ return new Date(y, m, 0).getDate(); }
+function dfIso(p){
+  if(!p) return '';
+  return p.y + '-' + String(p.m).padStart(2,'0') + '-' + String(p.d).padStart(2,'0');
+}
+function dfDefault(){ var n = new Date(); return {y:n.getFullYear(), m:n.getMonth()+1, d:n.getDate()}; }
+function dateFieldHtml(name, value){
+  var p = dfParts(value) || dfDefault();
+  var i, days = '', months = '', years = '';
+  for(i=1;i<=31;i++) days += '<option value="' + i + '"' + (i===p.d?' selected':'') + '>' + i + '</option>';
+  for(i=1;i<=12;i++) months += '<option value="' + i + '"' + (i===p.m?' selected':'') + '>' + MONTHS[i-1] + '</option>';
+  var y0 = new Date().getFullYear();
+  for(i=y0-2;i<=y0+6;i++) years += '<option value="' + i + '"' + (i===p.y?' selected':'') + '>' + i + '</option>';
+  return '<div class="datefield">' +
+    '<select class="df-d" aria-label="يوم" onchange="dfSync(this)">' + days + '</select>' +
+    '<select class="df-m" aria-label="شهر" onchange="dfSync(this)">' + months + '</select>' +
+    '<select class="df-y" aria-label="سنة" onchange="dfSync(this)">' + years + '</select>' +
+    '<input type="hidden" name="' + name + '" value="' + dfIso(p) + '">' +
+  '</div>';
+}
+function dfSync(el){
+  var box = el && el.parentNode;
+  if(!box) return;
+  var ds = box.querySelector('.df-d'), ms = box.querySelector('.df-m'), ys = box.querySelector('.df-y');
+  var hid = box.querySelector('input[type=hidden]');
+  if(!ds || !ms || !ys || !hid) return;
+  var y = +ys.value, m = +ms.value, d = +ds.value;
+  var last = dfDaysIn(y, m);
+  if(d > last){ d = last; ds.value = String(d); }
+  hid.value = y + '-' + String(m).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+}
 function todayISO(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function fmtDate(iso){
   if(!iso) return '—';
@@ -1290,7 +1336,7 @@ function viewNew(editId){
       }).join('') + '</select>' +
     '<label>السعر المتفق عليه (ج.م)</label><input name="price" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + (j && num(j.price) ? num(j.price) : '') + '">' +
     (j ? '' : '<label>الدفعة المقدمة (ج.م)</label><input name="deposit" type="number" inputmode="decimal" min="0" step="1" placeholder="0">') +
-    '<label>ميعاد الشغل</label><input name="date" type="date" value="' + v('date') + '">' +
+    '<label>ميعاد الشغل</label>' + dateFieldHtml('date', j ? j.date : '') +
     '<label>ملاحظات (اختياري)</label><textarea name="desc" placeholder="أي تفاصيل تحب تفتكرها">' + v('desc') + '</textarea>' +
     '<button class="btn" type="submit">' + (j ? 'حفظ التعديل' : 'احفظ الشغالة') + '</button>' +
     '</form></div>';
@@ -1493,7 +1539,7 @@ function tabRep(j){
       '<label>السعر اللي هتقوله للعميل بالجنيه</label>' +
       '<input name="price" type="number" inputmode="decimal" min="0" step="1" value="' + (num(j.price) || '') + '" placeholder="0">' +
       '<label>ميعاد الشغل</label>' +
-      '<input name="date" type="date" value="' + esc(j.date || '') + '">' +
+      dateFieldHtml('date', j.date || '') +
       '<button class="btn sec" type="submit">حفظ العرض</button>' +
     '</form>' +
     '<button class="btn wa" style="margin-top:10px" onclick="sendClientMessage(\'' + j.id + '\')">' + ICON.chat + ' ابعت رسالة واحدة: مخطط + سعر + ميعاد</button>' +
