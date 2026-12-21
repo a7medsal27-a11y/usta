@@ -2,11 +2,16 @@
 var CACHE = 'usta-v1.3.7';
 var ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './bg-paper.jpg'];
 
+/* التثبيت: بنجيب كل ملف من الشبكة (متجاهلين كاش المتصفح) عشان الكاش مايمتلاش بنسخة قديمة */
 self.addEventListener('install', function(e){
   e.waitUntil(
-    caches.open(CACHE)
-      .then(function(c){ return c.addAll(ASSETS); })
-      .then(function(){ return self.skipWaiting(); })
+    caches.open(CACHE).then(function(c){
+      return Promise.all(ASSETS.map(function(u){
+        return fetch(new Request(u, { cache: 'reload' })).then(function(res){
+          if(res && res.ok) return c.put(u, res);
+        }).catch(function(){ return null; });
+      }));
+    }).then(function(){ return self.skipWaiting(); })
   );
 });
 
@@ -25,11 +30,14 @@ self.addEventListener('fetch', function(e){
   try{ url = new URL(req.url); }catch(err){ return; }
   if(url.origin !== location.origin) return;
 
+  /* فتح التطبيق: نجيب أحدث نسخة من الشبكة (بمراجعة الكاش بس)، ولو مفيش نت نفتح من الكاش */
   if(req.mode === 'navigate'){
     e.respondWith(
-      fetch(req).then(function(res){
-        var copy = res.clone();
-        caches.open(CACHE).then(function(c){ c.put('./index.html', copy); });
+      fetch(req, { cache: 'no-cache' }).then(function(res){
+        if(res && res.ok){
+          var copy = res.clone();
+          e.waitUntil(caches.open(CACHE).then(function(c){ return c.put('./index.html', copy); }));
+        }
         return res;
       }).catch(function(){
         return caches.match('./index.html').then(function(r){ return r || caches.match('./'); });
@@ -42,9 +50,9 @@ self.addEventListener('fetch', function(e){
     caches.match(req).then(function(hit){
       if(hit) return hit;
       return fetch(req).then(function(res){
-        if(res && res.status === 200){
+        if(res && res.ok){
           var copy = res.clone();
-          caches.open(CACHE).then(function(c){ c.put(req, copy); });
+          e.waitUntil(caches.open(CACHE).then(function(c){ return c.put(req, copy); }));
         }
         return res;
       });
