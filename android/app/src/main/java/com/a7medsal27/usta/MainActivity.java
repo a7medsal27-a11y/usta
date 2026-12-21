@@ -207,8 +207,9 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    /** الجسر بين الصفحة وأندرويد — للطباعة بس دلوقتي. */
-    private class Bridge {
+    /** الجسر بين الصفحة وأندرويد — للطباعة بس دلوقتي.
+     *  لازم يكون public عشان WebView يقدر ينادي الميثود بالانعكاس. */
+    public class Bridge {
         @JavascriptInterface
         public void printPage() {
             runOnUiThread(new Runnable() {
