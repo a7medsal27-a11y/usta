@@ -606,23 +606,27 @@ export function setWalk(on){
     if(r){
       const x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
       const cx = (x0 + x1) / 2, cz = (y0 + y1) / 2;
-      /* نقف في نص الغرفة بعيد عن أي قطعة، ووشّنا على باب الغرفة */
-      let px = cx, pz = cz;
       const door = (S.job.symbols || []).filter(function(s){ return DOOR_KINDS[s.kind]; })[0] || null;
-      const doorX = door ? num(door.x) : cx;
-      for(let tries = 0; tries < 12; tries++){
+      const dxp = door ? num(door.x) : cx, dzp = door ? num(door.y) : y0;
+      /* نقف جوّه الغرفة على الباب ووشّنا على باقي الغرفة */
+      let ux = cx - dxp, uz = cz - dzp;
+      const len = Math.hypot(ux, uz) || 1;
+      ux = ux / len; uz = uz / len;
+      let px = dxp + ux * 0.6, pz = dzp + uz * 0.6;
+      px = Math.min(Math.max(px, x0 + 0.35), x1 - 0.35);
+      pz = Math.min(Math.max(pz, y0 + 0.35), y1 - 0.35);
+      for(let tries = 0; tries < 10; tries++){
         let clash = false;
         S.fixtures.forEach(function(f){
-          const d = Math.hypot(f.obj.position.x - px, f.obj.position.z - pz);
-          if(d < 0.55) clash = true;
+          if(Math.hypot(f.obj.position.x - px, f.obj.position.z - pz) < 0.5) clash = true;
         });
         if(!clash) break;
-        px = Math.min(Math.max(doorX, x0 + 0.4), x1 - 0.4);
-        pz = Math.min(y1 - 0.45, pz + 0.25);
+        px = Math.min(Math.max(px + ux * 0.25, x0 + 0.35), x1 - 0.35);
+        pz = Math.min(Math.max(pz + uz * 0.25, y0 + 0.35), y1 - 0.35);
       }
       S.pos.set(px, S.eye, pz);
-      S.yaw = Math.atan2(doorX - px, (y0 + 0.2) - pz);
-      S.pitch = -0.05;
+      S.yaw = Math.atan2(ux, uz);
+      S.pitch = -0.06;
     } else if(b){
       S.pos.set((b.x0 + b.x1) / 2, S.eye, (b.y0 + b.y1) / 2);
       S.yaw = Math.PI; S.pitch = -0.06;
