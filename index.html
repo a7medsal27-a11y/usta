@@ -463,7 +463,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
 var APP_VERSION = '1.6.1';
-var BUILD = 'b';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var BUILD = 'c';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -4048,7 +4048,6 @@ function aiSend(){
     if(!res.ok){
       toast(res.msg);
       aiErrorSheet(res.msg, res.detail || '');
-      if(res.needKey) aiKeySheet(res.msg);
       return;
     }
     AI_PENDING = {actions: res.actions, say: res.say};
