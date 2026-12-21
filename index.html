@@ -471,7 +471,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.8.6';
+var APP_VERSION = '1.8.7';
 var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1638,8 +1638,29 @@ function saveRoomEdit(e, id, rid){
   var h = f.h.value.trim() ? readNum(f.h) : (num(r.h) || 2.8);
   var eh = numMsg('الارتفاع', h); if(eh) return failForm(f, f.h, eh);
   clearFormErrs(f);
+  var note = '';
+  if(landPts(j) && !rectInLand(j, num(r.x), num(r.y), w, d)){
+    /* المقاس الجديد مش داخل في الأرض من مكانه — نوقف عند أكبر مقاس بيدخل */
+    var fitW = w, fitD = d, ok = false;
+    if(rectInLand(j, num(r.x), num(r.y), fitW, 0.3)){ }
+    var dd = fitD;
+    while(dd > 0.3 && !rectInLand(j, num(r.x), num(r.y), fitW, dd)) dd = Math.round((dd-0.05)*100)/100;
+    if(rectInLand(j, num(r.x), num(r.y), fitW, dd)){ fitD = dd; ok = true; }
+    else {
+      var ww = fitW;
+      while(ww > 0.3 && !rectInLand(j, num(r.x), num(r.y), ww, fitD)) ww = Math.round((ww-0.05)*100)/100;
+      if(rectInLand(j, num(r.x), num(r.y), ww, fitD)){ fitW = ww; ok = true; }
+    }
+    if(!ok){
+      closeRoomEdit();
+      toast('مفيش مكان للمقاس ده جوه الأرض — حرّك المكان الأول أو كبّر الأرض');
+      return false;
+    }
+    w = fitW; d = fitD;
+    note = ' — الأرض وقفت المقاس عند ' + m2(w) + ' × ' + m2(d) + ' م';
+  }
   r.name = name; r.w = w; r.d = d; r.h = h;   /* المكان في المخطط (x/y) زي ما هو */
-  saveNow(); closeRoomEdit(); toast('المكان اتعدل'); render();
+  saveNow(); closeRoomEdit(); toast('المكان اتعدل' + note); render();
   return false;
 }
 function openPhotoFull(jobId){
@@ -2570,7 +2591,7 @@ function pmSave(){
 }
 
 /* ================= المخطط ================= */
-var PLAN = {jobId:null, zoom:1, tx:0, ty:0, trade:'سباكة', pending:null, drag:null, ghost:null, sel:null, hl:null, lastPlace:null, lastPlaceT:0, locked:false, size:{w:'',h:''}};
+var PLAN = {jobId:null, zoom:1, tx:0, ty:0, trade:'سباكة', pending:null, drag:null, ghost:null, sel:null, hl:null, lastPlace:null, lastPlaceT:0, locked:false, size:{w:'',h:''}, selRoom:null, step:0.05, undo:null, outWarned:0};
 
 /* ================= مساحة الأرض (اختياري) ================= */
 function landPts(j){
@@ -2670,6 +2691,7 @@ function viewPlan(id){
   PLAN.jobId = id;
   if(!samePlan){ PLAN.zoom = 1; PLAN.tx = 0; PLAN.ty = 0; }
   PLAN.pending = null; PLAN.drag = null; PLAN.sel = null; PLAN.hl = null; clearGhost();
+  if(!samePlan){ PLAN.selRoom = null; PLAN.undo = null; }
   var myT = myTrade();
   if(myT){ PLAN.trade = myT; PLAN.group = null; }
   var b = planBounds(j);
@@ -2689,6 +2711,7 @@ function viewPlan(id){
     '<div class="wrap" style="gap:6px;margin-top:8px">' +
       '<button class="btn sm sec" onclick="go(\'#/land/' + id + '\')">' + (landArea(j) > 0 ? 'عدّل الأرض' : 'حدد مساحة الأرض') + '</button>' +
     '</div>' +
+    '<div id="roompad" style="display:none;margin-top:8px"></div>' +
     '<div class="planwrap" id="planwrap" style="margin-top:10px">' +
       '<svg class="plansvg" id="plansvg" viewBox="' + b.x + ' ' + b.y + ' ' + b.w + ' ' + b.h + '" preserveAspectRatio="xMidYMid meet">' +
         '<defs><pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">' +
@@ -3078,9 +3101,11 @@ function planRoomsSvg(j){
     var outLand = roomOutsideLand(j, r);
     var mainCol = outLand ? '#b3261e' : '#0f6b46';
     var innerCol = outLand ? '#b3261e' : '#0a5236';
+    var sel = (PLAN.selRoom === r.id);
     out += '<g class="planroom" data-room="'+r.id+'" style="cursor:move">' +
       '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+d+'" fill="'+(outLand?'#fff5f4':'#ffffff')+'" stroke="'+mainCol+'" stroke-width="0.06"/>' +
       '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+d+'" fill="none" stroke="'+innerCol+'" stroke-width="0.02" stroke-dasharray="0.12 0.1"/>' +
+      (sel ? '<rect x="'+(x-0.09)+'" y="'+(y-0.09)+'" width="'+(w+0.18)+'" height="'+(d+0.18)+'" fill="none" stroke="#7c3aed" stroke-width="0.05" rx="0.05"/>' : '') +
       '<text direction="ltr" x="'+(x+w/2)+'" y="'+(y-0.18)+'" font-size="0.26" text-anchor="middle" fill="#0a5236" font-family="Tahoma, sans-serif">'+m2(w)+' م</text>' +
       '<text direction="ltr" x="'+(x-0.14)+'" y="'+(y+d/2)+'" font-size="0.26" text-anchor="middle" fill="#0a5236" font-family="Tahoma, sans-serif" transform="rotate(-90 '+(x-0.14)+' '+(y+d/2)+')">'+m2(d)+' م</text>' +
       '<text direction="ltr" x="'+(x+w/2)+'" y="'+(y+d-0.16)+'" font-size="0.2" text-anchor="middle" fill="#6b7280" font-family="Tahoma, sans-serif">'+m2(w*d)+' م²</text>' +
@@ -3612,6 +3637,64 @@ function bindPlan(){
   bindSymbols();
   bindRooms();
 }
+function selRoom(id){
+  PLAN.selRoom = id;
+  redrawRooms();
+  renderRoomPad();
+}
+function renderRoomPad(){
+  var box = document.getElementById('roompad'); if(!box) return;
+  var j = job(PLAN.jobId);
+  var r = (j && PLAN.selRoom) ? (j.rooms||[]).filter(function(x){ return x.id===PLAN.selRoom; })[0] : null;
+  if(!r){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  var step = PLAN.step || 0.05;
+  var up = '<button class="btn sm sec" style="min-width:46px;min-height:42px;padding:6px" onclick="roomStep(0,-1)" aria-label="فوق">▲</button>';
+  var dn = '<button class="btn sm sec" style="min-width:46px;min-height:42px;padding:6px" onclick="roomStep(0,1)" aria-label="تحت">▼</button>';
+  var lf = '<button class="btn sm sec" style="min-width:46px;min-height:42px;padding:6px" onclick="roomStep(-1,0)" aria-label="شمال">◀</button>';
+  var rt = '<button class="btn sm sec" style="min-width:46px;min-height:42px;padding:6px" onclick="roomStep(1,0)" aria-label="يمين">▶</button>';
+  box.style.display = 'block';
+  box.innerHTML = '<div class="card" style="padding:10px;margin:0">' +
+    '<div class="row"><b style="font-size:14px">' + esc(r.name || '') + '</b>' +
+      '<span class="muted small">' + m2(r.x) + ' ، ' + m2(r.y) + ' م</span></div>' +
+    '<div style="display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,42px);gap:6px;justify-content:center;direction:ltr;margin-top:8px">' +
+      '<span></span>' + up + '<span></span>' + lf + '<span></span>' + rt + '<span></span>' + dn + '<span></span>' +
+    '</div>' +
+    '<div class="wrap" style="gap:6px;margin-top:8px;justify-content:center">' +
+      '<button class="btn sm ' + (step < 0.2 ? '' : 'sec') + '" onclick="setRoomStep(0.05)">5 سم</button>' +
+      '<button class="btn sm ' + (step >= 0.2 ? '' : 'sec') + '" onclick="setRoomStep(0.5)">50 سم</button>' +
+      '<button class="btn sm sec" onclick="roomUndo()">↶ تراجع</button>' +
+      '<button class="btn sm ghost" onclick="selRoom(null)">قفل</button>' +
+    '</div>' +
+    '<div class="muted small" style="margin-top:6px">الأسهم بتحرّك المكان جوه الأرض — مش بيخرج بره الحدود.</div>' +
+  '</div>';
+}
+function setRoomStep(v){ PLAN.step = v; renderRoomPad(); }
+function roomStep(dx, dy){
+  var j = job(PLAN.jobId); if(!j) return;
+  var r = (j.rooms||[]).filter(function(x){ return x.id===PLAN.selRoom; })[0];
+  if(!r) return;
+  var step = PLAN.step || 0.05;
+  var nx = Math.round((num(r.x) + dx*step)*100)/100;
+  var ny = Math.round((num(r.y) + dy*step)*100)/100;
+  if(!rectInLand(j, nx, ny, num(r.w), num(r.d))){
+    if(dx && rectInLand(j, nx, num(r.y), num(r.w), num(r.d))){ ny = num(r.y); }
+    else if(dy && rectInLand(j, num(r.x), ny, num(r.w), num(r.d))){ nx = num(r.x); }
+    else { toast('وصلت لحد الأرض — المكان مش هيدخل أكتر'); return; }
+  }
+  PLAN.undo = {id:r.id, x:num(r.x), y:num(r.y)};
+  r.x = nx; r.y = ny;
+  saveNow(); redrawRooms(); renderRoomPad();
+}
+function roomUndo(){
+  var u = PLAN.undo; if(!u) return;
+  var j = job(PLAN.jobId); if(!j) return;
+  var r = (j.rooms||[]).filter(function(x){ return x.id===u.id; })[0];
+  if(!r) return;
+  var bx = r.x, by = r.y;
+  r.x = u.x; r.y = u.y;
+  PLAN.undo = {id:u.id, x:bx, y:by};
+  saveNow(); redrawRooms(); renderRoomPad(); toast('رجعت زي الأول');
+}
 function bindRooms(){
   document.querySelectorAll('.planroom').forEach(function(el){
     el.onpointerdown = function(ev){
@@ -3622,6 +3705,7 @@ function bindRooms(){
       if(!r) return;
       var p = planPoint(ev);
       PLAN.drag = {room:id, sx:ev.clientX, sy:ev.clientY, moved:false, ox:num(r.x), oy:num(r.y), px:p.x, py:p.y};
+      if(PLAN.selRoom !== id){ PLAN.selRoom = id; redrawRooms(); renderRoomPad(); }
     };
   });
 }
@@ -3748,7 +3832,7 @@ function planFit(){
   applyTransform();
 }
 /* ================= شاشة تحرير الأرض ================= */
-var LAND_ED = {jobId:'', drag:-1, selEdge:-1, zoom:1, tx:0, ty:0, pan:null, vb:null, scale:32};
+var LAND_ED = {jobId:'', drag:-1, selEdge:-1, zoom:1, tx:0, ty:0, pan:null, vb:null, scale:32, step:0.05, undo:null};
 function viewLand(id){
   var j = job(id);
   if(!j) return topbar('مساحة الأرض', '', true) + '<div class="empty">الشغالة مش موجودة.</div>';
@@ -4067,9 +4151,45 @@ function landEdgePanel(){
   if(!p || LAND_ED.selEdge < 0 || !p[LAND_ED.selEdge]){ box.innerHTML = ''; return; }
   var a = p[LAND_ED.selEdge], b = p[(LAND_ED.selEdge+1)%p.length];
   var len = Math.hypot(num(b.x)-num(a.x), num(b.y)-num(a.y));
-  box.innerHTML = '<label>طول الضلع المحدد (م)</label>' +
+  var st = LAND_ED.step || 0.05;
+  function arr(dx,dy,lbl,txt){
+    return '<button class="btn sm sec" style="min-width:46px;min-height:42px;padding:6px" onclick="landCornerStep('+dx+','+dy+')" aria-label="'+lbl+'">'+txt+'</button>';
+  }
+  box.innerHTML = '<div class="muted small">الزاوية المحددة</div>' +
+    '<div style="display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,42px);gap:6px;justify-content:center;direction:ltr;margin:6px 0">' +
+      '<span></span>' + arr(0,-1,'فوق','▲') + '<span></span>' +
+      arr(-1,0,'شمال','◀') + '<span></span>' + arr(1,0,'يمين','▶') +
+      '<span></span>' + arr(0,1,'تحت','▼') + '<span></span>' +
+    '</div>' +
+    '<div class="wrap" style="gap:6px;justify-content:center;margin-bottom:8px">' +
+      '<button class="btn sm ' + (st < 0.2 ? '' : 'sec') + '" onclick="landSetStep(0.05)">5 سم</button>' +
+      '<button class="btn sm ' + (st >= 0.2 ? '' : 'sec') + '" onclick="landSetStep(0.5)">50 سم</button>' +
+      '<button class="btn sm sec" onclick="landCornerUndo()">↶ تراجع</button>' +
+    '</div>' +
+    '<label>طول الضلع المحدد (م)</label>' +
     '<input id="landlen" type="number" inputmode="decimal" min="0.2" step="0.1" value="' + (Math.round(len*100)/100) + '">' +
     '<button class="btn sm sec" style="margin-top:8px" onclick="landSetEdge()">خلّي الضلع بالطول ده</button>';
+}
+function landSetStep(v){ LAND_ED.step = v; landEdgePanel(); }
+function landCornerStep(dx, dy){
+  var j = job(LAND_ED.jobId); var p = landPts(j);
+  if(!p || LAND_ED.selEdge < 0 || !p[LAND_ED.selEdge]) return;
+  var step = LAND_ED.step || 0.05;
+  var q = p[LAND_ED.selEdge];
+  LAND_ED.undo = {i: LAND_ED.selEdge, x: num(q.x), y: num(q.y)};
+  q.x = Math.max(-200, Math.min(200, Math.round((num(q.x) + dx*step)*100)/100));
+  q.y = Math.max(-200, Math.min(200, Math.round((num(q.y) + dy*step)*100)/100));
+  saveNow(); redrawLand(); landEdgePanel();
+}
+function landCornerUndo(){
+  var u = LAND_ED.undo; if(!u) return;
+  var j = job(LAND_ED.jobId); var p = landPts(j);
+  if(!p || !p[u.i]) return;
+  var q = p[u.i];
+  var bx = num(q.x), by = num(q.y);
+  q.x = u.x; q.y = u.y;
+  LAND_ED.undo = {i:u.i, x:bx, y:by};
+  saveNow(); redrawLand(); landEdgePanel(); toast('رجعت زي الأول');
 }
 function landSetEdge(){
   var j = job(LAND_ED.jobId); var p = landPts(j); if(!p) return;
