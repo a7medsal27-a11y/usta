@@ -462,8 +462,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 'use strict';
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
-var APP_VERSION = '1.7.2';
-var BUILD = 'c';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.7.3';
+var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -3810,39 +3810,20 @@ function runChecks(){
 
 /* ================= الإعدادات ================= */
 
-/* ================= مساعد التصميم (Gemini) — في شاشة التصميم 3D بس ================= */
-var AI_KEY_NAMES = {gemini: 'usta_gemini_key', groq: 'usta_groq_key'};
-var AI_PREF_NAME = 'usta_ai_provider';
-var AI_LASTOK_NAME = 'usta_ai_last_ok';
-var AI_MODELS = ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+/* ================= مساعد التصميم (Groq) — في شاشة التصميم 3D بس ================= */
+var AI_KEY_NAMES = {groq: 'usta_groq_key'};
+var AI_OLD_GEMINI_KEY = 'usta_gemini_key';   /* مفتاح قديم بنمسحه لو موجود */
+var AI_PROVIDER_LABEL = {groq: 'Groq'};
 var GROQ_MODELS = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant'];
 var AI_OPS = {move:1, rotate:1, remove:1, add:1, layout:1};
 var AI_BUSY = false, AI_UNDO = null, AI_PENDING = null, AI_LASTQ = '';
-var AI_PROVIDER_LABEL = {gemini: 'Gemini', groq: 'Groq'};
 
 function aiKeyOf(p){ try{ return (localStorage.getItem(AI_KEY_NAMES[p] || '') || '').trim(); }catch(e){ return ''; } }
 function aiKeySet(p, v){ try{ var n = AI_KEY_NAMES[p]; if(!n) return; if(v) localStorage.setItem(n, v); else localStorage.removeItem(n); }catch(e){} }
-function aiPref(){ try{ return localStorage.getItem(AI_PREF_NAME) || 'auto'; }catch(e){ return 'auto'; } }
-function aiPrefSet(v){ try{ localStorage.setItem(AI_PREF_NAME, v); }catch(e){} }
-function aiLastOk(){ try{ return localStorage.getItem(AI_LASTOK_NAME) || ''; }catch(e){ return ''; } }
-function aiLastOkSet(v){ try{ localStorage.setItem(AI_LASTOK_NAME, v || ''); }catch(e){} }
-
-/* مين اللي بيشتغل دلوقتي: الاختيار اليدوي، ولو تلقائي نختار اللي معاه مفتاح (واللي نجح آخر مرة الأول) */
-function aiActiveProvider(){
-  var pref = aiPref();
-  if(pref === 'gemini' || pref === 'groq'){
-    if(aiKeyOf(pref)) return pref;
-    var other = pref === 'gemini' ? 'groq' : 'gemini';
-    return aiKeyOf(other) ? other : pref;
-  }
-  var last = aiLastOk();
-  if(last && aiKeyOf(last)) return last;
-  if(aiKeyOf('gemini')) return 'gemini';
-  if(aiKeyOf('groq')) return 'groq';
-  return '';
-}
-function aiKeyGet(){ var p = aiActiveProvider(); return p ? aiKeyOf(p) : ''; }
-function aiKeySave(v){ var p = aiActiveProvider() || 'gemini'; aiKeySet(p, v); }
+function aiOldGeminiKey(){ try{ return (localStorage.getItem(AI_OLD_GEMINI_KEY) || '').trim(); }catch(e){ return ''; } }
+function aiOldGeminiClear(){ try{ localStorage.removeItem(AI_OLD_GEMINI_KEY); }catch(e){} }
+function aiActiveProvider(){ return aiKeyOf('groq') ? 'groq' : ''; }
+function aiKeyGet(){ return aiKeyOf('groq'); }
 function aiKeyMask(k){ if(!k) return ''; return String(k).slice(0,4) + '••••' + String(k).slice(-4); }
 
 function render3DAI(){
@@ -3854,7 +3835,7 @@ function render3DAI(){
     b.setAttribute('data-built','1');
     b.innerHTML = '<input id="aiq" type="text" autocomplete="off" spellcheck="false" placeholder="اكتب اللي عايزه… مثال: ركّب الحوض جنب الباب" onkeydown="if(event.key===\'Enter\'){event.preventDefault();aiSend();}">' +
       '<button class="keybtn" id="aiundo" style="display:none" onclick="aiUndo()">تراجع</button>' +
-      '<button class="keybtn" id="aikey" onclick="aiKeySheet()" aria-label="مفتاح Gemini">مفتاح</button>' +
+      '<button class="keybtn" id="aikey" onclick="aiKeySheet()" aria-label="مفتاح Groq">مفتاح</button>' +
       '<button class="aibtn" id="aigo" onclick="aiSend()">ابعت</button>';
   }
   var kb = document.getElementById('aikey');
@@ -3865,52 +3846,37 @@ function render3DAI(){
   if(inp && !inp.value && AI_LASTQ) inp.value = AI_LASTQ;
 }
 
-var AI_SHEET_PROVIDER = 'gemini';
-function aiKeySheet(msg, which){
+var AI_SHEET_PROVIDER = 'groq';
+function aiKeySheet(msg){
   var old = document.getElementById('aikeybox'); if(old) old.remove();
-  AI_SHEET_PROVIDER = which || (aiActiveProvider() || 'gemini');
-  var p = AI_SHEET_PROVIDER;
-  var k = aiKeyOf(p);
-  var pref = aiPref();
+  AI_SHEET_PROVIDER = 'groq';
+  var k = aiKeyOf('groq');
+  var oldG = aiOldGeminiKey();
   var d = document.createElement('div');
   d.id = 'aikeybox';
   d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:90;display:flex;align-items:flex-end';
-  var tabs = ['gemini', 'groq'].map(function(x){
-    var on = x === p;
-    return '<button class="' + (on ? 'btn' : 'btn sec') + '" style="flex:1" onclick="aiKeyTab(\'' + x + '\')">' + AI_PROVIDER_LABEL[x] + (aiKeyOf(x) ? ' ✓' : '') + '</button>';
-  }).join('');
-  var prefs = [['auto', 'تلقائي'], ['gemini', 'Gemini'], ['groq', 'Groq']].map(function(x){
-    var on = pref === x[0];
-    return '<button class="' + (on ? 'btn' : 'btn sec') + '" style="flex:1;font-size:12px" onclick="aiPrefPick(\'' + x[0] + '\')">' + x[1] + '</button>';
-  }).join('');
   d.innerHTML = '<div class="aicard">' +
-    '<div class="row" style="align-items:center"><h2 style="flex:1">مفاتيح المساعد</h2>' +
+    '<div class="row" style="align-items:center"><h2 style="flex:1">مفتاح Groq</h2>' +
     '<button class="iconbtn" style="background:#eee;color:#333;flex:0 0 auto" onclick="closeSheet(\'aikeybox\')" aria-label="قفل">' + ICON.close + '</button></div>' +
     (msg ? '<div class="muted small" style="margin:6px 0 10px;color:#c2410c">' + esc(msg) + '</div>'
-         : '<div class="muted small" style="margin:6px 0 10px">المفاتيح بتتحفظ على الموبايل بس، ومش بتروح في النسخة الاحتياطية ولا في أي مشاركة.</div>') +
-    '<div class="row" style="gap:6px">' + tabs + '</div>' +
-    '<label style="margin-top:10px">مفتاح ' + AI_PROVIDER_LABEL[p] + '</label>' +
-    '<input id="aikeyin" type="text" autocomplete="off" spellcheck="false" placeholder="' + esc(k ? aiKeyMask(k) : (p === 'groq' ? 'gsk_...' : 'AIza...')) + '">' +
-    '<div class="muted small" style="margin-top:6px">' + (k ? 'مسجل دلوقتي: ' + esc(aiKeyMask(k)) : 'لسه مفيش مفتاح لـ' + AI_PROVIDER_LABEL[p] + '.') + '</div>' +
+         : '<div class="muted small" style="margin:6px 0 10px">المفتاح بيتحفظ على الموبايل بس، ومش بيروح في النسخة الاحتياطية ولا في أي مشاركة.</div>') +
+    '<label>الصق مفتاح Groq هنا</label>' +
+    '<input id="aikeyin" type="text" autocomplete="off" spellcheck="false" placeholder="' + esc(k ? aiKeyMask(k) : 'gsk_...') + '">' +
+    '<div class="muted small" style="margin-top:6px">' + (k ? 'مسجل دلوقتي: ' + esc(aiKeyMask(k)) : 'لسه مفيش مفتاح.') + '</div>' +
     '<div class="row"><button class="btn sec" onclick="aiKeyClear()">امسح المفتاح</button>' +
     '<button class="btn" onclick="aiKeySaveFromSheet()">حفظ المفتاح</button></div>' +
-    '<div class="muted small" style="margin-top:12px">المساعد يستخدم:</div>' +
-    '<div class="row" style="gap:6px">' + prefs + '</div>' +
-    '<div class="muted small" style="margin-top:10px">' + (p === 'groq'
-      ? 'مفتاح Groq من console.groq.com/keys — بحساب جوجل أو إيميل، من غير كارت.'
-      : 'مفتاح Gemini من aistudio.google.com/apikey — بحساب جوجل، من غير كارت.') + '</div>' +
+    (oldG ? '<div class="muted small" style="margin-top:12px;color:#c2410c">في مفتاح Gemini قديم متسجل على الموبايل ومش مستخدم.</div>' +
+            '<button class="btn ghost" style="margin-top:6px" onclick="aiOldGeminiClear();aiKeySheet(\'مفتاح Gemini القديم اتمسح\')">امسح مفتاح Gemini القديم</button>' : '') +
+    '<div class="muted small" style="margin-top:10px">تجيب المفتاح من console.groq.com/keys — بحساب جوجل أو إيميل، من غير كارت ولا فلوس.</div>' +
     '</div>';
   document.body.appendChild(d);
 }
-function aiKeyTab(p){ aiKeySheet('', p); }
-function aiPrefPick(v){ aiPrefSet(v); aiKeySheet('', AI_SHEET_PROVIDER); render3DAI(); if((location.hash || '').indexOf('#/settings') === 0) render(); }
 function aiKeySaveFromSheet(){
   var inp = document.getElementById('aikeyin');
   var v = (inp && inp.value || '').trim();
   if(!v){ toast('الصق المفتاح الأول'); return; }
   if(v.length < 20){ toast('المفتاح قصير — اتأكد إنك لصقت المفتاح كله'); return; }
   aiKeySet(AI_SHEET_PROVIDER, v);
-  aiLastOkSet(AI_SHEET_PROVIDER);
   closeSheet('aikeybox');
   render3DAI();
   if((location.hash || '').indexOf('#/settings') === 0) render();
@@ -3918,7 +3884,6 @@ function aiKeySaveFromSheet(){
 }
 function aiKeyClear(){
   aiKeySet(AI_SHEET_PROVIDER, '');
-  if(aiLastOk() === AI_SHEET_PROVIDER) aiLastOkSet('');
   var b = document.getElementById('aikeybox'); if(b) b.remove();
   render3DAI();
   if((location.hash || '').indexOf('#/settings') === 0) render();
@@ -3955,7 +3920,15 @@ function aiPrompt(j, room, q){
     'قواعد لازم تلتزم بيها: الإحداثيات بالمتر من ركن الأوضة (0,0)، وx بين 0 و' + W.toFixed(2) + ' وy بين 0 و' + D.toFixed(2) + '. ' +
     'القطع اللي بتتحط على الحيطة: ' + Object.keys(FIX_WALL).join(', ') + '. ' +
     'سيب متر فاضي حوالين كل باب، ممنوع أي قطعة جوّه متر من الباب. ممنوع تخرج بره الأوضة. ممنوع تلمس الأبواب أو الشبابيك. ' +
-    'ممنوع تغيّر أي حاجة بره القطع. لو الأمر مش واضح أو مش عن ترتيب الأوضة، رجّع actions فاضية واكتب في say إنك محتاج توضيح. ' +
+    'ممنوع تغيّر أي حاجة بره القطع.\n' +
+    'أمثلة لأوامر بالمصري والرد المطلوب:\n' +
+    '«حط تواليت» → {"say":"هحط تواليت","actions":[{"op":"add","kind":"toilet","x":1.5,"y":0}]}\n' +
+    '«ضيف حوض على الحيطة الشمال» → {"say":"هحط حوض على الحيطة الشمال","actions":[{"op":"add","kind":"sink","x":1.0,"y":0}]}\n' +
+    '«شيل البانيو» → {"say":"هشيل البانيو","actions":[{"op":"remove","id":"<id البانيو>"}]}\n' +
+    '«حرّك الحوض يمين» → {"say":"هنقل الحوض يمين","actions":[{"op":"move","id":"<id الحوض>","x":0.8,"y":1.2}]}\n' +
+    '«لف التواليت» → {"say":"هلف التواليت","actions":[{"op":"rotate","id":"<id التواليت>"}]}\n' +
+    '«ظبط الحمام» أو «رتّب الأوضة» → {"say":"هظبط الأوضة","actions":[{"op":"layout","layout":"bath-l"}]}\n' +
+    'لو الأمر مش عن ترتيب الأوضة المفتوحة (سؤال، سعر، عميل، ميعاد، رسالة، كلام مش مفهوم)، ارجع {"say":"مش فاهم الأمر ده.","actions":[]} ومتخترعش أي تغيير. ' +
     'متردش بأي كلام بره الـJSON.';
 }
 
@@ -3975,15 +3948,6 @@ function aiFetchWithTimeout(url, opt){
   });
 }
 
-function aiPostGemini(model, body){
-  var key = aiKeyOf('gemini');
-  return aiFetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
-    body: JSON.stringify(body)
-  });
-}
-
 /* Groq: OpenAI-compatible chat completions */
 function aiPostGroq(model, body){
   var key = aiKeyOf('groq');
@@ -3995,32 +3959,19 @@ function aiPostGroq(model, body){
 }
 
 function aiPost(model, body){
-  return AI_CUR_PROVIDER === 'groq' ? aiPostGroq(model, body) : aiPostGemini(model, body);
+  return aiPostGroq(model, body);
 }
 
-var AI_CUR_PROVIDER = 'gemini';
+var AI_CUR_PROVIDER = 'groq';
 
 function aiAsk(j, room, q){
   var text = aiPrompt(j, room, q);
-  AI_CUR_PROVIDER = aiActiveProvider() || 'gemini';
-  var bodies;
-  if(AI_CUR_PROVIDER === 'groq'){
-    var gplain = {messages: [{role: 'user', content: text}], temperature: 0.2, max_tokens: 1024};
-    var gfull = JSON.parse(JSON.stringify(gplain));
-    gfull.response_format = {type: 'json_object'};
-    bodies = {full: gfull, plain: gplain};
-  } else {
-    var plain = {contents: [{role: 'user', parts: [{text: text}]}]};
-    var full = JSON.parse(JSON.stringify(plain));
-    full.generationConfig = {temperature: 0.2, maxOutputTokens: 1024};
-    bodies = {full: full, plain: plain};
-  }
-  return aiRunPass(0, bodies, [], false);
+  AI_CUR_PROVIDER = 'groq';
+  var gplain = {messages: [{role: 'user', content: text}], temperature: 0.2, max_tokens: 1024};
+  var gfull = JSON.parse(JSON.stringify(gplain));
+  gfull.response_format = {type: 'json_object'};
+  return aiRunPass(0, {full: gfull, plain: gplain}, [], false);
 }
-
-var AI_PASSES = 2;        /* بنلف على قائمة الموديلات مرتين قبل ما نستسلم */
-var AI_RETRY_DELAY = 2500; /* استنى 2.5 ثانية بين اللفة والتانية */
-function aiSleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
 
 /* لفة كاملة على كل الموديلات؛ لو كلهم زحمة بنستنى ونعيد اللفة مرة واحدة */
 function aiRunPass(pass, bodies, tries, plain){
@@ -4042,11 +3993,11 @@ function aiTryingAgain(){
 
 function aiTryModel(idx, bodies, tries, plain){
   tries = tries || [];
-  var models = AI_CUR_PROVIDER === 'groq' ? GROQ_MODELS : AI_MODELS;
+  var models = GROQ_MODELS;
   if(idx >= models.length) return Promise.resolve(aiFailFrom(tries));
   var model = models[idx];
   var body = plain ? bodies.plain : bodies.full;
-  if(AI_CUR_PROVIDER === 'groq'){ body.model = model; }
+  body.model = model;
   return aiPost(model, body).then(function(r){
     var g = aiGoogleErr(r.body);
     tries.push({provider: AI_CUR_PROVIDER, model: model, status: r.status, gstatus: g.status, gmsg: g.msg});
@@ -4060,24 +4011,15 @@ function aiTryModel(idx, bodies, tries, plain){
     if(r.status === 200){
       var txt = '', o = null;
       try{ o = JSON.parse(r.body); }catch(e){ return {ok: false, msg: 'رد المساعد مش مفهوم. جرّب تاني.', detail: aiDetail(tries)}; }
-      var c = {}, parts = [];
-      if(AI_CUR_PROVIDER === 'groq'){
-        var ch = (o.choices || [])[0] || {};
-        txt = String((ch.message && ch.message.content) || '');
-        c = ch;
-      } else {
-        c = (o.candidates || [])[0] || {};
-        parts = (c.content && c.content.parts) || [];
-        txt = parts.map(function(p){ return p.text || ''; }).join('');
-      }
+      var c = {};
+      var ch = (o.choices || [])[0] || {};
+      txt = String((ch.message && ch.message.content) || '');
+      c = ch;
       if(!txt){
-        if(c.finishReason === 'SAFETY' || c.finishReason === 'PROHIBITED_CONTENT')
-          return {ok: false, msg: 'المساعد رفض الأمر ده. جرّب تكتبه بطريقة تانية.', detail: aiDetail(tries)};
         return {ok: false, msg: 'المساعد مردّش بخطة. جرّب تكتب الأمر بطريقة تانية.', detail: aiDetail(tries)};
       }
       var parsed = aiParse(txt);
-      if(parsed.ok) aiLastOkSet(AI_CUR_PROVIDER);
-      else parsed.detail = aiDetail(tries);
+      if(!parsed.ok) parsed.detail = aiDetail(tries);
       return parsed;
     }
     /* لو جوجل رفض شكل الطلب، بنعيده من غير أي إعدادات زيادة */
@@ -4160,7 +4102,7 @@ function aiParse(txt){
   var clean = [];
   acts.forEach(function(a){ if(aiActionOk(a)) clean.push(a); });
   var say = String(o.say || '').slice(0, 200);
-  if(!clean.length) return {ok: false, msg: say || 'المساعد مقدرش يعمل حاجة من الأمر ده. جرّب تقوله أكتر تفصيل.'};
+  if(!clean.length) return {ok: false, empty: true, msg: 'مش فاهم الأمر ده.'};
   return {ok: true, say: say, actions: clean};
 }
 
@@ -4480,6 +4422,7 @@ function aiSend(){
     if(g2){ g2.textContent = 'ابعت'; g2.disabled = false; }
     if(!res.ok){
       toast(res.msg);
+      if(res.empty){ aiLocalHelp('مش فاهم الأمر ده.', ['ظبط الحمام', 'حط تواليت على الحيطة الشمال', 'شيل البانيو']); return; }
       aiErrorSheet(res.msg, res.detail || '');
       return;
     }
@@ -4632,11 +4575,11 @@ function viewSettings(){
   var provNow = aiActiveProvider();
   html += '<div class="card"><h2>مساعد التصميم</h2>' +
     '<div class="muted small">مساعد بيشتغل في شاشة التصميم 3D بس: تكتب أمر بالمصري وهو يظبط القطع في الأوضة اللي قدامك، وبيسألك قبل ما يغيّر أي حاجة.</div>' +
-    '<div class="muted small" style="margin-top:8px">شغال دلوقتي على: <b>' + (provNow ? AI_PROVIDER_LABEL[provNow] : 'المساعد المحلي (من غير مفتاح ولا نت)') + '</b></div>' +
-    '<div class="muted small" style="margin-top:6px">Gemini: <b>' + (aiKeyOf('gemini') ? esc(aiKeyMask(aiKeyOf('gemini'))) : 'مفيش مفتاح') + '</b></div>' +
-    '<div class="muted small" style="margin-top:4px">Groq: <b>' + (aiKeyOf('groq') ? esc(aiKeyMask(aiKeyOf('groq'))) : 'مفيش مفتاح') + '</b></div>' +
-    '<button class="btn sec" style="margin-top:10px" onclick="aiKeySheet()">إدارة المفاتيح</button>' +
-    '<div class="muted small" style="margin-top:8px">المفاتيح بتتحفظ على الموبايل بس، مش في الكود ولا في النسخة الاحتياطية. تقدر تمسحها من هنا أو تلغيها من الموقع في أي وقت. من غير مفتاح، المساعد المحلي بيفهم أوامر الأوضة زي «حط تواليت على الحيطة الشمال».</div></div>';
+    '<div class="muted small" style="margin-top:8px">شغال دلوقتي على: <b>' + (provNow ? 'Groq (بنت)' : 'المساعد المحلي (من غير مفتاح ولا نت)') + '</b></div>' +
+    '<div class="muted small" style="margin-top:6px">مفتاح Groq: <b>' + (aiKeyOf('groq') ? esc(aiKeyMask(aiKeyOf('groq'))) : 'مفيش مفتاح') + '</b></div>' +
+    '<button class="btn sec" style="margin-top:10px" onclick="aiKeySheet()">' + (aiKeyOf('groq') ? 'غيّر المفتاح' : 'حط المفتاح') + '</button>' +
+    (aiOldGeminiKey() ? '<button class="btn ghost" style="margin-top:8px" onclick="aiOldGeminiClear();render()">امسح مفتاح Gemini القديم</button>' : '') +
+    '<div class="muted small" style="margin-top:8px">المفتاح بيتحفظ على الموبايل بس، مش في الكود ولا في النسخة الاحتياطية. من غير مفتاح، المساعد المحلي بيفهم أوامر الأوضة زي «حط تواليت على الحيطة الشمال».</div></div>';
 
   html += '<div class="card"><h2>الإصدار</h2>' +
     '<div class="row"><span class="muted">نسخة التطبيق</span><b class="ltr">v' + APP_VERSION + '</b></div>' +
