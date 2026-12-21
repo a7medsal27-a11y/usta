@@ -471,7 +471,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.8.9';
+var APP_VERSION = '1.8.10';
 var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -4027,9 +4027,11 @@ function landEditorSvg(j){
     px = bx + wPx/2; py = by + labH/2;
     if(!freeBox(bx,by,wPx,labH)) return;
     placed.push({x:bx,y:by,w:wPx,h:labH});
-    labels += '<rect x="' + (bx*u).toFixed(3) + '" y="' + (by*u).toFixed(3) + '" width="' + (wPx*u).toFixed(3) +
+    var wx = function(v){ return vb.x + v*u; };   /* بكسل → إحداثيات المخطط */
+    var wy = function(v){ return vb.y + v*u; };
+    labels += '<rect x="' + wx(bx).toFixed(3) + '" y="' + wy(by).toFixed(3) + '" width="' + (wPx*u).toFixed(3) +
       '" height="' + (labH*u).toFixed(3) + '" rx="' + (3*u).toFixed(3) + '" fill="#ffffff" opacity="0.92"/>' +
-      '<text direction="ltr" x="' + (px*u).toFixed(3) + '" y="' + (py*u + fsPx*0.36*u).toFixed(3) +
+      '<text direction="ltr" x="' + wx(px).toFixed(3) + '" y="' + (wy(py) + fsPx*0.36*u).toFixed(3) +
       '" font-size="' + (fsPx*u).toFixed(4) + '" text-anchor="middle" fill="' + (crossing ? '#8a1c14' : '#0a5236') +
       '" font-family="Tahoma, sans-serif">' + txt + '</text>';
   });
