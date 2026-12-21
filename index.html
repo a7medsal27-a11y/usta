@@ -2358,7 +2358,8 @@ function planSymbolsSvg(j){
     var inner, ring = '';
     if(plain){
       /* من غير إطار: الرسم الحقيقي بس، وبيلوّن بنفسجي لما يتحدد */
-      inner = '<g fill="none" stroke="' + (hl ? '#7c3aed' : '#0f6b46') + '" stroke-linejoin="round" stroke-linecap="round">' +
+      inner = '<rect x="' + (-sz.w/2) + '" y="' + (-sz.h/2) + '" width="' + sz.w + '" height="' + sz.h + '" fill="none" stroke="none" pointer-events="all"/>' +
+        '<g fill="none" stroke="' + (hl ? '#7c3aed' : '#0f6b46') + '" stroke-linejoin="round" stroke-linecap="round">' +
         symArt(s.kind, sz.w, sz.h, 0.025) + '</g>';
     } else {
       var k = Math.min(sz.w, sz.h) / 24;
