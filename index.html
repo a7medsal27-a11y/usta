@@ -472,8 +472,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.9.2';
-var BUILD = 'c';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.9.3';
+var BUILD = 'd';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -780,7 +780,8 @@ function jobPaidTotal(){
 }
 function roomArea(r){ return num(r.w)*num(r.d); }
 function roomPerimeter(r){ return 2*(num(r.w)+num(r.d)); }
-function jobArea(j){ return (j.rooms||[]).reduce(function(s,r){ return s+roomArea(r); },0); }
+/* إجمالي المساحة = مساحة الأماكن من غير ما نعدّ المتداخل مرتين */
+function jobArea(j){ return unionFloorArea(j.rooms); }
 function waLink(phone,text){
   var p=String(phone||'').replace(/[^\d]/g,'');
   if(p.indexOf('00')===0) p=p.slice(2);
