@@ -462,14 +462,14 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 'use strict';
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
-var APP_VERSION = '1.7.3';
+var APP_VERSION = '1.8.0';
 var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
 var idbStore = null;
 
-function freshDB(){ return { schema:SCHEMA, profile:{name:'',trade:'سباكة',phone:''}, jobs:[], templates:[], settings:{showGrid:true, lastBackup:0} }; }
+function freshDB(){ return { schema:SCHEMA, profile:{name:'',trade:'سباكة',phone:''}, jobs:[], templates:[], prices:{}, settings:{showGrid:true, lastBackup:0} }; }
 
 /* ترقية البيانات القديمة من غير ما تضيع — كل إصدار بيضيف خطوة هنا */
 function migrateDB(db){
@@ -487,6 +487,7 @@ function migrateDB(db){
     db.schema = 2;
   }
   if(!db.templates) db.templates = [];
+  if(!db.prices || typeof db.prices !== 'object') db.prices = {};
   return db;
 }
 
@@ -533,15 +534,45 @@ function saveNow(){ clearTimeout(saveTimer); save(); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-function num(v){ var n=parseFloat(String(v==null?'':v).replace(/[^\d.\-]/g,'')); return isNaN(n)?0:n; }
-function money(n){ n = Math.round((num(n)+Number.EPSILON)*100)/100; return n.toLocaleString('en-US',{maximumFractionDigits:2}) + ' ج.م'; }
+function num(v){
+  var t = String(v==null?'':v);
+  /* أرقام عربية وهندية → إنجليزي، والفاصلة العربية للعشريات */
+  t = t.replace(/[٠-٩]/g, function(d){ return String(d.charCodeAt(0)-1632); })
+       .replace(/[۰-۹]/g, function(d){ return String(d.charCodeAt(0)-1776); })
+       .replace(/\u066B/g, '.');
+  var n = parseFloat(t.replace(/[^\d.\-]/g,''));
+  return isNaN(n)?0:n;
+}
+function hasNum(v){
+  var t = String(v==null?'':v).trim();
+  if(!t) return false;
+  return /[0-9٠-٩۰-۹]/.test(t);
+}
+function money(n){
+  if(n === null || n === undefined || n === '') return '—';
+  var v = Math.round((num(n)+Number.EPSILON)*100)/100;
+  return v.toLocaleString('en-US',{maximumFractionDigits:2}) + ' ج.م';
+}
 function m2(v){ return (Math.round(num(v)*100)/100).toFixed(2); }
 function m1(v){ return (Math.round(num(v)*10)/10).toFixed(1); }
 function dist(a,b){ return Math.sqrt(Math.pow(a.x-b.x,2)+Math.pow(a.y-b.y,2)); }
 var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 function todayISO(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-function fmtDate(iso){ if(!iso) return '—'; var d=new Date(iso+(iso.length===10?'T12:00:00':'')); if(isNaN(d)) return iso;
-  return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear(); }
+function fmtDate(iso){
+  if(!iso) return '—';
+  var t = String(iso).trim();
+  t = t.replace(/[٠-٩]/g, function(d){ return String(d.charCodeAt(0)-1632); }).replace(/[۰-۹]/g, function(d){ return String(d.charCodeAt(0)-1776); });
+  var m = t.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);      /* 2026-12-21 */
+  var d;
+  if(m){ d = new Date(Number(m[1]), Number(m[2])-1, Number(m[3]), 12, 0, 0); }
+  else {
+    var m2 = t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/);  /* 21/12/2026 */
+    if(m2){ d = new Date(Number(m2[3]), Number(m2[2])-1, Number(m2[1]), 12, 0, 0); }
+    else { d = new Date(t.length === 10 ? (t + 'T12:00:00') : t); }
+  }
+  if(isNaN(d)) return t;
+  return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();
+}
 function fmtTime(ts){ var d=new Date(ts); return d.getDate()+' '+MONTHS[d.getMonth()]+' — '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
 function toast(msg){ var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(t._h); t._h=setTimeout(function(){ t.classList.remove('show'); },2600); }
@@ -1139,7 +1170,7 @@ function clientList(){
   (DB.jobs||[]).forEach(function(j){
     normJob(j);
     var k = clientKey(j);
-    if(!map[k]) map[k] = {name:(j.clientName||'من غير اسم'), phone:j.phone||'', jobs:[], price:0, paid:0};
+    if(!map[k]) map[k] = {name:(j.clientName||'من غير اسم'), phone:j.phone||'', jobs:[], price:null, paid:0};
     map[k].jobs.push(j);
     map[k].price += num(j.price);
     map[k].paid += jobPaid(j);
@@ -1378,7 +1409,7 @@ function tabMeas(j){
     '</div>' +
     '<div class="divider"></div>' +
     ((j.rooms||[]).length
-      ? '<div class="row"><span class="muted">تقدير الخامات</span><span class="money">' + money(jobCost(j)) + '</span></div>'
+      ? '<div class="row"><span class="muted">تقدير الخامات</span><span class="money">' + (jobCostAny(j) ? money(jobCost(j)) : '—') + '</span></div>'
       : '<div class="muted small">الخامات بتتحسب بعد أول قياس — قيس مكان الأول.</div>') +
     (j.address ? '<div class="muted small" style="margin-top:8px">' + esc(j.address) + '</div>' : '') +
   '</div>';
@@ -1651,7 +1682,7 @@ function viewMeasure(id){
       MEAS.supported = r.ok;
       if(r.ok){ setArState(true, 'مدعوم — اضغط وابدأ، ثبّت أول نقطة على السطح (أرضية أو حيطة)، وبعدين روح للنقطة التانية على نفس السطح وبصّ عليها ودوس تثبيت. تقدر تحرك أي نقطة بعد كده.'); }
       else {
-        setArState(false, arReasonText(r.reason));
+        setArState(false, arReasonText(r.reason), arAlertHtml(r.reason));
         var m = document.getElementById('mode-ar');
         if(m) m.classList.add('off');
       }
@@ -1659,10 +1690,10 @@ function viewMeasure(id){
   };
   return html;
 }
-function setArState(ok, msg){
+function setArState(ok, msg, html){
   var el = document.getElementById('ar-state');
   if(!el) return;
-  el.textContent = msg;
+  if(html) el.innerHTML = html; else el.textContent = msg;
   el.style.color = ok ? 'var(--brand-dark)' : 'var(--danger)';
 }
 function fillDim(which, val){
@@ -1684,10 +1715,14 @@ function arSupported(){
   });
 }
 function arReasonText(reason){
-  if(reason==='insecure') return 'التطبيق مفتوح من عنوان مش آمن (ملف على التليفون أو http). الكاميرا ووضع AR بيشتغلوا بس على https — افتحه من لينك الموقع بدل الملف. لحد ساعتها استخدم قياس بالصورة أو الإدخال اليدوي.';
-  if(reason==='noxr') return 'المتصفح ده مش فيه WebXR، فالقياس بالخط الأخضر مش هيشتغل عليه. استخدم قياس بالصورة أو الإدخال اليدوي.';
-  if(reason==='unsupported') return 'الموبايل أو المتصفح ده مش بيدعم وضع AR. محتاج Chrome حديث على أندرويد بيدعم ARCore. استخدم قياس بالصورة أو الإدخال اليدوي.';
-  return 'مش قادر أتأكد من دعم الكاميرا على الجهاز ده. استخدم قياس بالصورة أو الإدخال اليدوي.';
+  if(reason==='insecure') return 'التطبيق مفتوح من عنوان مش آمن. الكاميرا بتشتغل بس على https — افتحه من لينك الموقع. لحد ساعتها: قياس بالصورة أو إدخال يدوي.';
+  if(reason==='noxr') return 'المتصفح ده مش بيدعم WebXR. استخدم Chrome حديث على أندرويد. لحد ساعتها: قياس بالصورة أو إدخال يدوي.';
+  if(reason==='unsupported') return 'الموبايل أو المتصفح مش بيدعم وضع AR (محتاج ARCore). استخدم قياس بالصورة أو إدخال يدوي.';
+  return 'مش قادر أتأكد من دعم الكاميرا على الجهاز ده. استخدم قياس بالصورة أو إدخال يدوي.';
+}
+function arAlertHtml(reason){
+  return '<b>القياس بالكاميرا مش متاح على الجهاز ده</b><br>' + arReasonText(reason) +
+    '<br><span style="opacity:.8">القياس بالصورة والإدخال اليدوي شغالين عادي تحت.</span>';
 }
 function arErrText(err){
   var n = (err && err.name) || '';
@@ -1703,8 +1738,8 @@ function startAR(jobId){
   arSupported().then(function(r){
     if(!r.ok){
       var box = document.getElementById('ar-state');
-      if(box){ box.textContent = arReasonText(r.reason); box.style.color = 'var(--danger)'; }
-      toast('القياس بالخط مش متاح هنا');
+      if(box){ box.innerHTML = arAlertHtml(r.reason); box.style.color = 'var(--danger)'; box.scrollIntoView({block:'center'}); }
+      toast('القياس بالكاميرا مش متاح — استخدم قياس بالصورة');
       return;
     }
     arOpen(jobId);
@@ -4658,64 +4693,64 @@ function jobAreas(j){
 
 var TRADE_ITEMS = {
   'سباكة': [
-    {k:'pipe', label:'مواسير', unit:'متر', price:45, calc:function(a){ return {v:a.per*1.2, f:'محيط ' + m1(a.per) + ' × 1.2 (تمديد وصواعد)'}; }},
-    {k:'fit', label:'أكواع ووصلات', unit:'عدد', price:12, calc:function(a){ var m=a.per*1.2; return {v:Math.ceil(m/3), f:'طول المواسير ' + m1(m) + ' ÷ 3'}; }},
-    {k:'cement', label:'أسمنت (تكسير وردم)', unit:'شيكارة', price:180, calc:function(a){ return {v:Math.ceil(a.floor*0.15), f:'أرضية ' + m1(a.floor) + ' × 0.15 شيكارة/م²'}; }}
+    {k:'pipe', label:'مواسير', unit:'متر', price:null, calc:function(a){ return {v:a.per*1.2, f:'محيط ' + m1(a.per) + ' × 1.2 (تمديد وصواعد)'}; }},
+    {k:'fit', label:'أكواع ووصلات', unit:'عدد', price:null, calc:function(a){ var m=a.per*1.2; return {v:Math.ceil(m/3), f:'طول المواسير ' + m1(m) + ' ÷ 3'}; }},
+    {k:'cement', label:'أسمنت (تكسير وردم)', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*0.15), f:'أرضية ' + m1(a.floor) + ' × 0.15 شيكارة/م²'}; }}
   ],
   'كهرباء': [
-    {k:'wire', label:'سلك', unit:'متر', price:18, calc:function(a){ return {v:a.per*1.5, f:'محيط ' + m1(a.per) + ' × 1.5'}; }},
-    {k:'points', label:'بريزة/نقطة', unit:'عدد', price:35, calc:function(a){ return {v:Math.max(4, Math.ceil(a.floor/6)), f:'أرضية ' + m1(a.floor) + ' ÷ 6 (نقطة لكل 6 م²)'}; }},
-    {k:'conduit', label:'مواسير كهرباء', unit:'متر', price:8, calc:function(a){ return {v:a.per*1.2, f:'محيط ' + m1(a.per) + ' × 1.2'}; }}
+    {k:'wire', label:'سلك', unit:'متر', price:null, calc:function(a){ return {v:a.per*1.5, f:'محيط ' + m1(a.per) + ' × 1.5'}; }},
+    {k:'points', label:'بريزة/نقطة', unit:'عدد', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.floor/6)), f:'أرضية ' + m1(a.floor) + ' ÷ 6 (نقطة لكل 6 م²)'}; }},
+    {k:'conduit', label:'مواسير كهرباء', unit:'متر', price:null, calc:function(a){ return {v:a.per*1.2, f:'محيط ' + m1(a.per) + ' × 1.2'}; }}
   ],
   'نقاشة': [
-    {k:'paint', label:'دهان', unit:'لتر', price:65, calc:function(a){ return {v:a.paint*2/10, f:'مساحة الدهان ' + m1(a.paint) + ' م² × 2 وجه ÷ 10'}; }},
-    {k:'putty', label:'معجون', unit:'كجم', price:22, calc:function(a){ return {v:a.wall*0.5, f:'جدران ' + m1(a.wall) + ' × 0.5 كجم/م²'}; }},
-    {k:'sand', label:'صنفرة', unit:'عدد', price:15, calc:function(a){ return {v:Math.ceil(a.wall/25), f:'جدران ' + m1(a.wall) + ' ÷ 25 م² لكل ورقة'}; }}
+    {k:'paint', label:'دهان', unit:'لتر', price:null, calc:function(a){ return {v:a.paint*2/10, f:'مساحة الدهان ' + m1(a.paint) + ' م² × 2 وجه ÷ 10'}; }},
+    {k:'putty', label:'معجون', unit:'كجم', price:null, calc:function(a){ return {v:a.wall*0.5, f:'جدران ' + m1(a.wall) + ' × 0.5 كجم/م²'}; }},
+    {k:'sand', label:'صنفرة', unit:'عدد', price:null, calc:function(a){ return {v:Math.ceil(a.wall/25), f:'جدران ' + m1(a.wall) + ' ÷ 25 م² لكل ورقة'}; }}
   ],
   'سيراميك': [
-    {k:'tiles', label:'بلاط', unit:'م²', price:120, calc:function(a){ return {v:a.floor*1.1, f:'أرضية ' + m1(a.floor) + ' × 1.1 (هالك 10%)'}; }},
-    {k:'cement', label:'أسمنت', unit:'شيكارة', price:180, calc:function(a){ return {v:Math.ceil(a.floor*0.2), f:'أرضية ' + m1(a.floor) + ' × 0.2 شيكارة/م²'}; }},
-    {k:'sand', label:'رمل', unit:'م³', price:250, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }}
+    {k:'tiles', label:'بلاط', unit:'م²', price:null, calc:function(a){ return {v:a.floor*1.1, f:'أرضية ' + m1(a.floor) + ' × 1.1 (هالك 10%)'}; }},
+    {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*0.2), f:'أرضية ' + m1(a.floor) + ' × 0.2 شيكارة/م²'}; }},
+    {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }}
   ],
   'محارة': [
-    {k:'cement', label:'أسمنت', unit:'شيكارة', price:180, calc:function(a){ return {v:Math.ceil(a.wall*0.25), f:'جدران ' + m1(a.wall) + ' × 0.25 شيكارة/م²'}; }},
-    {k:'sand', label:'رمل', unit:'م³', price:250, calc:function(a){ return {v:a.wall*0.02, f:'جدران ' + m1(a.wall) + ' × 0.02 م³/م²'}; }},
-    {k:'mesh', label:'شبك', unit:'م²', price:40, calc:function(a){ return {v:a.wall*0.3, f:'جدران ' + m1(a.wall) + ' × 0.3 (أماكن الضعف)'}; }}
+    {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.wall*0.25), f:'جدران ' + m1(a.wall) + ' × 0.25 شيكارة/م²'}; }},
+    {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:a.wall*0.02, f:'جدران ' + m1(a.wall) + ' × 0.02 م³/م²'}; }},
+    {k:'mesh', label:'شبك', unit:'م²', price:null, calc:function(a){ return {v:a.wall*0.3, f:'جدران ' + m1(a.wall) + ' × 0.3 (أماكن الضعف)'}; }}
   ],
   'دهانات': [
-    {k:'paint', label:'دهان', unit:'لتر', price:65, calc:function(a){ return {v:a.paint*2/10, f:'مساحة الدهان ' + m1(a.paint) + ' م² × 2 وجه ÷ 10'}; }},
-    {k:'putty', label:'معجون', unit:'كجم', price:22, calc:function(a){ return {v:a.wall*0.5, f:'جدران ' + m1(a.wall) + ' × 0.5 كجم/م²'}; }},
-    {k:'sandp', label:'صنفرة', unit:'عدد', price:15, calc:function(a){ return {v:Math.ceil(a.wall/25), f:'جدران ' + m1(a.wall) + ' ÷ 25 م² لكل ورقة'}; }},
-    {k:'tape', label:'شرايط عزل وورق', unit:'لفة', price:45, calc:function(a){ return {v:Math.max(1, Math.ceil(a.per/30)), f:'محيط ' + m1(a.per) + ' ÷ 30 م لكل لفة'}; }}
+    {k:'paint', label:'دهان', unit:'لتر', price:null, calc:function(a){ return {v:a.paint*2/10, f:'مساحة الدهان ' + m1(a.paint) + ' م² × 2 وجه ÷ 10'}; }},
+    {k:'putty', label:'معجون', unit:'كجم', price:null, calc:function(a){ return {v:a.wall*0.5, f:'جدران ' + m1(a.wall) + ' × 0.5 كجم/م²'}; }},
+    {k:'sandp', label:'صنفرة', unit:'عدد', price:null, calc:function(a){ return {v:Math.ceil(a.wall/25), f:'جدران ' + m1(a.wall) + ' ÷ 25 م² لكل ورقة'}; }},
+    {k:'tape', label:'شرايط عزل وورق', unit:'لفة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.per/30)), f:'محيط ' + m1(a.per) + ' ÷ 30 م لكل لفة'}; }}
   ],
   'تكييف': [
-    {k:'copper', label:'مواسير نحاس', unit:'متر', price:180, calc:function(a){ return {v:Math.max(4, a.per*0.8), f:'محيط ' + m1(a.per) + ' × 0.8 (رحلة الوحدة)'}; }},
-    {k:'insul', label:'عزل مواسير', unit:'متر', price:35, calc:function(a){ return {v:Math.max(4, a.per*0.8), f:'زي طول النحاس'}; }},
-    {k:'drainp', label:'خرطوم صرف', unit:'متر', price:25, calc:function(a){ return {v:Math.max(3, Math.ceil(a.wall*0.05)), f:'جدران ' + m1(a.wall) + ' × 0.05'}; }},
-    {k:'bracket', label:'حوامل وكلامبات', unit:'عدد', price:40, calc:function(a){ return {v:Math.max(4, Math.ceil(a.per/2)), f:'محيط ' + m1(a.per) + ' ÷ 2'}; }}
+    {k:'copper', label:'مواسير نحاس', unit:'متر', price:null, calc:function(a){ return {v:Math.max(4, a.per*0.8), f:'محيط ' + m1(a.per) + ' × 0.8 (رحلة الوحدة)'}; }},
+    {k:'insul', label:'عزل مواسير', unit:'متر', price:null, calc:function(a){ return {v:Math.max(4, a.per*0.8), f:'زي طول النحاس'}; }},
+    {k:'drainp', label:'خرطوم صرف', unit:'متر', price:null, calc:function(a){ return {v:Math.max(3, Math.ceil(a.wall*0.05)), f:'جدران ' + m1(a.wall) + ' × 0.05'}; }},
+    {k:'bracket', label:'حوامل وكلامبات', unit:'عدد', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.per/2)), f:'محيط ' + m1(a.per) + ' ÷ 2'}; }}
   ],
   'مقاولات': [
-    {k:'cement', label:'أسمنت', unit:'شيكارة', price:180, calc:function(a){ return {v:Math.ceil(a.floor*0.2), f:'أرضية ' + m1(a.floor) + ' × 0.2 شيكارة/م²'}; }},
-    {k:'sand', label:'رمل', unit:'م³', price:250, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }},
-    {k:'brick', label:'طوب', unit:'ألف طوبة', price:1200, calc:function(a){ return {v:a.wall*0.06, f:'جدران ' + m1(a.wall) + ' × 0.06 ألف/م²'}; }},
-    {k:'trips', label:'نقل', unit:'رحلة', price:300, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/25)), f:'أرضية ' + m1(a.floor) + ' ÷ 25 م² لكل رحلة'}; }}
+    {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*0.2), f:'أرضية ' + m1(a.floor) + ' × 0.2 شيكارة/م²'}; }},
+    {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }},
+    {k:'brick', label:'طوب', unit:'ألف طوبة', price:null, calc:function(a){ return {v:a.wall*0.06, f:'جدران ' + m1(a.wall) + ' × 0.06 ألف/م²'}; }},
+    {k:'trips', label:'نقل', unit:'رحلة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/25)), f:'أرضية ' + m1(a.floor) + ' ÷ 25 م² لكل رحلة'}; }}
   ],
   'صيانة': [
-    {k:'cement', label:'أسمنت', unit:'شيكارة', price:180, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor*0.1)), f:'أرضية ' + m1(a.floor) + ' × 0.1 شيكارة/م²'}; }},
-    {k:'putty', label:'معجون', unit:'كجم', price:22, calc:function(a){ return {v:a.wall*0.2, f:'جدران ' + m1(a.wall) + ' × 0.2 كجم/م²'}; }},
-    {k:'silicone', label:'سيلكون ولواصق', unit:'عدد', price:55, calc:function(a){ return {v:Math.max(2, Math.ceil(a.per/6)), f:'محيط ' + m1(a.per) + ' ÷ 6'}; }},
-    {k:'trips', label:'نقل', unit:'رحلة', price:300, calc:function(a){ return {v:1, f:'رحلة واحدة للحد الأدنى'}; }}
+    {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor*0.1)), f:'أرضية ' + m1(a.floor) + ' × 0.1 شيكارة/م²'}; }},
+    {k:'putty', label:'معجون', unit:'كجم', price:null, calc:function(a){ return {v:a.wall*0.2, f:'جدران ' + m1(a.wall) + ' × 0.2 كجم/م²'}; }},
+    {k:'silicone', label:'سيلكون ولواصق', unit:'عدد', price:null, calc:function(a){ return {v:Math.max(2, Math.ceil(a.per/6)), f:'محيط ' + m1(a.per) + ' ÷ 6'}; }},
+    {k:'trips', label:'نقل', unit:'رحلة', price:null, calc:function(a){ return {v:1, f:'رحلة واحدة للحد الأدنى'}; }}
   ],
   'نجارة': [
-    {k:'wood', label:'ألواح خشب', unit:'لوح', price:350, calc:function(a){ return {v:Math.ceil(a.floor/3), f:'أرضية ' + m1(a.floor) + ' ÷ 3 م² لكل لوح'}; }},
-    {k:'nails', label:'مسامير', unit:'كجم', price:60, calc:function(a){ return {v:Math.ceil(a.floor/10), f:'أرضية ' + m1(a.floor) + ' ÷ 10'}; }},
-    {k:'glue', label:'غراء', unit:'كجم', price:90, calc:function(a){ return {v:Math.ceil(a.floor/15), f:'أرضية ' + m1(a.floor) + ' ÷ 15'}; }}
+    {k:'wood', label:'ألواح خشب', unit:'لوح', price:null, calc:function(a){ return {v:Math.ceil(a.floor/3), f:'أرضية ' + m1(a.floor) + ' ÷ 3 م² لكل لوح'}; }},
+    {k:'nails', label:'مسامير', unit:'كجم', price:null, calc:function(a){ return {v:Math.ceil(a.floor/10), f:'أرضية ' + m1(a.floor) + ' ÷ 10'}; }},
+    {k:'glue', label:'غراء', unit:'كجم', price:null, calc:function(a){ return {v:Math.ceil(a.floor/15), f:'أرضية ' + m1(a.floor) + ' ÷ 15'}; }}
   ]
 };
 var GENERIC_ITEMS = [
-  {k:'cement', label:'أسمنت', unit:'شيكارة', price:180, calc:function(a){ return {v:Math.ceil(a.floor*0.2), f:'أرضية ' + m1(a.floor) + ' × 0.2 شيكارة/م²'}; }},
-  {k:'sand', label:'رمل', unit:'م³', price:250, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }},
-  {k:'trips', label:'نقل', unit:'رحلة', price:300, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/25)), f:'أرضية ' + m1(a.floor) + ' ÷ 25 م² لكل رحلة'}; }}
+  {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*0.2), f:'أرضية ' + m1(a.floor) + ' × 0.2 شيكارة/م²'}; }},
+  {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }},
+  {k:'trips', label:'نقل', unit:'رحلة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/25)), f:'أرضية ' + m1(a.floor) + ' ÷ 25 م² لكل رحلة'}; }}
 ];
 var TRADE_MAP = {'سباك':'سباكة','سباكة':'سباكة','كهربائي':'كهرباء','كهرباء':'كهرباء','نقاش':'نقاشة','نقاشة':'نقاشة','دهان':'دهانات','دهانات':'دهانات','سيراميك':'سيراميك','محارة':'محارة','نجار':'نجارة','نجارة':'نجارة','تكييف':'تكييف','مقاول':'مقاولات','مقاولات':'مقاولات','صيانة':'صيانة','عام':'عام'};
 function tradeItems(trade){
@@ -4726,20 +4761,34 @@ function jobRates(j){
   if(!j.rates) j.rates = {};
   return j.rates;
 }
+/* الأسعار اللي هو كتبها بتتفتكر للتخصص كله، مش لكل شغلة */
+function priceKey(trade, k){ return (trade || '') + '|' + k; }
+function priceRemembered(trade, k){
+  var p = DB && DB.prices && DB.prices[priceKey(trade, k)];
+  return hasNum(p) ? num(p) : null;
+}
+function priceRemember(trade, k, v){
+  if(!DB.prices) DB.prices = {};
+  if(hasNum(v)) DB.prices[priceKey(trade, k)] = num(v);
+  else delete DB.prices[priceKey(trade, k)];
+}
 function costLines(j){
   var a = jobAreas(j);
-  var items = tradeItems(j.trade || (DB.profile && DB.profile.trade) || 'سباكة');
+  var trade = j.trade || (DB.profile && DB.profile.trade) || 'سباكة';
+  var items = tradeItems(trade);
   var rates = jobRates(j);
   return items.map(function(it){
     var r = it.calc(a);
-    var price = (rates[it.k] != null) ? num(rates[it.k]) : it.price;
+    /* مفيش سعر من عندنا: سعره هو، ولو مكتوب قبل كده في نفس التخصص بنستخدمه */
+    var price = hasNum(rates[it.k]) ? num(rates[it.k]) : priceRemembered(trade, it.k);
     var qty = Math.round(r.v*100)/100;
-    return {k:it.k, label:it.label, unit:it.unit, qty:qty, expr:r.f, price:price, total:qty*price};
+    return {k:it.k, label:it.label, unit:it.unit, qty:qty, expr:r.f, price:price, total:(price == null ? null : Math.round(qty*price*100)/100)};
   });
 }
 function jobCost(j){
-  return costLines(j).reduce(function(s,l){ return s + l.total; }, 0);
+  return costLines(j).reduce(function(s,l){ return s + (l.total == null ? 0 : l.total); }, 0);
 }
+function jobCostAny(j){ return costLines(j).some(function(l){ return l.total != null; }); }
 
 function viewCost(id){
   var j = job(id);
@@ -4772,12 +4821,14 @@ function viewCost(id){
         '<div class="row" style="margin-top:6px;gap:8px">' +
           '<span class="chip">' + (Math.round(l.qty*100)/100) + ' ' + l.unit + '</span>' +
           '<span class="muted small">× سعر الوحدة</span>' +
-          '<input class="rate" type="number" inputmode="decimal" min="0" step="1" value="' + l.price + '" onchange="setRate(\'' + j.id + '\',\'' + l.k + '\',this.value)">' +
+          '<input class="rate" type="number" inputmode="decimal" min="0" step="1" value="' + (l.price == null ? '' : l.price) + '" placeholder="اكتب السعر" onchange="setRate(\'' + j.id + '\',\'' + l.k + '\',this.value)">' +
         '</div>' +
       '</div>';
     }).join('') +
-    '<div class="calc" style="margin-top:12px;font-size:16px">إجمالي الخامات: <b>' + money(total) + '</b></div>' +
-    '<div class="muted small" style="margin-top:8px">الأرقام دي تقديرية ومبنية على المساحات اللي فوق. غيّر سعر أي بند وهو يحسب لوحده.</div>' +
+    (jobCostAny(j)
+      ? '<div class="calc" style="margin-top:12px;font-size:16px">إجمالي اللي سعّرته: <b>' + money(total) + '</b></div>'
+      : '<div class="calc" style="margin-top:12px;font-size:16px">لسه مفيش أسعار — الكميات بس</div>') +
+    '<div class="muted small" style="margin-top:8px">مفيش أسعار من عندي. اكتب سعر الوحدة اللي انت اشتريت بيه، والتطبيق يحسب الإجمالي ويفتكر السعر في الشغل اللي بعده. سيب أي بند فاضي لو مش عايزه في الحساب.</div>' +
   '</div>';
 
   html += '<div class="card"><h2>قبل ما تشتري</h2>' +
@@ -4788,7 +4839,9 @@ function viewCost(id){
 }
 function setRate(id, key, val){
   var j = job(id); if(!j) return;
-  jobRates(j)[key] = num(val);
+  var trade = j.trade || (DB.profile && DB.profile.trade) || 'سباكة';
+  if(hasNum(val)){ jobRates(j)[key] = num(val); priceRemember(trade, key, val); }
+  else { delete jobRates(j)[key]; priceRemember(trade, key, ''); }
   saveNow();
   render();
 }
@@ -4797,8 +4850,9 @@ function shareCost(id){
   var lines = costLines(j);
   var total = lines.reduce(function(s,l){ return s + l.total; }, 0);
   var txt = ['*' + (DB.profile.name || 'أسطى') + '* — خامات ' + j.title];
-  lines.forEach(function(l){ txt.push('• ' + l.label + ': ' + l.qty + ' ' + l.unit + ' = ' + money(l.total)); });
-  txt.push('الإجمالي: ' + money(total));
+  lines.forEach(function(l){ txt.push('• ' + l.label + ': ' + l.qty + ' ' + l.unit + (l.total == null ? '' : (' = ' + money(l.total)))); });
+  if(jobCostAny(j)) txt.push('الإجمالي: ' + money(total));
+  else txt.push('الكميات بس — الأسعار لسه.');
   var t = txt.join('\n');
   if(navigator.share){ navigator.share({text:t}).catch(function(){}); }
   else if(j.phone){ window.open(waLink(j.phone, t), '_blank'); }
