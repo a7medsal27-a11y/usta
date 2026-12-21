@@ -462,8 +462,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 'use strict';
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
-var APP_VERSION = '1.6.1';
-var BUILD = 'c';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.6.2';
+var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -3915,60 +3915,108 @@ function aiPrompt(j, room, q){
 
 function aiPost(model, body){
   var key = aiKeyGet();
-  return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+  var ctrl = null, timer = null;
+  try{ if(typeof AbortController !== 'undefined'){ ctrl = new AbortController(); } }catch(e){ ctrl = null; }
+  var opt = {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
     body: JSON.stringify(body)
-  }).then(function(r){
+  };
+  if(ctrl){
+    opt.signal = ctrl.signal;
+    timer = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 20000);
+  }
+  return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', opt).then(function(r){
+    if(timer) clearTimeout(timer);
     return r.text().then(function(t){ return {status: r.status, body: t}; });
+  }).catch(function(e){
+    if(timer) clearTimeout(timer);
+    throw e;
   });
 }
+
+var AI_PASSES = 2;        /* بنلف على قائمة الموديلات مرتين قبل ما نستسلم */
+var AI_RETRY_DELAY = 2500; /* استنى 2.5 ثانية بين اللفة والتانية */
+
+function aiSleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
 
 function aiAsk(j, room, q){
   var text = aiPrompt(j, room, q);
   var plain = {contents: [{role: 'user', parts: [{text: text}]}]};
   var full = JSON.parse(JSON.stringify(plain));
   full.generationConfig = {temperature: 0.2, maxOutputTokens: 1024};
-  return aiTryModel(0, {full: full, plain: plain}, [], false);
+  return aiRunPass(0, {full: full, plain: plain}, [], false);
 }
+
+/* لفة كاملة على كل الموديلات؛ لو كلهم زحمة بنستنى ونعيد اللفة مرة واحدة */
+function aiRunPass(pass, bodies, tries, plain){
+  return aiTryModel(0, bodies, tries, plain).then(function(res){
+    if(res && (res.ok || res.needKey || !res.busy)) return res;
+    if(pass + 1 < AI_PASSES){
+      aiTryingAgain();
+      return aiSleep(AI_RETRY_DELAY).then(function(){ return aiRunPass(pass + 1, bodies, tries, plain); });
+    }
+    return res;
+  });
+}
+
+function aiTryingAgain(){
+  var g = document.getElementById('aigo');
+  if(g){ g.textContent = 'بيحاول تاني…'; }
+  toast('جوجل مشغول — بيحاول تاني…');
+}
+
 function aiTryModel(idx, bodies, tries, plain){
   tries = tries || [];
-  if(idx >= AI_MODELS.length) return Promise.resolve({ok: false, msg: 'المساعد مش متاح دلوقتي. جرّب بعد شوية.', detail: aiDetail(tries)});
+  if(idx >= AI_MODELS.length) return Promise.resolve(aiFailFrom(tries));
   var model = AI_MODELS[idx];
   var body = plain ? bodies.plain : bodies.full;
   return aiPost(model, body).then(function(r){
     var g = aiGoogleErr(r.body);
     tries.push({model: model, status: r.status, gstatus: g.status, gmsg: g.msg});
-    if(r.status === 404) return aiTryModel(idx + 1, bodies, tries, plain);
+    /* مفتاح غلط: نقف على طول ومش بنجرب موديلات تانية */
     if(r.status === 400 && /API_KEY_INVALID|API key not valid|invalid api key/i.test(r.body))
       return {ok: false, needKey: true, msg: 'المفتاح مش مقبول. راجع المفتاح من زرار «مفتاح».', detail: aiDetail(tries)};
+    if(r.status === 403)
+      return {ok: false, needKey: true, msg: 'المفتاح مش مسموح له بالخدمة دي. جرّب تعمل مفتاح جديد من AI Studio.', detail: aiDetail(tries)};
+    if(r.status === 200){
+      var txt = '', o = null;
+      try{ o = JSON.parse(r.body); }catch(e){ return {ok: false, msg: 'رد المساعد مش مفهوم. جرّب تاني.', detail: aiDetail(tries)}; }
+      var c = (o.candidates || [])[0] || {};
+      var parts = (c.content && c.content.parts) || [];
+      txt = parts.map(function(p){ return p.text || ''; }).join('');
+      if(!txt){
+        if(c.finishReason === 'SAFETY' || c.finishReason === 'PROHIBITED_CONTENT')
+          return {ok: false, msg: 'المساعد رفض الأمر ده. جرّب تكتبه بطريقة تانية.', detail: aiDetail(tries)};
+        return {ok: false, msg: 'المساعد مردّش بخطة. جرّب تكتب الأمر بطريقة تانية.', detail: aiDetail(tries)};
+      }
+      var parsed = aiParse(txt);
+      if(!parsed.ok) parsed.detail = aiDetail(tries);
+      return parsed;
+    }
     /* لو جوجل رفض شكل الطلب، بنعيده من غير أي إعدادات زيادة */
     if(r.status === 400 && !plain) return aiTryModel(idx, bodies, tries, true);
-    if(r.status === 403)
-      return {ok: false, msg: 'المفتاح مش مسموح له بالخدمة دي. جرّب تعمل مفتاح جديد من AI Studio.', detail: aiDetail(tries)};
-    if(r.status === 429)
-      return {ok: false, msg: 'وصلت لحد الاستخدام المجاني. جرّب بعد شوية، والحد بيرجع الساعة 10 الصبح بتوقيتنا.', detail: aiDetail(tries)};
-    if(r.status >= 500)
-      return {ok: false, msg: 'جوجل مش بيرد دلوقتي. جرّب بعد شوية.', detail: aiDetail(tries)};
-    if(r.status !== 200)
-      return {ok: false, msg: 'المساعد مردّش (' + r.status + '). جرّب تاني.', detail: aiDetail(tries)};
-    var txt = '', o = null;
-    try{ o = JSON.parse(r.body); }catch(e){ return {ok: false, msg: 'رد المساعد مش مفهوم. جرّب تاني.', detail: aiDetail(tries)}; }
-    var c = (o.candidates || [])[0] || {};
-    var parts = (c.content && c.content.parts) || [];
-    txt = parts.map(function(p){ return p.text || ''; }).join('');
-    if(!txt){
-      if(c.finishReason === 'SAFETY' || c.finishReason === 'PROHIBITED_CONTENT')
-        return {ok: false, msg: 'المساعد رفض الأمر ده. جرّب تكتبه بطريقة تانية.', detail: aiDetail(tries)};
-      return {ok: false, msg: 'المساعد مردّش بخطة. جرّب تكتب الأمر بطريقة تانية.', detail: aiDetail(tries)};
-    }
-    var parsed = aiParse(txt);
-    if(!parsed.ok) parsed.detail = aiDetail(tries);
-    return parsed;
+    /* 404 أو 429 أو 500/503 أو أي حاجة تانية: نجرب الموديل اللي بعده على طول */
+    return aiTryModel(idx + 1, bodies, tries, plain);
   }).catch(function(e){
     tries.push({model: model, status: 'شبكة', gstatus: '', gmsg: String((e && e.message) || e).slice(0, 120)});
-    return {ok: false, msg: 'مش عارف أوصل لجوجل. اتأكد من النت وجرّب تاني.', detail: aiDetail(tries)};
+    return aiTryModel(idx + 1, bodies, tries, plain);
   });
+}
+
+/* كل الموديلات فشلت: نقول السبب بصراحة */
+function aiFailFrom(tries){
+  var codes = tries.map(function(t){ return String(t.status); });
+  function any(list){ for(var i = 0; i < list.length; i++){ if(codes.indexOf(list[i]) > -1) return true; } return false; }
+  var quota = any(['429']);
+  var busy = any(['500', '502', '503', '504', 'شبكة']);
+  var all404 = codes.length > 0 && codes.every(function(c){ return c === '404'; });
+  var msg;
+  if(quota) msg = 'وصلت لحد الاستخدام المجاني دلوقتي. جرّب بعد شوية، والحد بيرجع الساعة 10 الصبح بتوقيتنا.';
+  else if(busy) msg = 'جوجل مشغول دلوقتي على كل الموديلات. جرّب تاني بعد دقيقة.';
+  else if(all404) msg = 'المساعد مش متاح دلوقتي. جرّب بعد شوية.';
+  else msg = 'المساعد مردّش. جرّب تاني بعد شوية.';
+  return {ok: false, busy: (quota || busy), msg: msg, detail: aiDetail(tries)};
 }
 
 /* نص الخطأ اللي جوجل رجّعته، لو موجود */
