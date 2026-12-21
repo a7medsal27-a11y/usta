@@ -318,6 +318,13 @@ export function mount(host, job, SYMS, cb){
 
   buildScene();
   fitCamera();
+  if(job.cam3d && isFinite(job.cam3d.r)){
+    st.cam.r = job.cam3d.r;
+    st.cam.theta = job.cam3d.theta;
+    st.cam.phi = job.cam3d.phi;
+    st.cam.target.set(num(job.cam3d.tx), num(job.cam3d.ty), num(job.cam3d.tz));
+    updateCam();
+  }
   bindPointer();
   loop();
   return st;
@@ -325,6 +332,10 @@ export function mount(host, job, SYMS, cb){
 
 export function unmount(){
   if(!S) return;
+  try{
+    S.job.cam3d = {r: S.cam.r, theta: S.cam.theta, phi: S.cam.phi,
+      tx: S.cam.target.x, ty: S.cam.target.y, tz: S.cam.target.z};
+  }catch(e){}
   S.alive = false;
   cancelAnimationFrame(S.raf);
   try{ S.renderer.dispose(); }catch(e){}
@@ -636,6 +647,12 @@ function bindPointer(){
     return ray.ray.intersectPlane(plane, p) ? p : null;
   }
 
+  function wallPoint(ev){
+    ray.setFromCamera(toNdc(ev), st.camera);
+    const hits = ray.intersectObjects(st.wallsG.children, true);
+    return hits.length ? hits[0].point : null;
+  }
+
   function down(ev){
     try{ el.setPointerCapture(ev.pointerId); }catch(e){}
     pts.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
@@ -720,7 +737,15 @@ function bindPointer(){
       }
       if(st.cb.onChange) st.cb.onChange();
     } else if(mode === 'orbit' && moved < 8){
-      select(null);
+      const f = hitFixture(ev);
+      if(f){
+        select(f.id);
+      } else if(st.sel){
+        const p = wallPoint(ev) || floorPoint(ev);
+        if(p) placeSelectedAt(p);
+      } else {
+        select(null);
+      }
     }
     mode = null; dragId = null; dragOff = null; last = null;
   }
@@ -752,6 +777,32 @@ export function select(id){
   });
   S.dirty = true;
   if(S.cb.onSelect) S.cb.onSelect(S.sel);
+}
+
+/* القطعة المختارة تروح للنقطة اللي دُست عليها — دوسة واحدة على الحيطة أو الأرض */
+export function placeSelectedAt(p){
+  if(!S || !S.sel || !p) return false;
+  const st = S, rec = st.byId[st.sel];
+  if(!rec || !rec.obj) return false;
+  const r = roomOf(p.x, p.z);
+  if(!r) return false;
+  const x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+  let x = Math.min(Math.max(p.x, x0 + 0.06), x1 - 0.06);
+  let z = Math.min(Math.max(p.z, y0 + 0.06), y1 - 0.06);
+  if(WALL_KINDS[rec.kind]){
+    const sn = wallSnap(x, z, 99);
+    if(sn){ x = sn.x; z = sn.z; rec.obj.rotation.y = sn.rot; }
+  } else {
+    rec.obj.rotation.y = -deg(num(rec.sym.r));
+  }
+  rec.obj.position.x = x;
+  rec.obj.position.z = z;
+  rec.sym.x = Math.round(x * 100) / 100;
+  rec.sym.y = Math.round(z * 100) / 100;
+  st.dirty = true;
+  if(st.cb.onChange) st.cb.onChange();
+  if(st.cb.onSelect) st.cb.onSelect(st.sel);
+  return true;
 }
 
 export function rotateSel(){
