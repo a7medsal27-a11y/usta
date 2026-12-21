@@ -1,0 +1,826 @@
+/* =====================================================================
+   أسطى — شاشة 3D
+   الغرفة اللي اترسمت في 2D بتبقى غرفة حقيقية: حيطة بسماكة وارتفاع،
+   فتحات الباب والشباك مقطوعة وجواها موديل، وأدوات الحمام بموديلات
+   CC0 من Quaternius (Ultimate House Interior) — three.js (MIT).
+   ===================================================================== */
+import * as THREE from './three.module.min.js';
+
+/* ---------------------------- موديلات GLB ---------------------------- */
+const CACHE = new Map();
+
+function parseGLB(buf){
+  const dv = new DataView(buf);
+  if(dv.getUint32(0, true) !== 0x46546C67) throw new Error('مش GLB');
+  const total = dv.getUint32(8, true);
+  let off = 12, json = null, bin = null;
+  while(off < total){
+    const clen = dv.getUint32(off, true), ctype = dv.getUint32(off + 4, true);
+    const chunk = buf.slice(off + 8, off + 8 + clen);
+    if(ctype === 0x4E4F534A) json = JSON.parse(new TextDecoder().decode(chunk));
+    else if(ctype === 0x004E4942) bin = chunk;
+    off += 8 + clen;
+  }
+  if(!json || !bin) throw new Error('GLB ناقص');
+  const comp = {5120:Int8Array, 5121:Uint8Array, 5122:Int16Array, 5123:Uint16Array, 5125:Uint32Array, 5126:Float32Array};
+  const cnt = {SCALAR:1, VEC2:2, VEC3:3, VEC4:4};
+  function acc(i){
+    const a = json.accessors[i], bv = json.bufferViews[a.bufferView];
+    const T = comp[a.componentType], n = cnt[a.type];
+    return new T(bin, (bv.byteOffset || 0) + (a.byteOffset || 0), a.count * n);
+  }
+  const parts = [];
+  (json.meshes || []).forEach(function(m){
+    (m.primitives || []).forEach(function(pr){
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(acc(pr.attributes.POSITION), 3));
+      if(pr.attributes.NORMAL !== undefined) g.setAttribute('normal', new THREE.BufferAttribute(acc(pr.attributes.NORMAL), 3));
+      if(pr.indices !== undefined) g.setIndex(new THREE.BufferAttribute(acc(pr.indices), 1));
+      const mat = (json.materials || [])[pr.material] || {};
+      const pbr = mat.pbrMetallicRoughness || {};
+      const f = pbr.baseColorFactor || [0.82, 0.82, 0.82, 1];
+      parts.push({geom: g, color: new THREE.Color(f[0], f[1], f[2]), rough: pbr.roughnessFactor});
+    });
+  });
+  return {parts: parts};
+}
+
+function loadModel(base, name){
+  const url = base + name + '.glb';
+  if(CACHE.has(url)) return CACHE.get(url);
+  const p = fetch(url).then(function(r){
+    if(!r.ok) throw new Error('مش لاقي ' + name);
+    return r.arrayBuffer();
+  }).then(parseGLB);
+  CACHE.set(url, p);
+  return p;
+}
+
+function modelGroup(parsed){
+  const g = new THREE.Group();
+  parsed.parts.forEach(function(pt){
+    const c = pt.color;
+    const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    const glass = lum < 0.22;                 /* الزجاج الغامق في الموديلات */
+    const m = new THREE.Mesh(pt.geom, new THREE.MeshStandardMaterial({
+      color: glass ? new THREE.Color(0xbcd6dd) : c,
+      roughness: glass ? 0.12 : (pt.rough === undefined ? 0.92 : pt.rough),
+      metalness: glass ? 0.08 : 0.04,
+      transparent: glass,
+      opacity: glass ? 0.34 : 1,
+      depthWrite: !glass,
+      side: THREE.DoubleSide
+    }));
+    m.userData.base = m.material;
+    g.add(m);
+  });
+  return g;
+}
+
+/* ---------------------------- خرائط الرموز ---------------------------- */
+const MODEL_OF = {
+  toilet: 'Bathroom_Toilet',
+  sink: 'Bathroom_Sink',
+  shower: 'Bathroom_Shower1',
+  bathtub: 'Bathroom_Bathtub',
+  washer: 'Bathroom_WashingMachine',
+  ksink: 'Kitchen_Sink'
+};
+const DOOR_KINDS = {door: 1, dooropen: 1};
+const WINDOW_KINDS = {window: 1, windowopen: 1};
+/* الرموز اللي بتتحرك بمقاس المخطط (قطع أرضية) */
+const SIZED = {bathtub: 1, shower: 1, washer: 1, ksink: 1};
+/* الرموز اللي بتتلزق في الحيطة */
+const WALL_KINDS = {toilet: 1, sink: 1, heater: 1, ksink: 1};
+
+const WALL_T = 0.12;
+const OUT_N = [
+  new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, 1),
+  new THREE.Vector3(-1, 0, 0), new THREE.Vector3(1, 0, 0)
+];
+const WALL_H = 2.8;
+const DOOR_TOP = 2.10;
+const WIN_SILL = 0.95, WIN_TOP = 1.90;
+
+let S = null;
+
+function deg(d){ return d * Math.PI / 180; }
+function num(v){ const n = parseFloat(v); return isFinite(n) ? n : 0; }
+
+function effSize(sym, SYMS){
+  const d = SYMS[sym.kind] || {w: 0.5, h: 0.5};
+  const w = num(sym.w) || d.w, h = num(sym.h) || d.h;
+  const sc = num(sym.sc) || 1;
+  const r = ((num(sym.r) % 180) + 180) % 180;
+  return (r >= 45 && r < 135) ? {w: h * sc, h: w * sc} : {w: w * sc, h: h * sc};
+}
+
+/* ---------------------------- نسيج الظل ---------------------------- */
+let SHADOW_TEX = null;
+function shadowTex(){
+  if(SHADOW_TEX) return SHADOW_TEX;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const c = cv.getContext('2d');
+  const g = c.createRadialGradient(64, 64, 4, 64, 64, 62);
+  g.addColorStop(0, 'rgba(60,50,35,0.34)');
+  g.addColorStop(0.6, 'rgba(60,50,35,0.16)');
+  g.addColorStop(1, 'rgba(60,50,35,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  SHADOW_TEX = new THREE.CanvasTexture(cv);
+  return SHADOW_TEX;
+}
+
+function contactShadow(w, d){
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.25, d * 1.25),
+    new THREE.MeshBasicMaterial({map: shadowTex(), transparent: true, depthWrite: false}));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.004;
+  return m;
+}
+
+/* ---------------------------- لافتة على الأرض ---------------------------- */
+function floorLabel(txt, w, d){
+  if(!txt) return null;
+  const fs = 72, pad = 20;
+  const cv = document.createElement('canvas');
+  let c = cv.getContext('2d');
+  c.font = 'bold ' + fs + 'px Tahoma, Arial, sans-serif';
+  const tw = Math.ceil(c.measureText(txt).width);
+  cv.width = tw + pad * 2; cv.height = fs + pad * 2;
+  c = cv.getContext('2d');
+  c.font = 'bold ' + fs + 'px Tahoma, Arial, sans-serif';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = 'rgba(15,107,70,0.17)';
+  c.fillText(txt, cv.width / 2, cv.height / 2);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const h = Math.min(w, d) * 0.30;
+  const wid = h * cv.width / cv.height;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(wid, w * 0.8), h),
+    new THREE.MeshBasicMaterial({map: tex, transparent: true, depthWrite: false}));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.z = 0;
+  return mesh;
+}
+
+/* ---------------------------- الحيطة ---------------------------- */
+function wallBox(w, h, t, mat){
+  return new THREE.Mesh(new THREE.BoxGeometry(w, h, t), mat);
+}
+
+function roomSides(room){
+  const x0 = num(room.x), y0 = num(room.y), x1 = x0 + num(room.w), y1 = y0 + num(room.d);
+  return [
+    {axis:'x', fixed:y0, a0:x0, a1:x1},
+    {axis:'x', fixed:y1, a0:x0, a1:x1},
+    {axis:'z', fixed:x0, a0:y0, a1:y1},
+    {axis:'z', fixed:x1, a0:y0, a1:y1}
+  ];
+}
+
+/* الفتحات على الحيطة: رموز الباب والشباك اللي على الحيطة دي */
+function openingsFor(job, room, SYMS){
+  const sides = roomSides(room);
+  const out = [[], [], [], []];
+  (job.symbols || []).forEach(function(sym){
+    const isDoor = DOOR_KINDS[sym.kind], isWin = WINDOW_KINDS[sym.kind];
+    if(!isDoor && !isWin) return;
+    const sz = effSize(sym, SYMS);
+    const cx = num(sym.x), cy = num(sym.y);
+    let best = -1, bestD = 1e9;
+    sides.forEach(function(sd, i){
+      const along = (sd.axis === 'x') ? cx : cy;
+      const across = (sd.axis === 'x') ? cy : cx;
+      const halfAlong = (sd.axis === 'x') ? sz.w / 2 : sz.h / 2;
+      const halfAcross = (sd.axis === 'x') ? sz.h / 2 : sz.w / 2;
+      if(along + halfAlong < sd.a0 - 0.05 || along - halfAlong > sd.a1 + 0.05) return;
+      const d = Math.abs(across - sd.fixed);
+      if(d < bestD && d <= halfAcross + 0.30){ bestD = d; best = i; }
+    });
+    if(best < 0) return;
+    const sd = sides[best];
+    const along = (sd.axis === 'x') ? cx : cy;
+    const half = (sd.axis === 'x') ? sz.w / 2 : sz.h / 2;
+    const a = Math.max(sd.a0, along - half), b = Math.min(sd.a1, along + half);
+    if(b - a < 0.25) return;
+    out[best].push({
+      a: a, b: b,
+      bottom: isWin ? WIN_SILL : 0,
+      top: isWin ? WIN_TOP : DOOR_TOP,
+      win: !!isWin, sym: sym
+    });
+  });
+  out.forEach(function(l){ l.sort(function(p, q){ return p.a - q.a; }); });
+  return {sides: sides, list: out};
+}
+
+function buildRoom(job, room, group, mats, SYMS){
+  const H = Math.max(2.2, Math.min(4.5, num(job.wallH) || WALL_H));
+  const T = WALL_T;
+  const x0 = num(room.x), y0 = num(room.y), x1 = x0 + num(room.w), y1 = y0 + num(room.d);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(num(room.w), num(room.d)), mats.floor);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set((x0 + x1) / 2, 0.002, (y0 + y1) / 2);
+  group.add(floor);
+
+  const gw = Math.max(1, Math.round(num(room.w) / 0.5)), gd = Math.max(1, Math.round(num(room.d) / 0.5));
+  const grid = new THREE.GridHelper(Math.max(num(room.w), num(room.d)) , Math.max(gw, gd), 0xdcd4c2, 0xe4ddcd);
+  grid.position.set((x0 + x1) / 2, 0.006, (y0 + y1) / 2);
+  grid.scale.z = num(room.d) / Math.max(num(room.w), num(room.d));
+  group.add(grid);
+
+  const lab = floorLabel(room.name || '', num(room.w), num(room.d));
+  if(lab){
+    lab.position.set((x0 + x1) / 2, 0.012, (y0 + y1) / 2);
+    group.add(lab);
+  }
+
+  const roomC = new THREE.Vector3((x0 + x1) / 2, 0, (y0 + y1) / 2);
+  const op = openingsFor(job, room, SYMS);
+
+  op.sides.forEach(function(sd, i){
+    const list = op.list[i];
+    function put(a, b, yb, yt){
+      const w = b - a, h = yt - yb;
+      if(w <= 0.02 || h <= 0.01) return;
+      const m = wallBox(sd.axis === 'x' ? w : T, h, sd.axis === 'x' ? T : w, mats.wall);
+      m.position.set(sd.axis === 'x' ? (a + b) / 2 : sd.fixed, yb + h / 2, sd.axis === 'x' ? sd.fixed : (a + b) / 2);
+      m.userData.n = OUT_N[i];
+      m.userData.c = roomC;
+      group.add(m);
+      if(yt >= H - 0.001){
+        const cap = wallBox(sd.axis === 'x' ? w : T + 0.006, 0.028, sd.axis === 'x' ? T + 0.006 : w, mats.cap);
+        cap.position.set(m.position.x, H + 0.014, m.position.z);
+        cap.userData.n = OUT_N[i];
+        cap.userData.c = roomC;
+        group.add(cap);
+      }
+    }
+    let cur = sd.a0;
+    list.forEach(function(o){
+      put(cur, o.a, 0, H);
+      if(o.bottom > 0.01) put(o.a, o.b, 0, o.bottom);
+      put(o.a, o.b, o.top, H);
+      cur = Math.max(cur, o.b);
+    });
+    put(cur, sd.a1, 0, H);
+  });
+  return op;
+}
+
+/* ---------------------------- تركيب ---------------------------- */
+export function mount(host, job, SYMS, cb){
+  unmount();
+  const base = (cb && cb.modelsBase) || './models/';
+  const W = Math.max(200, host.clientWidth || window.innerWidth);
+  const Hh = Math.max(200, host.clientHeight || 420);
+
+  const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(W, Hh, false);
+  renderer.setClearColor(0xefe8db, 1);
+  const cv = renderer.domElement;
+  cv.style.width = '100%'; cv.style.height = '100%'; cv.style.display = 'block';
+  cv.style.touchAction = 'none';
+  host.appendChild(cv);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xefe8db);
+  const camera = new THREE.PerspectiveCamera(58, W / Hh, 0.05, 120);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9d0bd, 1.0));
+  const d1 = new THREE.DirectionalLight(0xfff6e6, 1.1); d1.position.set(5, 9, 4); scene.add(d1);
+  const d2 = new THREE.DirectionalLight(0xe8f0ff, 0.42); d2.position.set(-6, 7, -5); scene.add(d2);
+
+  const mats = {
+    wall: new THREE.MeshStandardMaterial({color: 0xfbf8f1, roughness: 0.96, metalness: 0, side: THREE.DoubleSide}),
+    floor: new THREE.MeshStandardMaterial({color: 0xe9e0cd, roughness: 1, metalness: 0}),
+    cap: new THREE.MeshStandardMaterial({color: 0x0f6b46, roughness: 0.75, metalness: 0})
+  };
+
+  const root = new THREE.Group();
+  scene.add(root);
+  const wallsG = new THREE.Group(), fixG = new THREE.Group(), openG = new THREE.Group();
+  root.add(wallsG); root.add(fixG); root.add(openG);
+
+  const st = {
+    host: host, job: job, SYMS: SYMS, cb: cb || {}, base: base,
+    renderer: renderer, scene: scene, camera: camera, root: root,
+    wallsG: wallsG, fixG: fixG, openG: openG, mats: mats,
+    fixtures: [], byId: {}, sel: null, walk: false, eye: 1.62,
+    yaw: Math.PI, pitch: 0, pos: new THREE.Vector3(),
+    dirty: true, raf: 0, alive: true,
+    cam: {theta: -1.0, phi: 0.98, r: 8, target: new THREE.Vector3()}
+  };
+  S = st;
+
+  buildScene();
+  fitCamera();
+  bindPointer();
+  loop();
+  return st;
+}
+
+export function unmount(){
+  if(!S) return;
+  S.alive = false;
+  cancelAnimationFrame(S.raf);
+  try{ S.renderer.dispose(); }catch(e){}
+  const cv = S.renderer.domElement;
+  if(cv && cv.parentNode) cv.parentNode.removeChild(cv);
+  S = null;
+}
+
+export function resize(w, h){
+  if(!S) return;
+  S.renderer.setSize(w, h, false);
+  S.camera.aspect = w / h;
+  S.camera.updateProjectionMatrix();
+  S.dirty = true;
+}
+
+/* ---------------------------- المشهد ---------------------------- */
+function clearGroup(g){
+  while(g.children.length){
+    const c = g.children.pop();
+    c.traverse && c.traverse(function(o){
+      if(o.geometry) o.geometry.dispose();
+      if(o.material && o.material.dispose) o.material.dispose();
+    });
+    g.remove(c);
+  }
+}
+
+export function buildScene(){
+  if(!S) return;
+  const st = S;
+  clearGroup(st.wallsG); clearGroup(st.fixG); clearGroup(st.openG);
+  st.fixtures = []; st.byId = {}; st.sel = null;
+
+  (st.job.rooms || []).forEach(function(r){ buildRoom(st.job, r, st.wallsG, st.mats, st.SYMS); });
+  (st.job.symbols || []).forEach(function(sym){ addFixture3D(sym); });
+  (st.job.symbols || []).forEach(function(sym){ placeOpening(sym); });
+  st.dirty = true;
+}
+
+function roomOf(x, y){
+  const rs = S.job.rooms || [];
+  for(let i = 0; i < rs.length; i++){
+    const r = rs[i];
+    if(x >= num(r.x) && x <= num(r.x) + num(r.w) && y >= num(r.y) && y <= num(r.y) + num(r.d)) return r;
+  }
+  return rs[0] || null;
+}
+
+function nearestWall(x, y){
+  const r = roomOf(x, y);
+  if(!r) return null;
+  const x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+  const d = [Math.abs(y - y0), Math.abs(y - y1), Math.abs(x - x0), Math.abs(x - x1)];
+  let i = 0; for(let k = 1; k < 4; k++) if(d[k] < d[i]) i = k;
+  return {side: i, d: d[i]};
+}
+
+/* يلزق الرمز على خط الحيطة: بيرجّع المكان والدوران */
+function wallSnap(x, y, room){
+  const w = nearestWall(x, y);
+  if(!w || w.d > 1.6) return null;
+  const r = room || roomOf(x, y);
+  if(!r) return null;
+  const x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+  if(w.side === 0) return {x: x, z: y0, rot: 0, side: 0};
+  if(w.side === 1) return {x: x, z: y1, rot: Math.PI, side: 1};
+  if(w.side === 2) return {x: x0, z: y, rot: Math.PI / 2, side: 2};
+  return {x: x1, z: y, rot: -Math.PI / 2, side: 3};
+}
+
+/* الموديل واقف على +Z، ضهره على -Z */
+function backRotation(x, y){
+  const w = nearestWall(x, y);
+  if(!w || w.d > 1.3) return null;
+  if(w.side === 0) return 0;
+  if(w.side === 1) return Math.PI;
+  if(w.side === 2) return Math.PI / 2;
+  return -Math.PI / 2;
+}
+
+function addFixture3D(sym){
+  const st = S;
+  if(DOOR_KINDS[sym.kind] || WINDOW_KINDS[sym.kind]) return null;
+
+  const holder = new THREE.Group();
+  holder.position.set(num(sym.x), 0, num(sym.y));
+  let rr = null;
+  if(WALL_KINDS[sym.kind]){
+    const sn = wallSnap(num(sym.x), num(sym.y));
+    if(sn){ holder.position.set(sn.x, 0, sn.z); rr = sn.rot; }
+  }
+  holder.rotation.y = (rr !== null) ? rr : -deg(num(sym.r));
+  st.fixG.add(holder);
+
+  const rec = {id: sym.id, kind: sym.kind, sym: sym, obj: holder, mesh: null, loading: true};
+  st.fixtures.push(rec); st.byId[sym.id] = rec;
+
+  const want = effSize(sym, st.SYMS);
+  const sh = contactShadow(want.w, want.h);
+  sh.position.set(0, 0.004, 0);
+  holder.add(sh);
+  rec.shadow = sh;
+
+  if(sym.kind === 'heater'){ heaterInto(holder, rec, sym); return rec; }
+
+  const name = MODEL_OF[sym.kind];
+  if(!name){ holder.remove(sh); st.fixG.remove(holder); st.fixtures.pop(); delete st.byId[sym.id]; return null; }
+
+  loadModel(st.base, name).then(function(parsed){
+    if(!st.alive || !st.byId[sym.id]) return;
+    const g = modelGroup(parsed);
+    let box = new THREE.Box3().setFromObject(g);
+    let size = box.getSize(new THREE.Vector3());
+    if(SIZED[sym.kind] && (size.x < size.z) !== (want.w < want.h)){
+      g.rotation.y = Math.PI / 2;          /* الموديل طوله في Z والمخطط عايزه في X */
+      g.updateMatrixWorld(true);
+      box = new THREE.Box3().setFromObject(g);
+      size = box.getSize(new THREE.Vector3());
+    }
+    let sc = 1;
+    if(SIZED[sym.kind] && size.x > 0.01){
+      sc = Math.min(want.w / size.x, want.h / Math.max(size.z, 0.01));
+      sc = Math.max(0.4, Math.min(sc, 2.0));
+    }
+    g.scale.setScalar(sc);
+    /* نلزق الضهر في الحيطة شوية */
+    const box2 = new THREE.Box3().setFromObject(g);
+    if(WALL_KINDS[sym.kind]) g.position.z = -box2.min.z;
+    holder.add(g);
+    rec.mesh = g;
+    rec.loading = false;
+    const s2 = box2.getSize(new THREE.Vector3());
+    if(rec.shadow){
+      rec.shadow.scale.set(Math.max(0.5, s2.x / Math.max(want.w, 0.05)), Math.max(0.5, s2.z / Math.max(want.h, 0.05)), 1);
+    }
+    st.dirty = true;
+  }).catch(function(e){
+    rec.loading = false;
+    console.warn('موديل مش اتحمّل:', name, e && e.message);
+  });
+  return rec;
+}
+
+function heaterInto(holder, rec, sym){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.72, 20),
+    new THREE.MeshStandardMaterial({color: 0xe4e1d9, roughness: 0.5, metalness: 0.12}));
+  body.position.y = 0.96; g.add(body);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.05, 20),
+    new THREE.MeshStandardMaterial({color: 0xc3c0b8, roughness: 0.45, metalness: 0.18}));
+  top.position.y = 1.345; g.add(top);
+  const bot = top.clone(); bot.position.y = 0.575; g.add(bot);
+  [-0.11, 0.11].forEach(function(x){
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.55, 8),
+      new THREE.MeshStandardMaterial({color: 0xa9b0b6, roughness: 0.35, metalness: 0.5}));
+    p.position.set(x, 0.32, -0.12); g.add(p);
+  });
+  holder.add(g);
+  rec.mesh = g; rec.loading = false;
+  S.dirty = true;
+}
+
+/* باب أو شباك جوه الفتحة */
+function placeOpening(sym){
+  const st = S;
+  const isDoor = DOOR_KINDS[sym.kind], isWin = WINDOW_KINDS[sym.kind];
+  if(!isDoor && !isWin) return;
+  const sz = effSize(sym, st.SYMS);
+  const sn = wallSnap(num(sym.x), num(sym.y));
+  if(!sn) return;
+  const horiz = (sn.side === 0 || sn.side === 1);
+  const wantW = horiz ? sz.w : sz.h;
+  const name = isWin ? (wantW > 0.75 ? 'Window_Large1' : 'Window_Small1') : 'Door_1';
+  const holder = new THREE.Group();
+  holder.position.set(sn.x, isWin ? WIN_SILL : 0, sn.z);
+  holder.rotation.y = sn.rot;
+  const r0 = roomOf(num(sym.x), num(sym.y));
+  holder.userData.n = OUT_N[sn.side];
+  holder.userData.c = r0 ? new THREE.Vector3(num(r0.x) + num(r0.w) / 2, 0, num(r0.y) + num(r0.d) / 2) : new THREE.Vector3();
+  st.openG.add(holder);
+  loadModel(st.base, name).then(function(parsed){
+    if(!st.alive) return;
+    const g = modelGroup(parsed);
+    const box = new THREE.Box3().setFromObject(g);
+    const size = box.getSize(new THREE.Vector3());
+    const sx = wantW / Math.max(size.x, 0.01);
+    const sy = (isWin ? (WIN_TOP - WIN_SILL) : DOOR_TOP) / Math.max(size.y, 0.01);
+    g.scale.set(sx, sy, 1);
+    /* توسيط: الموديل مش متمركز على x */
+    const cx = (box.min.x + box.max.x) / 2 * sx;
+    g.position.set(-cx, 0, 0);
+    holder.add(g);
+    st.dirty = true;
+  }).catch(function(){});
+}
+
+/* ---------------------------- الكاميرا ---------------------------- */
+function bounds(){
+  const rooms = S.job.rooms || [];
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  rooms.forEach(function(r){
+    x0 = Math.min(x0, num(r.x)); y0 = Math.min(y0, num(r.y));
+    x1 = Math.max(x1, num(r.x) + num(r.w)); y1 = Math.max(y1, num(r.y) + num(r.d));
+  });
+  if(x0 > x1) return null;
+  return {x0: x0, y0: y0, x1: x1, y1: y1};
+}
+
+export function fitCamera(){
+  const st = S;
+  const b = bounds();
+  if(!b) return;
+  const cx = (b.x0 + b.x1) / 2, cz = (b.y0 + b.y1) / 2;
+  const span = Math.max(b.x1 - b.x0, b.y1 - b.y0, 2);
+  st.cam.target.set(cx, 1.05, cz);
+  st.cam.r = span * 1.15 + 2.6;
+  st.cam.theta = 0.55;
+  st.cam.phi = 0.92;
+  st.pos.set(cx, st.eye, Math.min(b.y1 - 0.3, b.y0 + (b.y1 - b.y0) * 0.8));
+  st.yaw = Math.PI; st.pitch = 0;
+  updateCam();
+}
+
+function updateCam(){
+  const st = S, c = st.cam, cam = st.camera;
+  if(st.walk){
+    cam.position.copy(st.pos);
+    const v = new THREE.Vector3(
+      Math.sin(st.yaw) * Math.cos(st.pitch),
+      Math.sin(st.pitch),
+      Math.cos(st.yaw) * Math.cos(st.pitch)
+    );
+    cam.lookAt(st.pos.clone().add(v));
+  } else {
+    const p = new THREE.Vector3(
+      c.target.x + c.r * Math.sin(c.phi) * Math.cos(c.theta),
+      c.target.y + c.r * Math.cos(c.phi),
+      c.target.z + c.r * Math.sin(c.phi) * Math.sin(c.theta)
+    );
+    if(p.y < 0.3) p.y = 0.3;
+    cam.position.copy(p);
+    cam.lookAt(c.target);
+  }
+  st.dirty = true;
+}
+
+export function setCam(r, theta, phi){
+  if(!S) return;
+  if(r) S.cam.r = r;
+  if(theta !== undefined) S.cam.theta = theta;
+  if(phi !== undefined) S.cam.phi = phi;
+  updateCam();
+}
+
+export function setWalk(on){
+  if(!S) return;
+  S.walk = !!on;
+  if(S.walk){
+    const b = bounds();
+    if(b){
+      S.pos.set((b.x0 + b.x1) / 2, S.eye, Math.min(b.y1 - 0.35, b.y0 + (b.y1 - b.y0) * 0.85));
+    }
+    S.yaw = Math.PI; S.pitch = -0.04;
+  }
+  updateCam();
+}
+
+export function walkStep(dir){
+  if(!S || !S.walk) return;
+  const step = 0.30;
+  const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
+  if(dir === 'f'){ S.pos.x += fx * step; S.pos.z += fz * step; }
+  else { S.pos.x -= fx * step; S.pos.z -= fz * step; }
+  S.pos.y = S.eye;
+  updateCam();
+}
+
+/* ---------------------------- لمس ---------------------------- */
+function bindPointer(){
+  const st = S;
+  const el = st.renderer.domElement;
+  const pts = new Map();
+  let mode = null, last = null, pinch0 = 0, r0 = 0, dragId = null, dragOff = null, moved = 0;
+
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+
+  function toNdc(ev){
+    const r = el.getBoundingClientRect();
+    ndc.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+    ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+    return ndc;
+  }
+  function hitFixture(ev){
+    ray.setFromCamera(toNdc(ev), st.camera);
+    const objs = [];
+    st.fixtures.forEach(function(f){ if(f.obj) objs.push(f.obj); });
+    const hits = ray.intersectObjects(objs, true);
+    if(!hits.length) return null;
+    let h = hits[0].object;
+    while(h && h.parent && st.fixtures.every(function(f){ return f.obj !== h; })) h = h.parent;
+    return st.fixtures.filter(function(f){ return f.obj === h; })[0] || null;
+  }
+  function floorPoint(ev){
+    ray.setFromCamera(toNdc(ev), st.camera);
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const p = new THREE.Vector3();
+    return ray.ray.intersectPlane(plane, p) ? p : null;
+  }
+
+  function down(ev){
+    try{ el.setPointerCapture(ev.pointerId); }catch(e){}
+    pts.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+    moved = 0;
+    if(pts.size === 1){
+      last = {x: ev.clientX, y: ev.clientY};
+      if(!st.walk){
+        const f = hitFixture(ev);
+        if(f){
+          select(f.id);
+          dragId = f.id;
+          const fp = floorPoint(ev);
+          dragOff = fp ? {x: f.obj.position.x - fp.x, z: f.obj.position.z - fp.z} : {x: 0, z: 0};
+          mode = 'drag';
+          return;
+        }
+      }
+      mode = st.walk ? 'look' : 'orbit';
+    } else if(pts.size === 2){
+      const a = Array.from(pts.values());
+      pinch0 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      r0 = st.cam.r;
+      mode = 'pinch';
+    }
+  }
+  function move(ev){
+    if(!pts.has(ev.pointerId)) return;
+    pts.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+    if(mode === 'pinch' && pts.size === 2){
+      const a = Array.from(pts.values());
+      const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      if(pinch0 > 6){ st.cam.r = Math.max(1.2, Math.min(30, r0 * pinch0 / d)); updateCam(); }
+      return;
+    }
+    const dx = ev.clientX - (last ? last.x : ev.clientX);
+    const dy = ev.clientY - (last ? last.y : ev.clientY);
+    moved += Math.abs(dx) + Math.abs(dy);
+    last = {x: ev.clientX, y: ev.clientY};
+    if(mode === 'orbit'){
+      st.cam.theta += dx * 0.0075;
+      st.cam.phi = Math.max(0.16, Math.min(1.45, st.cam.phi - dy * 0.006));
+      updateCam();
+    } else if(mode === 'look'){
+      st.yaw -= dx * 0.005;
+      st.pitch = Math.max(-1.15, Math.min(1.15, st.pitch - dy * 0.005));
+      updateCam();
+    } else if(mode === 'drag' && dragId){
+      const p = floorPoint(ev);
+      const rec = st.byId[dragId];
+      if(p && rec){
+        rec.obj.position.x = p.x + (dragOff ? dragOff.x : 0);
+        rec.obj.position.z = p.z + (dragOff ? dragOff.z : 0);
+        rec.sym.x = Math.round(rec.obj.position.x * 100) / 100;
+        rec.sym.y = Math.round(rec.obj.position.z * 100) / 100;
+        st.dirty = true;
+      }
+    }
+  }
+  function up(ev){
+    pts.delete(ev.pointerId);
+    if(pts.size) return;
+    if(mode === 'drag' && dragId){
+      const rec = st.byId[dragId];
+      if(rec){
+        const rr = WALL_KINDS[rec.kind] ? backRotation(rec.sym.x, rec.sym.y) : null;
+        if(rr !== null) rec.obj.rotation.y = rr;
+      }
+      if(st.cb.onChange) st.cb.onChange();
+    } else if(mode === 'orbit' && moved < 8){
+      select(null);
+    }
+    mode = null; dragId = null; dragOff = null; last = null;
+  }
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointermove', move);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+}
+
+/* ---------------------------- أوامر ---------------------------- */
+export function select(id){
+  if(!S) return;
+  S.sel = id || null;
+  S.fixtures.forEach(function(f){
+    if(!f.mesh) return;
+    const on = f.id === S.sel;
+    f.mesh.traverse(function(o){
+      if(!o.isMesh || !o.material) return;
+      if(!o.userData.base) o.userData.base = o.material;
+      if(on){
+        if(!o.userData.hl){
+          o.userData.hl = new THREE.MeshStandardMaterial({color: 0x7c3aed, roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide});
+        }
+        o.material = o.userData.hl;
+      } else {
+        o.material = o.userData.base;
+      }
+    });
+  });
+  S.dirty = true;
+  if(S.cb.onSelect) S.cb.onSelect(S.sel);
+}
+
+export function rotateSel(){
+  if(!S || !S.sel) return;
+  const rec = S.byId[S.sel];
+  if(!rec) return;
+  rec.sym.r = ((num(rec.sym.r) + 90) % 360 + 360) % 360;
+  const rr = WALL_KINDS[rec.kind] ? backRotation(rec.sym.x, rec.sym.y) : null;
+  rec.obj.rotation.y = (rr !== null) ? rr : -deg(num(rec.sym.r));
+  S.dirty = true;
+  if(S.cb.onChange) S.cb.onChange();
+}
+
+export function deleteSel(){
+  if(!S || !S.sel) return;
+  const id = S.sel, rec = S.byId[id];
+  if(rec && rec.obj.parent) rec.obj.parent.remove(rec.obj);
+  S.fixtures = S.fixtures.filter(function(f){ return f.id !== id; });
+  delete S.byId[id];
+  const arr = S.job.symbols || [];
+  const i = arr.findIndex(function(s){ return s.id === id; });
+  if(i >= 0) arr.splice(i, 1);
+  S.sel = null;
+  S.dirty = true;
+  if(S.cb.onChange) S.cb.onChange();
+  if(S.cb.onSelect) S.cb.onSelect(null);
+}
+
+export function addSymbol(kind){
+  if(!S) return null;
+  const b = bounds();
+  if(!b) return null;
+  const sym = {
+    id: 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    kind: kind,
+    x: Math.round(((b.x0 + b.x1) / 2) * 100) / 100,
+    y: Math.round(((b.y0 + b.y1) / 2) * 100) / 100,
+    r: 0, k: 1
+  };
+  S.job.symbols = S.job.symbols || [];
+  S.job.symbols.push(sym);
+  const rec = addFixture3D(sym);
+  if(!rec) return null;
+  if(S.cb.onChange) S.cb.onChange();
+  select(sym.id);
+  return sym;
+}
+
+export function wallHeightChanged(){
+  if(!S) return;
+  buildScene();
+  if(S.cb.onChange) S.cb.onChange();
+}
+
+export function viewState(){
+  if(!S) return null;
+  return {walk: S.walk, sel: S.sel, fixtures: S.fixtures.length, radius: S.cam.r};
+}
+
+/* الحيطة اللي بين الكاميرا والغرفة تتشال — عشان تشوف اللي جوّه */
+function cutaway(){
+  const st = S;
+  const cam = st.camera.position;
+  const walk = st.walk;
+  function pass(list){
+    list.forEach(function(m){
+      const n = m.userData.n;
+      if(!n) return;
+      if(walk){ m.visible = true; return; }
+      const toCam = new THREE.Vector3(cam.x - m.userData.c.x, 0, cam.z - m.userData.c.z).normalize();
+      m.visible = n.dot(toCam) < 0.15;
+    });
+  }
+  pass(st.wallsG.children);
+  pass(st.openG.children);
+}
+
+/* ---------------------------- الحلقة ---------------------------- */
+function loop(){
+  if(!S || !S.alive) return;
+  S.raf = requestAnimationFrame(loop);
+  if(S.dirty){
+    S.dirty = false;
+    cutaway();
+    S.renderer.render(S.scene, S.camera);
+  }
+}

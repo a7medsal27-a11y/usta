@@ -409,7 +409,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 'use strict';
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
-var APP_VERSION = '1.3.9';
+var APP_VERSION = '1.4.0';
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -883,6 +883,7 @@ function lockApp(){
 function render(){
   var h = location.hash || '#/';
   var parts = h.replace(/^#\/?/,'').split('/');
+  if(parts[0] !== 'view3d') leave3D();
   var app = document.getElementById('app'), nav = document.getElementById('nav');
   if(!LOCK.ok){
     app.innerHTML = viewLock();
@@ -901,6 +902,7 @@ function render(){
   else if(parts[0]==='edit' && parts[1]){ app.innerHTML = viewNew(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='measure' && parts[1]){ app.innerHTML = viewMeasure(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='plan' && parts[1]){ app.innerHTML = viewPlan(parts[1]); nav.innerHTML=''; }
+  else if(parts[0]==='view3d' && parts[1]){ app.innerHTML = view3D(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='cost' && parts[1]){ app.innerHTML = viewCost(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='level' && parts[1]){ app.innerHTML = viewLevel(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='voice' && parts[1]){ app.innerHTML = viewVoice(parts[1], parts[2]||''); nav.innerHTML=''; }
@@ -2260,6 +2262,7 @@ function viewPlan(id){
 
   var html = topbar('مخطط 2D', j.title, true);
   html += '<div class="seg"><button class="on" onclick="void 0">المخطط 2D</button>' +
+    '<button onclick="go(\'#/view3d/' + id + '\')">3D</button>' +
     '<button onclick="go(\'#/measure/' + id + '\')">الكاميرا AR</button></div>';
   html += '<div class="card" style="padding:10px">' +
     '<div class="row"><button type="button" class="muted small" id="plancount" onclick="openSymbolList()" style="background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer">' + (j.rooms||[]).length + ' مكان · ' + (j.symbols||[]).length + ' رمز</button>' +
@@ -2294,6 +2297,157 @@ function viewPlan(id){
 
   afterRender = function(){ bindPlan(); };
   return html;
+}
+
+
+/* ================= المخطط 3D ================= */
+var V3D = null, V3D_LOADING = false, V3D_PENDING = [], V3D_SEL = null, V3D_JOB = null, V3D_WALK = false;
+var V3D_ITEMS = [['toilet','تواليت'],['sink','حوض'],['shower','دش'],['bathtub','بانيو'],['washer','غسالة'],['heater','سخان']];
+
+function ensure3D(cb){
+  if(V3D) return cb(V3D);
+  V3D_PENDING.push(cb);
+  if(V3D_LOADING) return;
+  V3D_LOADING = true;
+  import('./view3d.js').then(function(m){
+    V3D = m; V3D_LOADING = false;
+    var q = V3D_PENDING.slice(); V3D_PENDING = [];
+    q.forEach(function(f){ try{ f(m); }catch(e){ console.warn(e); } });
+  }).catch(function(){
+    V3D_LOADING = false; V3D_PENDING = [];
+    var h = document.getElementById('v3dhost');
+    if(h) h.innerHTML = '<div class="empty" style="padding:24px;text-align:center">محرك الـ3D مش اتحمّل.<br><span class="muted small">اتأكد إن فيه نت وجرّب تاني.</span></div>';
+  });
+}
+
+function leave3D(){
+  if(window.__v3dresize){
+    window.removeEventListener('resize', window.__v3dresize);
+    window.removeEventListener('orientationchange', window.__v3dresize);
+    window.__v3dresize = null;
+  }
+  if(V3D && V3D.unmount){ try{ V3D.unmount(); }catch(e){} }
+  V3D_SEL = null; V3D_WALK = false;
+}
+
+function view3D(id){
+  var j = job(id);
+  if(!j) return topbar('3D', '', true) + '<div class="empty">الشغالة مش موجودة.</div>';
+  normJob(j); V3D_JOB = j;
+  var h = topbar('مخطط 3D', j.title, true);
+  h += '<div class="seg"><button onclick="go(\'#/plan/' + id + '\')">المخطط 2D</button>' +
+    '<button class="on" onclick="void 0">3D</button>' +
+    '<button onclick="go(\'#/measure/' + id + '\')">الكاميرا AR</button></div>';
+  if(!(j.rooms || []).length){
+    h += '<div class="card"><div class="empty" style="padding:18px;text-align:center">ارسم المكان الأول في المخطط 2D — الـ3D بيبني الغرفة من الأماكن اللي هناك.</div></div>';
+    return h;
+  }
+  h += '<div class="card" style="padding:8px">' +
+    '<div id="v3dhost" style="position:relative;width:100%;height:62vh;min-height:300px;border-radius:14px;overflow:hidden;background:#efe8db">' +
+      '<div id="v3dload" class="muted small" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">بيحمّل الغرفة…</div>' +
+    '</div>' +
+    '<div class="row" style="margin-top:8px">' +
+      '<button class="btn sm sec" id="v3dwalk" onclick="toggle3DWalk()">دخول</button>' +
+      '<button class="btn sm sec" onclick="open3DAdd()">+ قطعة</button>' +
+      '<button class="btn sm ghost" onclick="fit3D()">ملاءمة</button>' +
+    '</div>' +
+    '<div id="v3dsel" class="muted small" style="margin-top:6px">اسحب بإصبعك عشان تلف الغرفة، وقرّب بإصبعين. دوس على أي قطعة عشان تحددها.</div>' +
+  '</div>';
+  h += '<div class="card"><h2>ارتفاع الحيطة</h2><div class="row"><span class="muted small">بالمتر</span>' +
+    '<input id="wallh" inputmode="decimal" value="' + (num(j.wallH) || 2.8) + '" onchange="setWallH(this.value)" style="max-width:120px;padding:8px"></div>' +
+    '<div class="muted small" style="margin-top:6px">الافتراضي 2.80 م — الـ3D بيبني الحيطة على الرقم ده.</div></div>';
+  afterRender = function(){ mount3D(j); };
+  return h;
+}
+
+function mount3D(j){
+  var host = document.getElementById('v3dhost');
+  if(!host) return;
+  ensure3D(function(V){
+    host = document.getElementById('v3dhost');
+    if(!host) return;
+    var ld = document.getElementById('v3dload'); if(ld) ld.parentNode.removeChild(ld);
+    V.mount(host, j, SYMS, {
+      modelsBase: './models/',
+      onChange: function(){ saveNow(); },
+      onSelect: function(sid){ update3DSel(sid); }
+    });
+    window.__v3dresize = function(){
+      var h2 = document.getElementById('v3dhost');
+      if(h2 && V.resize) V.resize(h2.clientWidth, h2.clientHeight);
+    };
+    window.addEventListener('resize', window.__v3dresize);
+    window.addEventListener('orientationchange', window.__v3dresize);
+  });
+}
+
+function update3DSel(id){
+  V3D_SEL = id || null;
+  var box = document.getElementById('v3dsel');
+  if(!box) return;
+  if(!id){
+    box.innerHTML = 'اسحب بإصبعك عشان تلف الغرفة، وقرّب بإصبعين. دوس على أي قطعة عشان تحددها.';
+    return;
+  }
+  var s = (V3D_JOB && (V3D_JOB.symbols || []).filter(function(x){ return x.id === id; })[0]) || null;
+  var nm = s ? ((SYMS[s.kind] || {}).name || s.kind) : '';
+  box.innerHTML = '<div class="row"><b>' + esc(nm) + '</b><span class="wrap">' +
+    '<button class="btn sm sec" onclick="rot3D()">تدوير ٩٠°</button>' +
+    '<button class="btn sm danger" onclick="del3D()">حذف</button></span></div>';
+}
+
+function toggle3DWalk(){
+  if(!V3D) return;
+  V3D_WALK = !V3D_WALK;
+  V3D.setWalk(V3D_WALK);
+  var b = document.getElementById('v3dwalk');
+  if(b) b.textContent = V3D_WALK ? 'خروج' : 'دخول';
+  var old = document.getElementById('v3dsteps'); if(old) old.remove();
+  if(V3D_WALK){
+    var d = document.createElement('div');
+    d.id = 'v3dsteps';
+    d.className = 'row';
+    d.style.marginTop = '8px';
+    d.innerHTML = '<button class="btn sm sec" onclick="V3D.walkStep(\'f\')">قدّم</button>' +
+      '<button class="btn sm sec" onclick="V3D.walkStep(\'b\')">ورا</button>' +
+      '<span class="muted small">اسحب عشان تبص حوالين</span>';
+    var host = document.getElementById('v3dhost');
+    if(host && host.parentNode) host.parentNode.appendChild(d);
+  }
+}
+
+function fit3D(){ if(V3D && V3D.fitCamera) V3D.fitCamera(); }
+
+function rot3D(){ if(V3D && V3D.rotateSel){ V3D.rotateSel(); saveNow(); } }
+function del3D(){ if(V3D && V3D.deleteSel){ V3D.deleteSel(); saveNow(); toast('اتشالت'); } }
+
+function open3DAdd(){
+  var old = document.getElementById('v3dadd'); if(old) old.remove();
+  var d = document.createElement('div');
+  d.id = 'v3dadd';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:80;display:flex;align-items:flex-end';
+  d.innerHTML = '<div style="background:#fff;width:100%;max-width:560px;margin:0 auto;border-radius:18px 18px 0 0;padding:16px;max-height:80vh;overflow:auto">' +
+    '<div class="row"><h2 style="margin:0;font-size:18px">ضيف قطعة</h2>' +
+    '<button class="iconbtn" style="background:#eee;color:#333" onclick="closeSheet(\'v3dadd\')" aria-label="قفل">' + ICON.close + '</button></div>' +
+    '<div class="muted small" style="margin:6px 0 10px">بتنزل في نص الغرفة — اسحبها بعد كده على الأرض.</div>' +
+    '<div class="palette">' + V3D_ITEMS.map(function(it){
+      return '<button class="pal-btn" onclick="add3D(\'' + it[0] + '\')"><span>' + it[1] + '</span></button>';
+    }).join('') + '</div></div>';
+  document.body.appendChild(d);
+}
+
+function add3D(kind){
+  closeSheet('v3dadd');
+  if(!V3D || !V3D.addSymbol) return;
+  var s = V3D.addSymbol(kind);
+  if(s){ saveNow(); toast('اتضافت — اسحبها على الأرض'); }
+}
+
+function setWallH(v){
+  var n = parseLen(v);
+  if(!(n >= 2 && n <= 4.5)){ toast('الارتفاع لازم بين 2 و 4.5 متر'); return; }
+  if(V3D_JOB){ V3D_JOB.wallH = n; saveNow(); }
+  if(V3D && V3D.wallHeightChanged) V3D.wallHeightChanged();
 }
 
 function planRoomsSvg(j){
