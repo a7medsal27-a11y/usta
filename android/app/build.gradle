@@ -8,8 +8,10 @@ android {
         applicationId "com.a7medsal27.usta"
         minSdk 21
         targetSdk 34
-        versionCode Integer.parseInt(System.getenv('USTA_VERSION_CODE') ?: '1')
-        versionName System.getenv('USTA_VERSION_NAME') ?: '1.8.0'
+        def vprops = new Properties()
+        file('version.properties').withInputStream { vprops.load(it) }
+        versionCode vprops['VERSION_CODE'].toInteger()
+        versionName vprops['VERSION_NAME']
     }
 
     signingConfigs {
@@ -36,5 +38,5 @@ android {
 }
 
 dependencies {
-    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+    // مفيش مكتبات خارجية: النشاط الأساسي Activity عادي + WebView من النظام
 }
