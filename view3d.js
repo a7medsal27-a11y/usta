@@ -151,7 +151,11 @@ function floorLabel(txt, w, d){
   c = cv.getContext('2d');
   c.font = 'bold ' + fs + 'px Tahoma, Arial, sans-serif';
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillStyle = 'rgba(15,107,70,0.34)';
+  /* هالة فاتحة ورا الاسم عشان يتقري على أي أرضية، والحيطة ما تقطعوش */
+  c.lineWidth = fs * 0.16; c.lineJoin = 'round';
+  c.strokeStyle = 'rgba(255,252,246,0.94)';
+  c.strokeText(txt, cv.width / 2, cv.height / 2);
+  c.fillStyle = 'rgba(10,82,54,0.92)';
   c.fillText(txt, cv.width / 2, cv.height / 2);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -159,6 +163,7 @@ function floorLabel(txt, w, d){
   /* Sprite بتفضل دايمًا في وش الكاميرا، فالكلام بيتقري أفقي مهما لفيت */
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, transparent: true, depthWrite: false, depthTest: false}));
   sp.scale.set(Math.min(h * cv.width / cv.height, w * 0.8), h, 1);
+  sp.renderOrder = 999;   /* يتفضل فوق الخطوط */
   return sp;
 }
 
@@ -231,7 +236,7 @@ function buildRoom(job, room, group, mats, SYMS){
 
   const lab = floorLabel(room.name || '', num(room.w), num(room.d));
   if(lab){
-    lab.position.set((x0 + x1) / 2, 1.0, (y0 + y1) / 2);   /* فوق الأرض شوية عشان تتقري */
+    lab.position.set((x0 + x1) / 2, 1.25, (y0 + y1) / 2);   /* فوق الأرض شوية عشان تتقري */
     group.add(lab);
   }
 

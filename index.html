@@ -384,6 +384,7 @@ audio{width:100%;margin-top:8px}
 .offline{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#fff;
   background:rgba(255,255,255,.16);border-radius:999px;padding:4px 9px;white-space:nowrap}
 .offline i{width:6px;height:6px;border-radius:50%;background:#7ee2b8;display:block}
+.offline.offinfo{font-weight:600;opacity:.85}
 .sumcard{margin:12px;background:linear-gradient(135deg,#e08a35 0%,#cf7420 100%);color:#fff;border-radius:16px;
   padding:14px 16px;box-shadow:0 6px 16px rgba(207,116,32,.28);cursor:pointer}
 .sumcard .l1{font-size:12.5px;opacity:.95;font-weight:700}
@@ -471,8 +472,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.9.0';
-var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.9.1';
+var BUILD = 'b';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -1142,7 +1143,8 @@ function viewHome(){
       '<div class="avatar" id="heroavatar">' + ICON.user + '</div>' +
       '<div class="who"><div class="ttl">تطبيق الصنايعية</div>' +
         '<div class="sub">' + (p.name ? 'الأسطى ' + esc(p.name) : 'أسطى') + (p.trade ? ' · ' + esc(p.trade) : '') + '</div></div>' +
-      '<span class="offline"><i></i>أوفلاين</span>' +
+      (navigator.onLine ? '<span class="offline offinfo">بيشتغل من غير نت</span>'
+                        : '<span class="offline"><i></i>أوفلاين</span>') +
     '</div>';
 
   html += '<div class="sumcard">' +
@@ -1668,6 +1670,8 @@ function saveRoomEdit(e, id, rid){
     w = fitW; d = fitD;
     note = ' — الأرض وقفت المقاس عند ' + m2(w) + ' × ' + m2(d) + ' م';
   }
+  var hitRoom = roomClashAt(j, r.id, num(r.x), num(r.y), w, d);
+  if(hitRoom){ toast(clashMsg(hitRoom.name || 'مكان تاني')); return false; }
   r.name = name; r.w = w; r.d = d; r.h = h;   /* المكان في المخطط (x/y) زي ما هو */
   saveNow(); closeRoomEdit(); toast('المكان اتعدل' + note); render();
   return false;
@@ -2904,15 +2908,64 @@ function landFreeSpot(j, w, d, gap){
   return null;
 }
 function roomsArea(j){ return (j.rooms||[]).reduce(function(s,r){ return s + num(r.w)*num(r.d); }, 0); }
+/* تقاطع مكانين — الحواف المتلامسة مسموحة عشان الحيطة المشتركة */
+function roomsClash(a, b){
+  var e = 0.02;
+  return (num(a.x) + num(a.w) - e > num(b.x)) && (num(b.x) + num(b.w) - e > num(a.x)) &&
+         (num(a.y) + num(a.d) - e > num(b.y)) && (num(b.y) + num(b.d) - e > num(a.y));
+}
+function roomClashAt(j, rid, x, y, w, d){
+  var box = {x:x, y:y, w:w, d:d}, hit = null;
+  (j.rooms||[]).forEach(function(r){
+    if(hit || r.id === rid) return;
+    if(roomsClash(box, r)) hit = r;
+  });
+  return hit;
+}
+function roomClashName(j, r){
+  var hit = null;
+  (j.rooms||[]).forEach(function(o){ if(!hit && o.id !== r.id && roomsClash(r, o)) hit = o; });
+  return hit ? (hit.name || 'مكان تاني') : '';
+}
+function clashMsg(name){ return 'المكان ده داخل في «' + name + '» — حرّكه أو صغّره'; }
+/* مساحة الأرضية الحقيقية: المكان المتداخل ما بيتحسبش مرتين */
+function unionFloorArea(rooms){
+  var rs = (rooms||[]).map(function(r){ return {x:num(r.x), y:num(r.y), w:num(r.w), d:num(r.d)}; })
+                    .filter(function(r){ return r.w > 0 && r.d > 0; });
+  if(!rs.length) return 0;
+  var xs = [], ys = [], i, k, q;
+  rs.forEach(function(r){ xs.push(r.x, r.x + r.w); ys.push(r.y, r.y + r.d); });
+  function uniq(a){
+    a.sort(function(p, q2){ return p - q2; });
+    var o = [];
+    for(var t=0;t<a.length;t++){ if(!o.length || Math.abs(o[o.length-1] - a[t]) > 1e-6) o.push(a[t]); }
+    return o;
+  }
+  xs = uniq(xs); ys = uniq(ys);
+  var area = 0;
+  for(i=0;i<xs.length-1;i++){
+    for(k=0;k<ys.length-1;k++){
+      var cx = (xs[i]+xs[i+1])/2, cy = (ys[k]+ys[k+1])/2, inside = false;
+      for(q=0;q<rs.length;q++){
+        var r = rs[q];
+        if(cx > r.x && cx < r.x + r.w && cy > r.y && cy < r.y + r.d){ inside = true; break; }
+      }
+      if(inside) area += (xs[i+1]-xs[i]) * (ys[k+1]-ys[k]);
+    }
+  }
+  return area;
+}
 function landSummary(j){
   var la = landArea(j);
   if(!(la > 0)) return '';
   var ra = roomsArea(j);
   var over = ra > la * 1.02;
   var outside = (j.rooms||[]).filter(function(r){ return roomOutsideLand(j, r); }).length;
+  var clashing = (j.rooms||[]).filter(function(r){ return !!roomClashName(j, r); }).length;
   return 'الأرض ' + m2(la) + ' م² · الأوض ' + m2(ra) + ' م²' +
     (outside ? ' — ' + outside + ' مكان بره الأرض ⚠' : '') +
-    (!outside && over ? ' — الأوض أكبر من الأرض ⚠' : '');
+    (clashing ? ' — ' + clashing + ' مكان داخل في مكان تاني ⚠' : '') +
+    (!outside && !clashing && over ? ' — الأوض أكبر من الأرض ⚠' : '');
 }
 
 function planBounds(j){
@@ -3346,16 +3399,19 @@ function planRoomsSvg(j){
   (j.rooms||[]).forEach(function(r){
     var x=num(r.x), y=num(r.y), w=num(r.w), d=num(r.d);
     var outLand = roomOutsideLand(j, r);
-    var mainCol = outLand ? '#b3261e' : '#0f6b46';
-    var innerCol = outLand ? '#b3261e' : '#0a5236';
+    var clashWith = roomClashName(j, r);
+    var warn = outLand || !!clashWith;
+    var mainCol = warn ? '#b3261e' : '#0f6b46';
+    var innerCol = warn ? '#b3261e' : '#0a5236';
     var sel = (PLAN.selRoom === r.id);
     out += '<g class="planroom" data-room="'+r.id+'" style="cursor:move">' +
-      '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+d+'" fill="'+(outLand?'#fff5f4':'#ffffff')+'" stroke="'+mainCol+'" stroke-width="0.06"/>' +
+      '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+d+'" fill="'+(warn?'#fff5f4':'#ffffff')+'" stroke="'+mainCol+'" stroke-width="0.06"/>' +
       '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+d+'" fill="none" stroke="'+innerCol+'" stroke-width="0.02" stroke-dasharray="0.12 0.1"/>' +
       (sel ? '<rect x="'+(x-0.09)+'" y="'+(y-0.09)+'" width="'+(w+0.18)+'" height="'+(d+0.18)+'" fill="none" stroke="#7c3aed" stroke-width="0.05" rx="0.05"/>' : '') +
       '<text direction="ltr" x="'+(x+w/2)+'" y="'+(y-0.18)+'" font-size="0.26" text-anchor="middle" fill="#0a5236" font-family="Tahoma, sans-serif">'+m2(w)+' م</text>' +
       '<text direction="ltr" x="'+(x-0.14)+'" y="'+(y+d/2)+'" font-size="0.26" text-anchor="middle" fill="#0a5236" font-family="Tahoma, sans-serif" transform="rotate(-90 '+(x-0.14)+' '+(y+d/2)+')">'+m2(d)+' م</text>' +
       '<text direction="ltr" x="'+(x+w/2)+'" y="'+(y+d-0.16)+'" font-size="0.2" text-anchor="middle" fill="#6b7280" font-family="Tahoma, sans-serif">'+m2(w*d)+' م²</text>' +
+      (clashWith ? '<text x="'+(x+0.16)+'" y="'+(y+0.34)+'" font-size="0.24" text-anchor="start" fill="#b3261e" font-family="Tahoma, sans-serif">⚠</text>' : '') +
     '</g>';
   });
   if(!(j.rooms||[]).length){
@@ -3928,6 +3984,8 @@ function roomStep(dx, dy){
     else if(dy && rectInLand(j, num(r.x), ny, num(r.w), num(r.d))){ nx = num(r.x); }
     else { toast('وصلت لحد الأرض — المكان مش هيدخل أكتر'); return; }
   }
+  var hitRoom = roomClashAt(j, r.id, nx, ny, num(r.w), num(r.d));
+  if(hitRoom){ toast(clashMsg(hitRoom.name || 'مكان تاني')); return; }
   PLAN.undo = {id:r.id, x:num(r.x), y:num(r.y)};
   r.x = nx; r.y = ny;
   saveNow(); redrawRooms(); renderRoomPad();
@@ -3995,12 +4053,20 @@ function onPlanMove(ev){
     var pw = planPoint(ev);
     var nx = Math.round((PLAN.drag.ox + (pw.x - PLAN.drag.px))*10)/10;
     var ny = Math.round((PLAN.drag.oy + (pw.y - PLAN.drag.py))*10)/10;
-    if(rectInLand(jr, nx, ny, num(rr.w), num(rr.d))){
+    var cName = '';
+    var freeAt = function(x, y){
+      var h2 = roomClashAt(jr, rr.id, x, y, num(rr.w), num(rr.d));
+      if(h2){ cName = h2.name || 'مكان تاني'; return false; }
+      return true;
+    };
+    if(rectInLand(jr, nx, ny, num(rr.w), num(rr.d)) && freeAt(nx, ny)){
       rr.x = nx; rr.y = ny; redrawRooms();
-    } else if(rectInLand(jr, nx, num(rr.y), num(rr.w), num(rr.d))){
+    } else if(rectInLand(jr, nx, num(rr.y), num(rr.w), num(rr.d)) && freeAt(nx, num(rr.y))){
       rr.x = nx; redrawRooms();
-    } else if(rectInLand(jr, num(rr.x), ny, num(rr.w), num(rr.d))){
+    } else if(rectInLand(jr, num(rr.x), ny, num(rr.w), num(rr.d)) && freeAt(num(rr.x), ny)){
       rr.y = ny; redrawRooms();
+    } else if(cName){
+      if(!PLAN.clashWarned){ PLAN.clashWarned = 1; updatePlanHint(clashMsg(cName)); }
     } else if(!PLAN.outWarned){
       PLAN.outWarned = 1;
       updatePlanHint('المكان مش هيدخل جوه الأرض من الناحية دي — كبّر الأرض أو صغّر المكان.');
@@ -4041,6 +4107,7 @@ function onPlanUp(ev){
   var d = PLAN.drag;
   PLAN.drag = null;
   PLAN.outWarned = 0;
+  PLAN.clashWarned = 0;
   if(!d) return;
   if(d.room){
     if(d.moved){ saveNow(); redrawRooms(); toast('المكان اتحرك'); }
@@ -5844,6 +5911,9 @@ if(document.querySelector('link[rel="manifest"]') && ('serviceWorker' in navigat
   try{ navigator.serviceWorker.register('sw.js').catch(function(){}); }catch(e){}
 }
 window.addEventListener('hashchange', render);
+function netChanged(){ var h = location.hash || '#/home'; if(h === '#/home' || h === '#' || h === '') render(); }
+window.addEventListener('online', netChanged);
+window.addEventListener('offline', netChanged);
 loadDB().then(function(){
   if(!DB.profile || !DB.profile.name){ if(!location.hash || location.hash === '#/') location.hash = '#/welcome'; }
   render();
@@ -5851,10 +5921,10 @@ loadDB().then(function(){
 
 /* ================= حساب الخامات والتكلفة ================= */
 function jobAreas(j){
-  var floor=0, wall=0, per=0;
+  var floor=unionFloorArea(j.rooms), wall=0, per=0;
   (j.rooms||[]).forEach(function(r){
     var w=num(r.w), d=num(r.d), h=num(r.h)||2.8;
-    floor += w*d; per += 2*(w+d); wall += 2*(w+d)*h;
+    per += 2*(w+d); wall += 2*(w+d)*h;
   });
   return {floor:floor, wall:wall, per:per, ceil:floor, paint:wall+floor};
 }
