@@ -467,7 +467,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
 var APP_VERSION = '1.8.0';
-var BUILD = 'c';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var BUILD = 'd';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -1487,6 +1487,7 @@ function tabNotes(j){
 
 function tabRep(j){
   var cost = (j.rooms||[]).length ? jobCost(j) : 0, paid = jobPaid(j), price = num(j.price), due = jobDue(j);
+  var costAny = (j.rooms||[]).length ? jobCostAny(j) : false;
   var html = '<div class="card"><h2>العرض والاتفاق</h2>' +
     '<form novalidate onsubmit="return saveOffer(event,\'' + j.id + '\')">' +
       '<label>السعر اللي هتقوله للعميل بالجنيه</label>' +
@@ -1500,8 +1501,9 @@ function tabRep(j){
   '</div>';
 
   html += '<div class="card"><h2>تقرير الشغالة</h2>' +
-    '<div class="row"><span class="muted">تقدير الخامات</span><span class="money">' + (cost>0?money(cost):'—') + '</span></div>' +
-    (cost<=0 ? '<div class="hint">مفيش خامات لسه — الخامات بتتحسب من القياسات.</div>' : '') +
+    '<div class="row"><span class="muted">تقدير الخامات</span><span class="money">' + (costAny?money(cost):'—') + '</span></div>' +
+    (!(j.rooms||[]).length ? '<div class="hint">مفيش خامات لسه — الخامات بتتحسب من القياسات.</div>'
+      : (costAny ? '' : '<div class="hint">الكميات محسوبة، بس لسه مفيش أسعار — اكتب سعر الوحدة في شاشة الخامات.</div>')) +
     '<div class="row" style="margin-top:6px"><span class="muted">السعر المتفق عليه</span><span class="money">' + (price>0?money(price):'—') + '</span></div>' +
     '<div class="row" style="margin-top:6px"><span class="muted">المدفوع / المتبقي</span><span class="money">' + money(paid) + ' / ' + (price>0?money(price-paid):'—') + '</span></div>' +
     '<button class="btn" style="margin-top:12px" onclick="go(\'#/report/' + j.id + '\')">' + ICON.doc + ' افتح التقرير واطبعه</button>' +
@@ -5478,7 +5480,9 @@ function viewReport(jobId){
       d.lines.map(function(l){
         return '<tr><td>' + esc(l.label) + '</td><td class="ltr">' + m2(l.qty) + ' ' + esc(l.unit) + '</td><td>' + money(l.price) + '</td><td>' + money(l.total) + '</td></tr>';
       }).join('') + '</tbody></table>' +
-      '<div class="row" style="margin-top:8px"><span class="k">إجمالي الخامات</span><b>' + money(d.cost) + '</b></div>';
+      (d.lines.some(function(l){ return l.total != null; })
+        ? '<div class="row" style="margin-top:8px"><span class="k">إجمالي اللي سعّرته</span><b>' + money(d.cost) + '</b></div>'
+        : '<div class="row" style="margin-top:8px"><span class="k">الإجمالي</span><b>الكميات بس — مفيش أسعار</b></div>');
   }
   html += '<div class="divider"></div>' +
     (d.price > 0 ? '<div class="tot"><span>السعر المتفق عليه</span><b>' + money(d.price) + '</b></div>' : '') +
