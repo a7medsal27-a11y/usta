@@ -463,7 +463,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
 var APP_VERSION = '1.7.0';
-var BUILD = 'b';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var BUILD = 'c';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -4270,20 +4270,28 @@ function localPlan(q){
     else if(/تحت|ورا/.test(t)) dir = 1;
     if(!dir) dir = 1;
     var nx, ny, wall2 = FIX_WALL[s2.kind] ? localNearestWall(room, num(s2.x), num(s2.y)) : null;
+    var placed = false;
     if(wall2){
-      /* القطعة على حيطة: بنزحزحها على نفس الحيطة */
+      /* القطعة على حيطة: بنزحزحها على نفس الحيطة، بخطوات أصغر لو الزحمة */
       var wi2 = localWallInfo(room, wall2);
-      if(wi2.axis === 'h'){ nx = num(s2.x) + dir * 0.4; ny = wi2.fixed; }
-      else { nx = wi2.fixed; ny = num(s2.y) + dir * 0.4; }
-      nx = Math.min(Math.max(nx, b.x0 + 0.2), b.x1 - 0.2);
-      ny = Math.min(Math.max(ny, b.y0 + 0.2), b.y1 - 0.2);
-      var sn2 = snapToWall(room, s2.kind, nx, ny); nx = sn2.x; ny = sn2.y;
+      var steps = [0.4, 0.3, 0.2, 0.15];
+      for(var st = 0; st < steps.length && !placed; st++){
+        var tx = (wi2.axis === 'h') ? num(s2.x) + dir * steps[st] : wi2.fixed;
+        var ty = (wi2.axis === 'h') ? wi2.fixed : num(s2.y) + dir * steps[st];
+        tx = Math.min(Math.max(tx, b.x0 + 0.2), b.x1 - 0.2);
+        ty = Math.min(Math.max(ty, b.y0 + 0.2), b.y1 - 0.2);
+        var sn2 = snapToWall(room, s2.kind, tx, ty);
+        if(!localBlocked(j, s2.kind, sn2.x, sn2.y, null, s2.id)){ nx = sn2.x; ny = sn2.y; placed = true; }
+      }
+      if(!placed){
+        return {ok: false, msg: 'مفيش مكان فاضي في الاتجاه ده — القطع واقفة جنب بعض. شيل حاجة أو حرّكها الأول.', examples: examples};
+      }
     } else {
       nx = Math.min(Math.max(num(s2.x) + dir * 0.4, b.x0 + 0.2), b.x1 - 0.2);
       ny = Math.min(Math.max(num(s2.y) + (/فوق|قدام/.test(t) ? -0.4 : /تحت|ورا/.test(t) ? 0.4 : 0), b.y0 + 0.2), b.y1 - 0.2);
     }
-    if(localBlocked(j, s2.kind, nx, ny, null, s2.id)){
-      return {ok: false, msg: 'مش لاقي مكان فاضي جنب ' + ((SYMS[s2.kind] || {}).name || 'القطعة') + ' في الاتجاه ده.', examples: examples};
+    if(!wall2 && localBlocked(j, s2.kind, nx, ny, null, s2.id)){
+      return {ok: false, msg: 'مفيش مكان فاضي في الاتجاه ده — القطع واقفة جنب بعض. شيل حاجة أو حرّكها الأول.', examples: examples};
     }
     var where2 = wall2 ? (' على الحيطة ' + LOCAL_WALL_NAME[wall2]) : '';
     return {ok: true, say: 'هنقل ' + ((SYMS[s2.kind] || {}).name || 'القطعة') + where2, actions: [{op: 'move', id: s2.id, x: Math.round(nx * 100) / 100, y: Math.round(ny * 100) / 100}]};
