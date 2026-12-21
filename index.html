@@ -471,7 +471,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.8.8';
+var APP_VERSION = '1.8.9';
 var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -3876,7 +3876,15 @@ function viewLand(id){
   '</div>' +
   '<div class="card"><div class="muted small">لو الأرض فيها انحناء، اعملها كذا ضلع قصير على قد الانحناء — مش محتاج منحنيات.</div>' +
     '<button class="btn" style="margin-top:12px" onclick="landDone()">تم</button></div><div style="height:16px"></div>';
-  afterRender = function(){ landReflow(); bindLand(); };
+  afterRender = function(){
+    landReflow(); bindLand();
+    setTimeout(function(){ if(document.getElementById('landsvg')) landReflow(); }, 140);
+    if(!window.__landResizeBound){
+      window.__landResizeBound = 1;
+      window.addEventListener('resize', function(){ if(document.getElementById('landsvg')) landReflow(); });
+      window.addEventListener('orientationchange', function(){ if(document.getElementById('landsvg')) setTimeout(landReflow, 250); });
+    }
+  };
   return html;
 }
 
