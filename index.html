@@ -467,7 +467,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
 var APP_VERSION = '1.8.0';
-var BUILD = 'e';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var BUILD = 'f';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -2241,7 +2241,7 @@ function pmFields(){
 }
 function pmSetScale(v){
   PM.scaleM = num(v);
-  pmRescale();
+  pmSyncMeasures();
   pmDraw(); pmList();
   var warn = document.getElementById('noscale');
   if(warn) warn.style.display = PM.scaleM > 0 ? 'none' : 'block';
@@ -2251,18 +2251,25 @@ function pmPreset(v){
   var el = document.getElementById('scalem'); if(el) el.value = v;
   pmSetScale(v);
 }
-/* كل قياس اتحفظ من الصورة بيتعاد حسابه من طوله بالبكسل لما المقياس يتغير */
-function pmRescale(){
+/* كل خط في الصورة ليه قياس واحد في الشغلة: بيتعمل أول ما المقياس يبقى معروف، وبيتعاد حسابه لما يتغير */
+function pmSyncMeasures(){
   var j = job(PM.jobId || MEAS.jobId); if(!j) return;
-  var changed = false;
-  (PM.lines||[]).forEach(function(l){
-    if(!l.mid) return;
-    var rec = (j.measures||[]).filter(function(m){ return m.id === l.mid; })[0];
-    if(!rec) return;
+  var dirty = false;
+  (PM.lines||[]).forEach(function(l, i){
+    if(i === 0) return;                 /* خط المقياس مرجع، مش قياس */
     var m = pmLen(l);
-    if(m > 0){ rec.m = Math.round(m*100)/100; rec.px = Math.round(Math.sqrt(Math.pow(l.x2-l.x1,2)+Math.pow(l.y2-l.y1,2))); rec.ts = rec.ts || Date.now(); changed = true; }
+    if(!(m > 0)) return;
+    var px = Math.round(Math.sqrt(Math.pow(l.x2-l.x1,2)+Math.pow(l.y2-l.y1,2)));
+    if(!l.mid){
+      j.measures = j.measures || [];
+      var rec = {id:uid(), m:Math.round(m*100)/100, src:'photo', ts:Date.now(), px:px};
+      j.measures.push(rec); l.mid = rec.id; dirty = true;
+    } else {
+      var ex = (j.measures||[]).filter(function(x){ return x.id === l.mid; })[0];
+      if(ex){ ex.m = Math.round(m*100)/100; ex.px = px; dirty = true; }
+    }
   });
-  if(changed){ saveNow(); renderMeasResults(); }
+  if(dirty){ saveNow(); renderMeasResults(); }
 }
 function pmScalePx(){
   var s = PM.lines[0];
@@ -2384,21 +2391,17 @@ function pmUp(ev){
   } else {
     PM.lines.push(line);
     PM.sel = PM.lines.length - 1;
+    pmSyncMeasures();
     var got = pmLen(line);
-    if(PM.lines.length > 1){   /* خط المقياس مرجع، مش قياس */
-      if(got > 0){
-        var pxLen = Math.round(Math.sqrt(Math.pow(line.x2-line.x1,2)+Math.pow(line.y2-line.y1,2)));
-        var mid = addMeasure(PM.jobId || MEAS.jobId, got, 'photo', pxLen);
-        if(mid) line.mid = mid;
-        setHint(got > 20
-          ? 'الرقم ده كبير — اتأكد إن المرجع واللي بتقيسه على نفس السطح وفي نفس المستوى.'
-          : 'الخط اتضاف. اسحب خط تاني لو عايز تقيس حاجة تانية.');
-      } else {
-        setHint('لسه مفيش مقياس — اكتب طول خط المقياس الأول (مثال: باب 0.9) والقياسات هتتحسب لوحدها.');
-      }
-    } else {
+    if(PM.lines.length === 1){
       setHint('ده خط المقياس — اكتب طوله الحقيقي بالمتر تحت.');
       setTimeout(function(){ var el = document.getElementById('scalem'); if(el) el.focus(); }, 150);
+    } else if(got > 0){
+      setHint(got > 20
+        ? 'الرقم ده كبير — اتأكد إن المرجع واللي بتقيسه على نفس السطح وفي نفس المستوى.'
+        : 'الخط اتضاف والقياس اتحفظ. اسحب خط تاني لو عايز تقيس حاجة تانية.');
+    } else {
+      setHint('لسه مفيش مقياس — اكتب طول خط المقياس الأول (مثال: باب 0.9) والقياسات هتتحسب لوحدها.');
     }
     pmTouch();
   }
