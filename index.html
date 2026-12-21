@@ -463,7 +463,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
 var APP_VERSION = '1.6.1';
-var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var BUILD = 'b';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -3994,7 +3994,7 @@ function aiErrorSheet(msg, detail){
   d.id = 'aierrbox';
   d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:95;display:flex;align-items:flex-end';
   d.innerHTML = '<div class="aicard">' +
-    '<div class="row" style="align-items:center"><h2 style="flex:1">المساعد</h2>' +
+    '<div class="row" style="align-items:center"><h2 style="flex:1">مشكلة في المساعد</h2>' +
     '<button class="iconbtn" style="background:#eee;color:#333;flex:0 0 auto" onclick="closeSheet(\'aierrbox\')" aria-label="قفل">' + ICON.close + '</button></div>' +
     '<div style="margin:8px 0 2px;font-size:14.5px">' + esc(msg) + '</div>' +
     (detail ? ('<details open><summary>تفاصيل</summary><div class="aidet">' + esc(detail) + '</div></details>') : '') +
