@@ -462,7 +462,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 'use strict';
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
-var APP_VERSION = '1.6.2';
+var APP_VERSION = '1.7.0';
 var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -2627,7 +2627,7 @@ var LAYOUTS = [
     {k:'sink',x:0,y:0.6},{k:'toilet',x:0,y:1.5},{k:'shower',x:1.85,y:1.9},
     {k:'washer',x:1.85,y:0.5},{k:'heater',x:2.4,y:0.6}]}
 ];
-var FIX_KINDS = {toilet:1, sink:1, shower:1, bathtub:1, washer:1, heater:1, ksink:1};
+var FIX_KINDS = {toilet:1, sink:1, shower:1, bathtub:1, washer:1, heater:1, ksink:1, stove:1, fridge:1};
 
 function open3DLayouts(){
   var old = document.getElementById('v3dlay'); if(old) old.remove();
@@ -4077,15 +4077,285 @@ function aiParse(txt){
   return {ok: true, say: say, actions: clean};
 }
 
+
+/* ================= المساعد المحلي — شغال من غير نت ولا مفتاح ================= */
+function aiNorm(t){
+  return String(t || '')
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[٠-٩]/g, function(d){ return String(d.charCodeAt(0) - 1632); })
+    .replace(/\s+/g, ' ').trim();
+}
+
+var LOCAL_PIECES = [
+  {k: 'toilet',  w: ['تواليت', 'توليت', 'قاعده', 'قعدة', 'كرسي حمام', 'مرحاض', 'wc']},
+  {k: 'sink',    w: ['حوض', 'مغسله', 'سينك', 'حوض غسيل', 'حوض صغير']},
+  {k: 'shower',  w: ['دش', 'شاور', 'دوش', 'كابينه', 'كابينه شاور', 'قاعده دش']},
+  {k: 'bathtub', w: ['بانيو', 'حوض استحمام', 'بتانيو']},
+  {k: 'washer',  w: ['غساله', 'واشنج', 'غساله اطباق', 'غساله ملابس']},
+  {k: 'heater',  w: ['سخان', 'هيتر', 'سخان مياه']},
+  {k: 'ksink',   w: ['حوض مطبخ', 'مجلي', 'حوض استانلس']},
+  {k: 'stove',   w: ['بوتاجاز', 'بوتجاز', 'فرن', 'طباخه']},
+  {k: 'fridge',  w: ['تلاجه', 'ثلاجه', 'فريزر', 'براد']}
+];
+(function(){
+  LOCAL_PIECES.forEach(function(p){ p.words = p.w.map(aiNorm).sort(function(a, b){ return b.length - a.length; }); });
+})();
+
+var LOCAL_WALL_WORDS = {
+  'شمال': 'top', 'شمالي': 'top', 'فوق': 'top', 'القبله': 'bottom', 'قبله': 'bottom',
+  'جنوب': 'bottom', 'جنوبي': 'bottom', 'تحت': 'bottom',
+  'يمين': 'right', 'شرق': 'right', 'شرقي': 'right',
+  'يسار': 'left', 'غرب': 'left', 'غربي': 'left'
+};
+var LOCAL_WALL_NAME = {top: 'الشمال (اللي فوق في المخطط)', bottom: 'القبلة (اللي تحت في المخطط)', left: 'الغرب (يسار المخطط)', right: 'الشرق (يمين المخطط)'};
+
+function localRoom(){
+  var j = V3D_JOB;
+  if(!j || !(j.rooms || []).length) return null;
+  return j.rooms[0];
+}
+function localBounds(room){ var x0 = num(room.x), y0 = num(room.y); return {x0: x0, y0: y0, x1: x0 + num(room.w), y1: y0 + num(room.d)}; }
+
+function localNearestWall(room, x, y){
+  var b = localBounds(room);
+  var d = {top: Math.abs(y - b.y0), bottom: Math.abs(y - b.y1), left: Math.abs(x - b.x0), right: Math.abs(x - b.x1)};
+  var best = 'top';
+  Object.keys(d).forEach(function(k){ if(d[k] < d[best]) best = k; });
+  return best;
+}
+function localWallInfo(room, wall){
+  var b = localBounds(room);
+  if(wall === 'top') return {axis: 'h', fixed: b.y0, from: b.x0, to: b.x1};
+  if(wall === 'bottom') return {axis: 'h', fixed: b.y1, from: b.x0, to: b.x1};
+  if(wall === 'left') return {axis: 'v', fixed: b.x0, from: b.y0, to: b.y1};
+  return {axis: 'v', fixed: b.x1, from: b.y0, to: b.y1};
+}
+function localFindPiece(j, kind){
+  return (j.symbols || []).filter(function(s){ return s.kind === kind; })[0] || null;
+}
+function localDoor(j){ return (j.symbols || []).filter(function(s){ return DOOR_KINDS2[s.kind]; })[0] || null; }
+function localWindow(j){ return (j.symbols || []).filter(function(s){ return s.kind === 'window'; })[0] || null; }
+
+function localPieceInText(t){
+  var best = null;
+  LOCAL_PIECES.forEach(function(p){
+    p.words.forEach(function(w){
+      if(t.indexOf(w) > -1 && (!best || w.length > best.len)) best = {kind: p.k, len: w.length};
+    });
+  });
+  return best ? best.kind : null;
+}
+
+/* مكان فاضي على حيطة: بنجرب من نص الحيطة للبره */
+function localSpotOnWall(j, room, kind, wall, nearDoor){
+  var wi = localWallInfo(room, wall);
+  var d = SYMS[kind] || {w: 0.5, h: 0.5};
+  var half = Math.max(num(d.w), num(d.h)) / 2;
+  var lo = wi.from + half + 0.12, hi = wi.to - half - 0.12;
+  if(hi <= lo) return null;
+  var mid = (wi.from + wi.to) / 2;
+  var door = localDoor(j);
+  var doorAlong = null;
+  if(door){
+    var dp = localWallInfo(room, localNearestWall(room, num(door.x), num(door.y)));
+    if(dp.axis === wi.axis && Math.abs(dp.fixed - wi.fixed) < 0.01) doorAlong = (wi.axis === 'h' ? num(door.x) : num(door.y));
+  }
+  var cands = [];
+  for(var p = lo; p <= hi + 0.001; p += 0.1){
+    cands.push(Math.round(p * 100) / 100);
+  }
+  cands.sort(function(a, b){
+    if(nearDoor && doorAlong != null) return Math.abs(a - doorAlong) - Math.abs(b - doorAlong);
+    return Math.abs(a - mid) - Math.abs(b - mid);
+  });
+  for(var i = 0; i < cands.length; i++){
+    var x = (wi.axis === 'h' ? cands[i] : wi.fixed);
+    var y = (wi.axis === 'h' ? wi.fixed : cands[i]);
+    if(doorAlong != null && nearDoor && Math.abs(cands[i] - doorAlong) < 1.1) continue;
+    if(localBlocked(j, kind, x, y, door)) continue;
+    var sn = snapToWall(room, kind, x, y);
+    return {x: Math.round(sn.x * 100) / 100, y: Math.round(sn.y * 100) / 100};
+  }
+  return null;
+}
+
+/* هل المكان مشغول أو جوّه متر من الباب؟ */
+function localBlocked(j, kind, x, y, door){
+  var d = SYMS[kind] || {w: 0.5, h: 0.5};
+  var rad = Math.max(num(d.w), num(d.h)) / 2;
+  var hit = false;
+  (j.symbols || []).forEach(function(s){
+    if(!FIX_KINDS[s.kind]) return;
+    var sd = SYMS[s.kind] || {w: 0.5, h: 0.5};
+    var sr = Math.max(num(sd.w), num(sd.h)) / 2;
+    if(Math.hypot(num(s.x) - x, num(s.y) - y) < rad + sr + 0.08) hit = true;
+  });
+  if(hit) return true;
+  var dp = door || localDoor(j);
+  if(dp && Math.hypot(num(dp.x) - x, num(dp.y) - y) < 1.0) return true;
+  return false;
+}
+
+function localCornerSpot(j, room, kind){
+  var b = localBounds(room);
+  var d = SYMS[kind] || {w: 0.5, h: 0.5};
+  var half = Math.max(num(d.w), num(d.h)) / 2 + 0.1;
+  var corners = [[b.x0 + half, b.y0 + half], [b.x1 - half, b.y0 + half], [b.x0 + half, b.y1 - half], [b.x1 - half, b.y1 - half]];
+  for(var i = 0; i < corners.length; i++){
+    var c = corners[i];
+    if(!localBlocked(j, kind, c[0], c[1], null)) return {x: Math.round(c[0] * 100) / 100, y: Math.round(c[1] * 100) / 100};
+  }
+  return null;
+}
+
+function localBestLayout(room){
+  var w = num(room.w), d = num(room.d), best = null, bestScore = 1e9;
+  (LAYOUTS || []).forEach(function(L){
+    var sc = Math.abs(num(L.w) - w) + Math.abs(num(L.d) - d);
+    if(sc < bestScore){ bestScore = sc; best = L; }
+  });
+  return best;
+}
+
+function localPlan(q){
+  var t = aiNorm(q);
+  var j = V3D_JOB, room = localRoom();
+  var examples = ['حط تواليت على الحيطة الشمال', 'شيل البانيو', 'ظبط الحمام'];
+  if(!room) return {ok: false, msg: 'افتح أوضة في التصميم الأول.', examples: examples};
+
+  /* مقاس الأوضة — مش من هنا */
+  if(/(كبر|كب\S*ر|صغر|صغ\S*ر|وسع|وس\S*ع)/.test(t) && /(اوضه|اوده|غرفه|حيط|حيطه|مكان)/.test(t)){
+    return {ok: false, msg: 'مقاس الأوضة بيتغيّر من المخطط 2D، مش من هنا. أنا بظبط القطع بس.', examples: ['حط تواليت على الحيطة الشمال', 'ظبط الحمام']};
+  }
+
+  var piece = localPieceInText(t);
+  var isRemove = /(شيل|امسح|احذف|ازال|ازاله|نضف|طلع)/.test(t);
+  var isRotate = /(لف|ف لف|دور|اعكس|خلي وشه)/.test(t);
+  var isMove = /(حرك|انقل|ودي|زحزح|قرب|بعد|بع\S*د)/.test(t);
+  var isAdd = /(حط|ضيف|زود|عايز|عاوز|محتاج|ركب|ضيفه|هات)/.test(t);
+  var isLayout = /(ظبط|ظب\S*ط|رتب|نظم|جهز|عملي|جهزلي)/.test(t) && !piece;
+
+  /* 1) تخطيط جاهز */
+  if(isLayout){
+    var L = localBestLayout(room);
+    if(!L) return {ok: false, msg: 'مفيش تخطيط جاهز يناسب الأوضة دي.', examples: examples};
+    return {ok: true, say: 'هظبط الأوضة بتخطيط ' + L.name, actions: [{op: 'layout', layout: L.id}]};
+  }
+
+  /* 2) شيل قطعة */
+  if(isRemove && piece){
+    var s0 = localFindPiece(j, piece);
+    if(!s0) return {ok: false, msg: 'مفيش ' + ((SYMS[piece] || {}).name || 'قطعة') + ' في الأوضة.', examples: examples};
+    return {ok: true, say: 'هشيل ' + ((SYMS[piece] || {}).name || 'قطعة'), actions: [{op: 'remove', id: s0.id}]};
+  }
+
+  /* 3) لف قطعة */
+  if(isRotate && piece){
+    var s1 = localFindPiece(j, piece);
+    if(!s1) return {ok: false, msg: 'مفيش ' + ((SYMS[piece] || {}).name || 'قطعة') + ' في الأوضة.', examples: examples};
+    return {ok: true, say: 'هلف ' + ((SYMS[piece] || {}).name || 'قطعة'), actions: [{op: 'rotate', id: s1.id}]};
+  }
+
+  /* 4) حرّك قطعة */
+  if(isMove && piece){
+    var s2 = localFindPiece(j, piece);
+    if(!s2) return {ok: false, msg: 'مفيش ' + ((SYMS[piece] || {}).name || 'قطعة') + ' في الأوضة.', examples: examples};
+    var dx = 0, dy = 0, step = 0.4;
+    if(/يمين/.test(t)) dx = step;
+    else if(/يسار|شمال(?!.*حيط)/.test(t)) dx = -step;
+    else if(/فوق|قدام/.test(t)) dy = -step;
+    else if(/تحت|ورا/.test(t)) dy = step;
+    if(!dx && !dy){ dx = step; }
+    var b = localBounds(room);
+    var nx = Math.min(Math.max(num(s2.x) + dx, b.x0 + 0.2), b.x1 - 0.2);
+    var ny = Math.min(Math.max(num(s2.y) + dy, b.y0 + 0.2), b.y1 - 0.2);
+    if(FIX_WALL[s2.kind]){ var sn2 = snapToWall(room, s2.kind, nx, ny); nx = sn2.x; ny = sn2.y; }
+    if(localBlocked(j, s2.kind, nx, ny, null)){
+      return {ok: false, msg: 'مش لاقي مكان فاضي جنب ' + ((SYMS[s2.kind] || {}).name || 'القطعة') + ' في الاتجاه ده.', examples: examples};
+    }
+    return {ok: true, say: 'هنقل ' + ((SYMS[s2.kind] || {}).name || 'القطعة'), actions: [{op: 'move', id: s2.id, x: Math.round(nx * 100) / 100, y: Math.round(ny * 100) / 100}]};
+  }
+
+  /* 5) ضيف قطعة */
+  if(piece && (isAdd || !isRemove)){
+    if(!FIX_KINDS[piece]) return {ok: false, msg: 'القطعة دي مش من حاجات الأوضة اللي بعرف أحطها.', examples: examples};
+    if(localFindPiece(j, piece)) return {ok: false, msg: 'في ' + ((SYMS[piece] || {}).name || 'قطعة') + ' في الأوضة خلاص. تحب أنقلها؟', examples: ['حرّك ' + ((SYMS[piece] || {}).name || 'القطعة') + ' يمين', 'شيل ' + ((SYMS[piece] || {}).name || 'القطعة')]};
+    var wall = null, nearDoor = false, corner = false;
+    Object.keys(LOCAL_WALL_WORDS).forEach(function(w){ if(!wall && t.indexOf(w) > -1) wall = LOCAL_WALL_WORDS[w]; });
+    if(/الحيطه اللي فيها الباب|حيطه الباب|عند الباب|علي الباب/.test(t)){ wall = null; nearDoor = true; }
+    else if(/جنب الباب|حدا الباب|جمب الباب/.test(t)){ nearDoor = true; }
+    if(/قصاد الشباك|قباله الشباك|قصاد الشباك|تحت الشباك/.test(t)){
+      var win = localWindow(j);
+      if(win){ var ww = localNearestWall(room, num(win.x), num(win.y)); wall = (ww === 'top' ? 'bottom' : ww === 'bottom' ? 'top' : ww === 'left' ? 'right' : 'left'); }
+    }
+    if(/ركن|الركنه|كورنر/.test(t)) corner = true;
+    if(!wall && !nearDoor && !corner){
+      wall = FIX_WALL[piece] ? 'top' : null;
+    }
+    var spot = null;
+    if(corner) spot = localCornerSpot(j, room, piece);
+    if(!spot && nearDoor){
+      var dr = localDoor(j);
+      if(dr){ spot = localSpotOnWall(j, room, piece, localNearestWall(room, num(dr.x), num(dr.y)), true); }
+    }
+    if(!spot && wall) spot = localSpotOnWall(j, room, piece, wall, false);
+    if(!spot) spot = localSpotOnWall(j, room, piece, 'top', false);
+    if(!spot) spot = localSpotOnWall(j, room, piece, 'bottom', false);
+    if(!spot) spot = localSpotOnWall(j, room, piece, 'left', false);
+    if(!spot) spot = localSpotOnWall(j, room, piece, 'right', false);
+    if(!spot) return {ok: false, msg: 'الأوضة مليانة، مش لاقي مكان فاضي لـ' + ((SYMS[piece] || {}).name || 'القطعة') + '.', examples: examples};
+    var where = corner ? 'في الركن' : (nearDoor ? 'جنب الباب' : (wall ? 'على الحيطة ' + LOCAL_WALL_NAME[wall] : 'على أقرب حيطة'));
+    return {ok: true, say: 'هحط ' + ((SYMS[piece] || {}).name || 'قطعة') + ' ' + where, actions: [{op: 'add', kind: piece, x: spot.x, y: spot.y}]};
+  }
+
+  return {ok: false, msg: 'مش فاهم الأمر ده.', examples: examples};
+}
+
+function aiLocalHelp(msg, examples){
+  var old = document.getElementById('aihelpbox'); if(old) old.remove();
+  var d = document.createElement('div');
+  d.id = 'aihelpbox';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:95;display:flex;align-items:flex-end';
+  var btns = (examples || []).slice(0, 3).map(function(x, i){
+    return '<button class="btn sec" style="margin-top:8px" onclick="aiTryExample(' + i + ')">' + esc(x) + '</button>';
+  }).join('');
+  d.innerHTML = '<div class="aicard">' +
+    '<div class="row" style="align-items:center"><h2 style="flex:1">مش فاهم</h2>' +
+    '<button class="iconbtn" style="background:#eee;color:#333;flex:0 0 auto" onclick="closeSheet(\'aihelpbox\')" aria-label="قفل">' + ICON.close + '</button></div>' +
+    '<div style="margin:8px 0 2px;font-size:14.5px">' + esc(msg) + '</div>' +
+    '<div class="muted small" style="margin-top:6px">جرّب واحدة من دول:</div>' + btns +
+    '</div>';
+  document.body.appendChild(d);
+  AI_EXAMPLES = (examples || []).slice(0, 3);
+}
+var AI_EXAMPLES = [];
+function aiTryExample(i){
+  var q = AI_EXAMPLES[i]; if(!q) return;
+  closeSheet('aihelpbox');
+  var inp = document.getElementById('aiq');
+  if(inp) inp.value = q;
+  AI_LASTQ = q;
+  aiSend();
+}
+
 function aiSend(){
   if(AI_BUSY){ toast('استنى شوية، لسه بيرد'); return; }
   var inp = document.getElementById('aiq');
   var q = (inp && inp.value || '').trim();
   if(!q){ toast('اكتب الأمر الأول'); return; }
-  if(!aiKeyGet()){ aiKeySheet('لسه مفيش مفتاح Gemini. حط المفتاح الأول وبعدها اكتب الأمر.'); return; }
-  if(navigator.onLine === false){ toast('مفيش نت. المساعد محتاج نت لحظة الأمر بس، وباقي التطبيق شغال عادي.'); return; }
   var j = V3D_JOB, room = j && (j.rooms || [])[0];
   if(!j || !room){ toast('افتح أوضة في التصميم الأول.'); return; }
+  AI_LASTQ = q;
+  /* من غير مفتاح: المساعد المحلي بيشتغل من غير نت */
+  if(!aiKeyGet()){
+    var lp = localPlan(q);
+    if(!lp.ok){ aiLocalHelp(lp.msg, lp.examples); return; }
+    AI_PENDING = {actions: lp.actions, say: lp.say};
+    aiConfirmSheet();
+    return;
+  }
+  if(navigator.onLine === false){ toast('مفيش نت. المساعد محتاج نت لحظة الأمر بس، وباقي التطبيق شغال عادي.'); return; }
   AI_BUSY = true; AI_LASTQ = q;
   var go = document.getElementById('aigo');
   if(go){ go.textContent = '…'; go.disabled = true; }
