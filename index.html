@@ -244,9 +244,20 @@ audio{width:100%;margin-top:8px}
 .v3dtitle span{display:block;font-size:11.5px;color:#6b7280;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v3dbar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));pointer-events:none}
 .v3dbar > *{pointer-events:auto;flex:1;min-height:46px;background:rgba(255,255,255,.96);box-shadow:0 3px 12px rgba(0,0,0,.10);font-size:14px}
-.v3dsel{position:absolute;left:10px;right:10px;bottom:calc(66px + env(safe-area-inset-bottom));display:none;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(255,255,255,.97);border:1px solid rgba(15,107,70,.16);border-radius:14px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.v3dsel{position:absolute;left:10px;right:10px;bottom:calc(122px + env(safe-area-inset-bottom));display:none;background:rgba(255,255,255,.97);border:1px solid rgba(15,107,70,.16);border-radius:14px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .v3dsel .nm{font-weight:800;font-size:13.5px;color:#0f6b46}
 .v3dsel .hint{font-size:11.5px;color:#6b7280;width:100%}
+
+.v3dpad{position:absolute;left:10px;right:10px;bottom:calc(66px + env(safe-area-inset-bottom));display:flex;justify-content:center}
+.v3drow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.v3dk{width:46px;height:46px;border-radius:13px;background:rgba(255,255,255,.96);border:1px solid rgba(15,107,70,.22);color:#0f6b46;font-size:17px;font-weight:800;font-family:inherit;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.10);-webkit-user-select:none;user-select:none;touch-action:none}
+.v3dk:active{background:#e8f1ec;transform:scale(.96)}
+.v3dk.del{width:auto;padding:0 12px;font-size:13px;color:#b42318;border-color:rgba(180,35,24,.28)}
+.v3dsep{width:1px;height:26px;background:rgba(15,107,70,.18);margin:0 2px}
+.v3dshead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.v3dshead .nm{font-weight:800;font-size:14px;color:#0f6b46}
+.v3dshead .sz{font-size:12px;color:#6b7280;flex:1}
+.v3dhint{font-size:11px;color:#6b7280}
 .lay-btn{display:block;width:100%;text-align:right;background:#fbfaf6;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;font-family:inherit;color:var(--ink)}
 .lay-btn b{display:block;font-size:15px;color:var(--ink)}
 .lay-btn span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
@@ -2373,9 +2384,10 @@ function view3D(id){
       '<button class="v3dbtn" onclick="open3DMore()" aria-label="إعدادات">⋯</button>' +
     '</div>' +
     '<div class="v3dsel" id="v3dsel"></div>' +
+    '<div class="v3dpad" id="v3dpad"></div>' +
     '<div class="v3dbar" id="v3dbar"></div>' +
   '</div>';
-  afterRender = function(){ render3DBar(); mount3D(j); };
+  afterRender = function(){ render3DBar(); render3DPad(); mount3D(j); };
   return h;
 }
 
@@ -2402,17 +2414,87 @@ function mount3D(j){
 
 function update3DSel(id){
   V3D_SEL = id || null;
+  render3DPad();
   var box = document.getElementById('v3dsel');
   if(!box) return;
   if(!id){ box.style.display = 'none'; box.innerHTML = ''; return; }
   var s = (V3D_JOB && (V3D_JOB.symbols || []).filter(function(x){ return x.id === id; })[0]) || null;
-  var nm = s ? ((SYMS[s.kind] || {}).name || s.kind) : '';
-  box.style.display = 'flex';
-  box.innerHTML = '<span class="nm">' + esc(nm) + '</span>' +
-    '<button class="btn sm sec" onclick="rot3D()">تدوير ٩٠°</button>' +
-    '<button class="btn sm danger" onclick="del3D()">حذف</button>' +
-    '<span class="hint">دوس على الحيطة تحطها هناك — أو اسحبها بإيدك</span>';
+  var d = s ? (SYMS[s.kind] || {}) : {};
+  var nm = d.name || (s ? s.kind : '');
+  var sz = (d.w && d.h) ? (num(d.w).toFixed(2) + ' × ' + num(d.h).toFixed(2) + ' م') : '';
+  box.style.display = 'block';
+  box.innerHTML = '<div class="v3dshead"><span class="nm">' + esc(nm) + '</span>' +
+      (sz ? '<span class="sz">' + sz + '</span>' : '') +
+      '<button class="v3dk del" data-act="del" aria-label="حذف">حذف</button></div>' +
+    '<div class="v3drow">' +
+      '<button class="v3dk" data-act="move:-" aria-label="حرّك">◀</button>' +
+      '<button class="v3dk" data-act="move:+" aria-label="حرّك">▶</button>' +
+      '<span class="v3dsep"></span>' +
+      '<button class="v3dk" data-act="rot:-" aria-label="لف">↺</button>' +
+      '<button class="v3dk" data-act="rot:+" aria-label="لف">↻</button>' +
+      '<span class="v3dhint">أو دوس على الحيطة تنقلها</span>' +
+    '</div>';
+  bindHold(box);
 }
+
+function render3DPad(){
+  var pad = document.getElementById('v3dpad');
+  if(!pad) return;
+  pad.innerHTML = '<div class="v3drow">' +
+    '<button class="v3dk" data-act="cam:l" aria-label="لف">◀</button>' +
+    '<button class="v3dk" data-act="cam:u" aria-label="بص لفوق">▲</button>' +
+    '<button class="v3dk" data-act="cam:d" aria-label="بص لتحت">▼</button>' +
+    '<button class="v3dk" data-act="cam:r" aria-label="لف">▶</button>' +
+    (V3D_WALK ? '' : '<span class="v3dsep"></span>' +
+      '<button class="v3dk" data-act="cam:out" aria-label="بعّد">−</button>' +
+      '<button class="v3dk" data-act="cam:in" aria-label="قرّب">＋</button>') +
+  '</div>';
+  bindHold(pad);
+}
+function v3dAct(act){
+  if(!V3D) return;
+  var p = String(act).split(':'), k = p[1];
+  if(p[0] === 'cam'){
+    if(V3D_WALK){
+      if(k === 'l') V3D.orbitStep(0.16, 0);
+      else if(k === 'r') V3D.orbitStep(-0.16, 0);
+      else if(k === 'u') V3D.walkStep('f');
+      else if(k === 'd') V3D.walkStep('b');
+      return;
+    }
+    if(k === 'l') V3D.orbitStep(0.12, 0);
+    else if(k === 'r') V3D.orbitStep(-0.12, 0);
+    else if(k === 'u') V3D.orbitStep(0, -0.07);
+    else if(k === 'd') V3D.orbitStep(0, 0.07);
+    else if(k === 'in') V3D.zoomStep(0.88);
+    else if(k === 'out') V3D.zoomStep(1.14);
+    return;
+  }
+  if(p[0] === 'move'){ if(V3D.nudgeSel){ V3D.nudgeSel(k === '-' ? -1 : 1); save3D(); } return; }
+  if(p[0] === 'rot'){ if(V3D.rotateSelBy){ V3D.rotateSelBy(k === '-' ? -1 : 1); save3D(); } return; }
+  if(p[0] === 'del'){ del3D(); return; }
+}
+function bindHold(root){
+  var btns = root.querySelectorAll('[data-act]');
+  for(var i = 0; i < btns.length; i++){
+    (function(b){
+      var t = null;
+      function stop(){ if(t){ clearInterval(t); t = null; } }
+      b.addEventListener('pointerdown', function(ev){
+        ev.preventDefault();
+        v3dAct(b.getAttribute('data-act'));
+        stop();
+        t = setInterval(function(){ v3dAct(b.getAttribute('data-act')); }, 150);
+      });
+      b.addEventListener('pointerup', stop);
+      b.addEventListener('pointercancel', stop);
+      b.addEventListener('pointerleave', stop);
+      b.addEventListener('contextmenu', function(ev){ ev.preventDefault(); });
+    })(btns[i]);
+  }
+}
+var v3dSaveT = null;
+function save3D(){ clearTimeout(v3dSaveT); v3dSaveT = setTimeout(function(){ try{ saveNow(); }catch(e){} }, 300); }
 
 function render3DBar(){
   var b = document.getElementById('v3dbar');
@@ -2435,6 +2517,7 @@ function toggle3DWalk(){
   V3D_SEL = null;
   update3DSel(null);
   render3DBar();
+  render3DPad();
 }
 
 function fit3D(){ if(V3D && V3D.fitCamera) V3D.fitCamera(); }

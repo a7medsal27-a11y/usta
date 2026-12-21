@@ -857,6 +857,68 @@ export function wallHeightChanged(){
   if(S.cb.onChange) S.cb.onChange();
 }
 
+
+/* ------- تحريك الكاميرا والقطعة بأزرار ------- */
+export function orbitStep(dTheta, dPhi){
+  if(!S) return;
+  if(S.walk){
+    S.yaw += dTheta || 0;
+    S.pitch = Math.max(-1.15, Math.min(1.15, S.pitch + (dPhi || 0)));
+    updateCam();
+    return;
+  }
+  S.cam.theta += dTheta || 0;
+  S.cam.phi = Math.max(0.16, Math.min(1.45, S.cam.phi + (dPhi || 0)));
+  updateCam();
+}
+
+export function zoomStep(f){
+  if(!S || S.walk) return;
+  S.cam.r = Math.max(1.2, Math.min(30, S.cam.r * (f || 1)));
+  updateCam();
+}
+
+export function rotateSelBy(sign){
+  if(!S || !S.sel) return;
+  const rec = S.byId[S.sel];
+  if(!rec || !rec.obj) return;
+  rec.sym.r = ((num(rec.sym.r) + (sign < 0 ? -90 : 90)) % 360 + 360) % 360;
+  const rr = WALL_KINDS[rec.kind] ? backRotation(rec.sym.x, rec.sym.y) : null;
+  rec.obj.rotation.y = (rr !== null) ? rr : -deg(num(rec.sym.r));
+  S.dirty = true;
+  if(S.cb.onChange) S.cb.onChange();
+  if(S.cb.onSelect) S.cb.onSelect(S.sel);
+}
+
+/* زحزحة القطعة المختارة خطوة صغيرة على الحيطة */
+export function nudgeSel(dir){
+  if(!S || !S.sel) return;
+  const rec = S.byId[S.sel];
+  if(!rec || !rec.obj) return;
+  const step = 0.05 * (dir < 0 ? -1 : 1);
+  const w = nearestWall(num(rec.sym.x), num(rec.sym.y));
+  let nx = num(rec.sym.x), nz = num(rec.sym.y);
+  if(w && (w.side === 2 || w.side === 3)) nz += step; else nx += step;
+  const r = roomOf(nx, nz);
+  if(!r) return;
+  const x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+  nx = Math.min(Math.max(nx, x0 + 0.06), x1 - 0.06);
+  nz = Math.min(Math.max(nz, y0 + 0.06), y1 - 0.06);
+  let rot = null;
+  if(WALL_KINDS[rec.kind]){
+    const sn = wallSnap(nx, nz, 99);
+    if(sn){ nx = sn.x; nz = sn.z; rot = sn.rot; }
+  }
+  rec.obj.position.x = nx;
+  rec.obj.position.z = nz;
+  rec.obj.rotation.y = (rot !== null) ? rot : -deg(num(rec.sym.r));
+  rec.sym.x = Math.round(nx * 100) / 100;
+  rec.sym.y = Math.round(nz * 100) / 100;
+  S.dirty = true;
+  if(S.cb.onChange) S.cb.onChange();
+  if(S.cb.onSelect) S.cb.onSelect(S.sel);
+}
+
 export function viewState(){
   if(!S) return null;
   return {walk: S.walk, sel: S.sel, fixtures: S.fixtures.length, radius: S.cam.r};
