@@ -384,9 +384,9 @@ function nearestWall(x, y){
 }
 
 /* يلزق الرمز على خط الحيطة: بيرجّع المكان والدوران */
-function wallSnap(x, y, room){
+function wallSnap(x, y, maxD){
   const w = nearestWall(x, y);
-  if(!w || w.d > 1.6) return null;
+  if(!w || w.d > (maxD === undefined ? 1.6 : maxD)) return null;
   const r = room || roomOf(x, y);
   if(!r) return null;
   const x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
@@ -686,23 +686,28 @@ function bindPointer(){
       const p = floorPoint(ev);
       const rec = st.byId[dragId];
       if(p && rec){
-        rec.obj.position.x = p.x + (dragOff ? dragOff.x : 0);
-        rec.obj.position.z = p.z + (dragOff ? dragOff.z : 0);
-        rec.sym.x = Math.round(rec.obj.position.x * 100) / 100;
-        rec.sym.y = Math.round(rec.obj.position.z * 100) / 100;
+        let tx = p.x + (dragOff ? dragOff.x : 0);
+        let tz = p.z + (dragOff ? dragOff.z : 0);
+        if(WALL_KINDS[rec.kind]){
+          const sn = wallSnap(tx, tz, 99);
+          if(sn){ tx = sn.x; tz = sn.z; rec.obj.rotation.y = sn.rot; }
+        }
+        rec.obj.position.x = tx;
+        rec.obj.position.z = tz;
+        rec.sym.x = Math.round(tx * 100) / 100;
+        rec.sym.y = Math.round(tz * 100) / 100;
         st.dirty = true;
       }
     }
   }
   function up(ev){
-    if(typeof window !== 'undefined'){ window.__v3dups = (window.__v3dups || 0) + 1; }
     pts.delete(ev.pointerId);
     if(pts.size) return;
     if(mode === 'drag' && dragId){
       const rec = st.byId[dragId];
       if(rec){
         if(WALL_KINDS[rec.kind]){
-          const sn = wallSnap(rec.sym.x, rec.sym.y);
+          const sn = wallSnap(rec.sym.x, rec.sym.y, 99);
           if(sn){
             rec.obj.position.x = sn.x; rec.obj.position.z = sn.z;
             rec.obj.rotation.y = sn.rot;
