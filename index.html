@@ -443,6 +443,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
 var APP_VERSION = '1.5.1';
+var BUILD = 'd';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -2384,7 +2385,7 @@ function ensure3D(cb){
   V3D_PENDING.push(cb);
   if(V3D_LOADING) return;
   V3D_LOADING = true;
-  import('./view3d.js').then(function(m){
+  import('./view3d.js?v=' + APP_VERSION + BUILD).then(function(m){
     V3D = m; V3D_LOADING = false;
     var q = V3D_PENDING.slice(); V3D_PENDING = [];
     q.forEach(function(f){ try{ f(m); }catch(e){ console.warn(e); } });
