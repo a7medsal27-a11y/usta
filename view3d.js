@@ -617,28 +617,27 @@ export function setWalk(on){
       else if(y1 - dzp <= Math.min(dxp - x0, x1 - dxp)){ nx = 0; nz = -1; }
       else if(dxp - x0 <= x1 - dxp){ nx = 1; nz = 0; }
       else { nx = -1; nz = 0; }
-      let px = dxp + nx * 1.0, pz = dzp + nz * 1.0;
+      /* نقف في الناحية التانية من الأوضة ونبص على الباب */
+      let px = cx, pz = cz;
+      if(nz !== 0){ pz = (nz > 0 ? y1 - 0.55 : y0 + 0.55); }
+      else { px = (nx > 0 ? x1 - 0.55 : x0 + 0.55); }
       px = Math.min(Math.max(px, x0 + 0.35), x1 - 0.35);
       pz = Math.min(Math.max(pz, y0 + 0.35), y1 - 0.35);
-      /* نبص على نصّ الحيطة اللي قصادنا */
-      let tx, tz;
-      if(nz !== 0){ tx = cx; tz = (nz > 0 ? y1 : y0); }
-      else { tx = (nx > 0 ? x1 : x0); tz = cz; }
-      let vx = tx - px, vz = tz - pz;
+      let vx = dxp - px, vz = dzp - pz;
       let vlen = Math.hypot(vx, vz) || 1;
       vx = vx / vlen; vz = vz / vlen;
       for(let tries = 0; tries < 10; tries++){
         let clash = false;
         S.fixtures.forEach(function(f){
-          if(Math.hypot(f.obj.position.x - px, f.obj.position.z - pz) < 0.5) clash = true;
+          if(Math.hypot(f.obj.position.x - px, f.obj.position.z - pz) < 0.55) clash = true;
         });
         if(!clash) break;
-        px = Math.min(Math.max(px + vx * 0.25, x0 + 0.35), x1 - 0.35);
-        pz = Math.min(Math.max(pz + vz * 0.25, y0 + 0.35), y1 - 0.35);
+        px = Math.min(Math.max(px - vx * 0.25, x0 + 0.35), x1 - 0.35);
+        pz = Math.min(Math.max(pz - vz * 0.25, y0 + 0.35), y1 - 0.35);
       }
       S.pos.set(px, S.eye, pz);
       S.yaw = Math.atan2(vx, vz);
-      S.pitch = -0.30;
+      S.pitch = -0.14;
     } else if(b){
       S.pos.set((b.x0 + b.x1) / 2, S.eye, (b.y0 + b.y1) / 2);
       S.yaw = Math.PI; S.pitch = -0.06;
