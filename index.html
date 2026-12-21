@@ -458,7 +458,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
 var APP_VERSION = '1.6.0';
-var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var BUILD = 'b';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -3950,6 +3950,16 @@ function aiTryModel(idx, body){
   }).catch(function(){ return {ok: false, msg: 'مش عارف أوصل لجوجل. اتأكد من النت وجرّب تاني.'}; });
 }
 
+
+/* الحاجات المسموح للمساعد يعملها: قطع التركيبات في الأوضة المفتوحة بس */
+function aiActionOk(a){
+  if(!a || typeof a !== 'object' || !AI_OPS[a.op]) return false;
+  if(a.op === 'layout') return (LAYOUTS || []).some(function(L){ return L.id === a.layout; });
+  if(a.op === 'add') return !!FIX_KINDS[a.kind];
+  var s = (V3D_JOB && (V3D_JOB.symbols || []).filter(function(x){ return x.id === a.id; })[0]) || null;
+  return !!(s && FIX_KINDS[s.kind]);
+}
+
 function aiParse(txt){
   var t = String(txt || '').trim().replace(/^```(json)?/i, '').replace(/```$/, '').trim();
   var o = null;
@@ -3960,7 +3970,7 @@ function aiParse(txt){
   if(!o || typeof o !== 'object') return {ok: false, msg: 'رد المساعد مش مفهوم. جرّب تكتب الأمر تاني.'};
   var acts = Array.isArray(o.actions) ? o.actions : [];
   var clean = [];
-  acts.forEach(function(a){ if(a && typeof a === 'object' && AI_OPS[a.op]) clean.push(a); });
+  acts.forEach(function(a){ if(aiActionOk(a)) clean.push(a); });
   var say = String(o.say || '').slice(0, 200);
   if(!clean.length) return {ok: false, msg: say || 'المساعد مقدرش يعمل حاجة من الأمر ده. جرّب تقوله أكتر تفصيل.'};
   return {ok: true, say: say, actions: clean};
