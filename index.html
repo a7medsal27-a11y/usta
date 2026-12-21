@@ -463,7 +463,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
 var APP_VERSION = '1.7.0';
-var BUILD = 'c';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var BUILD = 'd';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -4284,7 +4284,14 @@ function localPlan(q){
         if(!localBlocked(j, s2.kind, sn2.x, sn2.y, null, s2.id)){ nx = sn2.x; ny = sn2.y; placed = true; }
       }
       if(!placed){
-        return {ok: false, msg: 'مفيش مكان فاضي في الاتجاه ده — القطع واقفة جنب بعض. شيل حاجة أو حرّكها الأول.', examples: examples};
+        var dp0 = localDoor(j);
+        var doorBlock = false;
+        if(dp0){
+          var cx2 = (wi2.axis === 'h') ? num(s2.x) + dir * 0.2 : wi2.fixed;
+          var cy2 = (wi2.axis === 'h') ? wi2.fixed : num(s2.y) + dir * 0.2;
+          if(Math.hypot(num(dp0.x) - cx2, num(dp0.y) - cy2) < 1.0) doorBlock = true;
+        }
+        return {ok: false, msg: doorBlock ? 'مش هينفع يقرّب من الباب — لازم نسيب متر فاضي حوالين الباب.' : 'مفيش مكان فاضي في الاتجاه ده — القطع واقفة جنب بعض. شيل حاجة أو حرّكها الأول.', examples: examples};
       }
     } else {
       nx = Math.min(Math.max(num(s2.x) + dir * 0.4, b.x0 + 0.2), b.x1 - 0.2);
