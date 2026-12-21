@@ -469,7 +469,9 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 'use strict';
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
-var APP_VERSION = '1.8.1';
+/* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
+var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
+var APP_VERSION = '1.8.2';
 var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1706,7 +1708,7 @@ function viewMeasure(id){
     '</div>' +
     '<input id="photoin" type="file" accept="image/*" capture="environment" style="display:none" onchange="loadPhoto(event)">' +
     '<div class="muted small" style="margin-top:8px">قياس الصورة بيطلع صح بس لو المرجع واللي بتقيسه على نفس السطح وفي نفس المستوى، والصورة ماخوذة عدل من قدام السطح مش بزاوية. لو الصورة مايلة، الرقم يطلع غلط.</div>' +
-    '<div class="muted small" style="margin-top:8px">القياس بالكاميرا تقديري: في حدود ±5 لـ10 سم لو النور كويس والسطح فيه تفاصيل، وأكتر لو التتبع ضعيف. بيشتغل على الأرضية وعلى الحيطة — والنقطتين لازم يكونوا على نفس السطح. مش للقص النهائي.</div>' +
+    '<div class="muted small" id="ar-acc" style="margin-top:8px;display:none">القياس بالكاميرا تقديري: في حدود ±5 لـ10 سم لو النور كويس والسطح فيه تفاصيل، وأكتر لو التتبع ضعيف. بيشتغل على الأرضية وعلى الحيطة — والنقطتين لازم يكونوا على نفس السطح. مش للقص النهائي.</div>' +
   '</div>';
 
   html += '<div class="card"><h2>القياسات اللي اتاخدت</h2><div id="meas-results" class="muted small">مفيش قياسات لسه.</div></div>';
@@ -1733,6 +1735,8 @@ function viewMeasure(id){
     renderMeasResults();
     arSupported().then(function(r){
       MEAS.supported = r.ok;
+      var acc = document.getElementById('ar-acc');
+      if(acc) acc.style.display = r.ok ? 'block' : 'none';
       if(r.ok){ setArState(true, 'مدعوم — اضغط وابدأ، ثبّت أول نقطة على السطح (أرضية أو حيطة)، وبعدين روح للنقطة التانية على نفس السطح وبصّ عليها ودوس تثبيت. تقدر تحرك أي نقطة بعد كده.'); }
       else {
         setArState(false, arReasonText(r.reason), arAlertHtml(r.reason));
@@ -1768,20 +1772,23 @@ function arSupported(){
   });
 }
 function arReasonText(reason){
-  if(reason==='insecure') return 'التطبيق مفتوح من عنوان مش آمن. الكاميرا بتشتغل بس على https — افتحه من لينك الموقع. لحد ساعتها: قياس بالصورة أو إدخال يدوي.';
-  if(reason==='noxr') return 'المتصفح ده مش بيدعم WebXR. استخدم Chrome حديث على أندرويد. لحد ساعتها: قياس بالصورة أو إدخال يدوي.';
-  if(reason==='unsupported') return 'الموبايل أو المتصفح مش بيدعم وضع AR (محتاج ARCore). استخدم قياس بالصورة أو إدخال يدوي.';
-  return 'مش قادر أتأكد من دعم الكاميرا على الجهاز ده. استخدم قياس بالصورة أو إدخال يدوي.';
+  if(reason==='insecure') return IN_APP
+    ? 'الصفحة مش مفتوحة على لينك آمن، والكاميرا مش بتشتغل كده.'
+    : 'التطبيق مفتوح من عنوان مش آمن. الكاميرا بتشتغل بس على https — افتحه من لينك الموقع.';
+  if(reason==='noxr' || reason==='unsupported') return IN_APP
+    ? 'الموبايل أو نظامه مش بيدعم وضع الواقع المعزز (AR) اللي الكاميرا بتحتاجه عشان تقيس.'
+    : 'المتصفح اللي فاتح التطبيق مش بيدعم وضع الواقع المعزز (AR). جرّب Chrome حديث على أندرويد.';
+  return 'مش قادر أتأكد إن الكاميرا بتدعم القياس على الموبايل ده.';
 }
 function arAlertHtml(reason){
-  return '<b>القياس بالكاميرا مش متاح على الجهاز ده</b>' + arReasonText(reason) +
-    '<span class="alt">الحل: قياس بالصورة أو إدخال يدوي — الاتنين شغالين تحت.</span>';
+  return '<b>القياس المباشر بالكاميرا مش متاح على الموبايل ده</b>' + arReasonText(reason) +
+    '<span class="alt">استخدم قياس بالصورة أو الإدخال اليدوي — الاتنين شغالين تحت.</span>';
 }
 function arErrText(err){
   var n = (err && err.name) || '';
-  if(!window.isSecureContext) return 'الصفحة مش مفتوحة على https، فالكاميرا مش هتفتح. افتح التطبيق من لينك الموقع.';
+  if(!window.isSecureContext) return IN_APP ? 'الصفحة مش مفتوحة على لينك آمن، فالكاميرا مش هتفتح.' : 'الصفحة مش مفتوحة على https، فالكاميرا مش هتفتح. افتح التطبيق من لينك الموقع.';
   if(n==='NotAllowedError' || n==='SecurityError') return 'الكاميرا ممنوعة. دوس على أيقونة القفل جنب عنوان الصفحة، اسمح بالكاميرا، وبعدين جرّب تاني.';
-  if(n==='NotSupportedError') return 'المتصفح مش قادر يفتح وضع AR على الجهاز ده. جرّب Chrome محدّث، أو استخدم قياس بالصورة.';
+  if(n==='NotSupportedError') return IN_APP ? 'الموبايل مش قادر يفتح وضع AR. استخدم قياس بالصورة أو الإدخال اليدوي.' : 'المتصفح مش قادر يفتح وضع AR على الجهاز ده. جرّب Chrome محدّث، أو استخدم قياس بالصورة.';
   if(n==='InvalidStateError') return 'الكاميرا مشغولة أو الصفحة في الخلفية. اقفل أي تطبيق كاميرا تاني وجرّب.';
   if(n==='NotReadableError') return 'الكاميرا مش متاحة — تطبيق تاني واخدها. اقفله وجرّب تاني.';
   return 'الكاميرا مش فتحت (' + (n || 'خطأ') + '). اتأكد من إذن الكاميرا وإن التطبيق مفتوح من https.';
@@ -3796,7 +3803,7 @@ function closeNote(){
 }
 function toggleRec(){ if(REC.mr && REC.mr.state==='recording'){ stopRec(); } else { startRec(); } }
 function startRec(){
-  if(!navigator.mediaDevices || !window.MediaRecorder){ toast('التسجيل مش مدعوم في المتصفح ده'); return; }
+  if(!navigator.mediaDevices || !window.MediaRecorder){ toast('التسجيل مش مدعوم على الجهاز ده'); return; }
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
     REC.stream = stream; REC.chunks = []; REC.url = null;
     var types = ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'], mt='';
@@ -3845,7 +3852,7 @@ function stopRec(silent){
 var STT = null;
 function startSTT(){
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR){ toast('المتصفح مش بيدعم تحويل الكلام لنص'); return; }
+  if(!SR){ toast('الجهاز مش بيدعم تحويل الكلام لنص'); return; }
   if(STT){ try{ STT.stop(); }catch(e){} STT = null; return; }
   STT = new SR(); STT.lang='ar-EG'; STT.continuous=true; STT.interimResults=false;
   STT.onresult = function(ev){
@@ -3901,7 +3908,9 @@ function viewCheck(){
   var html = topbar('فحص الجهاز', 'بندقق إيه اللي شغال على الموبايل ده');
   html += '<div class="card" id="checkcard"><div class="muted small">بنجرب القدرات…</div></div>';
   html += '<div class="card"><h2>يعني إيه؟</h2>' +
-    '<div class="muted small">القياس بالكاميرا محتاج موبايل بيدعم ARCore ومتصفح Chrome حديث، والموقع مفتوح على https. لو أي حاجة من دول ناقصة، استخدم الإدخال اليدوي أو القياس بالصورة — الشغل كله شغال عادي من غير الكاميرا.</div></div>';
+    '<div class="muted small">' + (IN_APP
+      ? 'القياس المباشر بالكاميرا محتاج موبايل بيدعم الواقع المعزز (ARCore). لو مش مدعوم، استخدم الإدخال اليدوي أو القياس بالصورة — الشغل كله شغال عادي من غير الكاميرا.'
+      : 'القياس بالكاميرا محتاج موبايل بيدعم ARCore ومتصفح Chrome حديث، والموقع مفتوح على https. لو أي حاجة من دول ناقصة، استخدم الإدخال اليدوي أو القياس بالصورة — الشغل كله شغال عادي من غير الكاميرا.') + '</div></div>';
   afterRender = runChecks;
   return html;
 }
@@ -3914,7 +3923,7 @@ function runChecks(){
   }
   row(!!navigator.mediaDevices, 'كاميرا وميكروفون', 'الصلاحية بتتطلب أول مرة تستخدمها');
   row(!!window.MediaRecorder, 'تسجيل صوت', '');
-  row(!!(window.SpeechRecognition || window.webkitSpeechRecognition), 'تحويل الكلام لنص', 'بيعتمد على خدمة المتصفح');
+  row(!!(window.SpeechRecognition || window.webkitSpeechRecognition), 'تحويل الكلام لنص', 'بيعتمد على خدمة تحويل الكلام في النظام');
   row(!!window.indexedDB, 'تخزين البيانات على الجهاز', '');
   row(!!window.HTMLCanvasElement, 'رسم الصور والمخطط', '');
   var card = document.getElementById('checkcard');
@@ -3925,7 +3934,7 @@ function runChecks(){
   if(!(navigator.xr && navigator.xr.isSessionSupported)){
     document.getElementById('xrrow').innerHTML =
       '<div class="measure"><div style="flex:1"><div style="font-weight:800">القياس بالكاميرا (AR)</div>' +
-      '<div class="muted small">المتصفح ده مش بيدعم WebXR — يعني مفيش قياس بالكاميرا هنا.</div></div>' +
+      '<div class="muted small">' + (IN_APP ? 'الموبايل أو نظامه مش بيدعم وضع الواقع المعزز — يعني مفيش قياس مباشر بالكاميرا هنا.' : 'المتصفح ده مش بيدعم WebXR — يعني مفيش قياس بالكاميرا هنا.') + '</div></div>' +
       '<span class="pill late">مش متاح</span></div>';
     document.getElementById('verdict').innerHTML = '<div class="calc">الخلاصة: استخدم <b>الإدخال اليدوي</b> أو <b>القياس بالصورة</b>. كل حاجة تانية في التطبيق شغالة.</div>';
     return;
@@ -3933,7 +3942,7 @@ function runChecks(){
   navigator.xr.isSessionSupported('immersive-ar').then(function(ok){
     var xr = document.getElementById('xrrow');
     if(xr) xr.innerHTML = '<div class="measure"><div style="flex:1"><div style="font-weight:800">القياس بالكاميرا (AR)</div>' +
-      '<div class="muted small">' + (ok ? 'الجهاز بيدعم الواقع المعزز — القياس بالكاميرا متاح.' : 'الجهاز أو المتصفح مش بيدعم الواقع المعزز (أو الموقع مش على https).') + '</div></div>' +
+      '<div class="muted small">' + (ok ? 'الجهاز بيدعم الواقع المعزز — القياس بالكاميرا متاح.' : 'الجهاز مش بيدعم الواقع المعزز' + (IN_APP ? '.' : ' (أو الموقع مش على https).')) + '</div></div>' +
       '<span class="pill ' + (ok ? 'open' : 'late') + '">' + (ok ? 'متاح' : 'مش متاح') + '</span></div>';
     var v = document.getElementById('verdict');
     if(v) v.innerHTML = '<div class="calc">' + (ok
@@ -5018,7 +5027,7 @@ function calcFall(e){
 function checkSensors(){
   var note = document.getElementById('tiltnote');
   if(!window.DeviceOrientationEvent){
-    if(note) note.textContent = 'الموبايل أو المتصفح ده مش بيبعت قراية الحساس.';
+    if(note) note.textContent = 'الموبايل ده مش بيبعت قراية الحساس.';
     LVL.avail = false;
     return;
   }
@@ -5459,7 +5468,7 @@ function voicePlay(){
 }
 function voiceSTT(){
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR){ toast('المتصفح مش بيدعم تحويل الكلام لنص'); return; }
+  if(!SR){ toast('الجهاز مش بيدعم تحويل الكلام لنص'); return; }
   if(VOICE.stt){ try{ VOICE.stt.stop(); }catch(e){} VOICE.stt = null; return; }
   var rec = new SR(); rec.lang='ar-EG'; rec.continuous=true; rec.interimResults=false;
   rec.onresult = function(ev){
