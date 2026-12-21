@@ -1,5 +1,5 @@
 /* أسطى — service worker: يخلي التطبيق يفتح من غير نت */
-var CACHE = 'usta-v1.3.8';
+var CACHE = 'usta-v1.3.9';
 var ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './bg-paper.jpg'];
 
 /* التثبيت: بنجيب كل ملف من الشبكة (متجاهلين كاش المتصفح) عشان الكاش مايمتلاش بنسخة قديمة */

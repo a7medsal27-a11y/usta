@@ -409,7 +409,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 'use strict';
 /* ================= التخزين ================= */
 var KEY = 'usta2_v1';
-var APP_VERSION = '1.3.8';
+var APP_VERSION = '1.3.9';
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -2324,54 +2324,438 @@ function symSize(kind, r, fit, s){
   var rot = ((num(r) % 180) + 180) % 180;
   return (rot >= 45 && rot < 135) ? {w:h, h:w} : {w:w, h:h};
 }
-/* رسم حقيقي لبعض الرموز على المخطط (من غير إطار أبيض) — باب وتواليت دلوقتي */
+/* ===== رسم المخطط الحقيقي لكل رمز — من غير إطار أبيض ===== */
 function n4(v){ return Math.round(v*10000)/10000; }
-function isPlainSym(kind){ return kind === 'door' || kind === 'toilet'; }
-function symArt(kind, w, h, sw){
-  var out = '';
-  if(kind === 'door'){
-    /* الباب: ضلفة من المفصلة + ربع دايرة (قوس الفتح) بعرض الفتحة */
-    var o = Math.min(w, h);
-    var hx = -w/2, hy = -h/2;
-    out += '<path d="M' + n4(hx) + ' ' + n4(hy) + 'L' + n4(hx) + ' ' + n4(hy+o) + '" stroke-width="' + n4(sw) + '"/>';
-    out += '<path d="M' + n4(hx) + ' ' + n4(hy+o) + 'A' + n4(o) + ' ' + n4(o) + ' 0 0 1 ' + n4(hx+o) + ' ' + n4(hy) + '" stroke-width="' + n4(sw) + '"/>';
-    return out;
+function isPlainSym(kind){ return !!SYMS[kind]; }
+function symArt(kind, w, h, sw, col){
+  var x = -w/2, y = -h/2, W = w, H = h, o = Math.min(w, h);
+  var c = col || '#0f6b46';
+  var s = n4(sw);
+  var DA = ' stroke-dasharray="' + n4(o*0.40) + ' ' + n4(o*0.26) + '"';
+  var DAF = ' stroke-dasharray="' + n4(o*0.30) + ' ' + n4(o*0.18) + '"';
+  function fx(v){ return n4(x + W*v); }
+  function fy(v){ return n4(y + H*v); }
+  function R(a,b,cw,ch,r,ex){ return '<rect x="'+n4(a)+'" y="'+n4(b)+'" width="'+n4(cw)+'" height="'+n4(ch)+'"'+(r?' rx="'+n4(r)+'"':'')+' fill="none" stroke-width="'+s+'"'+(ex||'')+'/>'; }
+  function RF(a,b,cw,ch,r){ return '<rect x="'+n4(a)+'" y="'+n4(b)+'" width="'+n4(cw)+'" height="'+n4(ch)+'"'+(r?' rx="'+n4(r)+'"':'')+' fill="'+c+'" stroke="none"/>'; }
+  function C(cx,cy,r){ return '<circle cx="'+n4(cx)+'" cy="'+n4(cy)+'" r="'+n4(r)+'" fill="none" stroke-width="'+s+'"/>'; }
+  function CF(cx,cy,r){ return '<circle cx="'+n4(cx)+'" cy="'+n4(cy)+'" r="'+n4(r)+'" fill="'+c+'" stroke="none"/>'; }
+  function E(cx,cy,rx,ry){ return '<ellipse cx="'+n4(cx)+'" cy="'+n4(cy)+'" rx="'+n4(rx)+'" ry="'+n4(ry)+'" fill="none" stroke-width="'+s+'"/>'; }
+  function L(a,b,cc,d,ex){ return '<path d="M'+n4(a)+' '+n4(b)+'L'+n4(cc)+' '+n4(d)+'" stroke-width="'+s+'"'+(ex||'')+'/>'; }
+  function P(d,ex){ return '<path d="'+d+'" stroke-width="'+s+'"'+(ex||'')+'/>'; }
+  function poly(pts,ex){
+    var d = 'M' + fx(pts[0][0]) + ' ' + fy(pts[0][1]);
+    for(var i=1;i<pts.length;i++) d += 'L' + fx(pts[i][0]) + ' ' + fy(pts[i][1]);
+    return P(d + 'Z', ex);
   }
-  if(kind === 'toilet'){
-    /* التواليت: التانك على الحيطة + الحوض المدوّر قدامه */
-    var tank = Math.min(h*0.32, w*0.55);
-    var zone = h - tank;
-    var rx = w*0.44, ry = zone*0.48;
-    var by = -h/2 + tank + ry;
-    out += '<rect x="' + n4(-w/2) + '" y="' + n4(-h/2) + '" width="' + n4(w) + '" height="' + n4(tank) + '" rx="' + n4(w*0.06) + '" fill="#ffffff" stroke-width="' + n4(sw) + '"/>';
-    out += '<ellipse cx="0" cy="' + n4(by) + '" rx="' + n4(rx) + '" ry="' + n4(ry) + '" fill="#ffffff" stroke-width="' + n4(sw) + '"/>';
-    out += '<ellipse cx="0" cy="' + n4(by) + '" rx="' + n4(rx*0.62) + '" ry="' + n4(ry*0.6) + '" fill="none" stroke-width="' + n4(sw*0.7) + '"/>';
-    return out;
+  switch(kind){
+
+  /* ================= سباكة — تركيبات ================= */
+  case 'drain':
+    /* طبة صرف: دايرة والمياه بتدخل من الأربع ناحيات */
+    return C(0, 0, o*0.40) +
+      L(-o*0.28, -o*0.28, o*0.28, o*0.28) +
+      L(o*0.28, -o*0.28, -o*0.28, o*0.28);
+
+  case 'water':
+    /* نقطة مياه: دايرة صغيرة بنقطة في النص */
+    return C(0, 0, o*0.44) + CF(0, 0, o*0.15);
+
+  case 'sink':
+    /* حوض: قصعة مدوّرة + صنبور على الحيطة + فتحة الصرف */
+    return R(fx(0), fy(0), W, H, Math.min(W,H)*0.18) +
+      E(0, fy(0.56), W*0.34, H*0.30) +
+      CF(0, fy(0.56), o*0.07) +
+      CF(0, fy(0.12), o*0.10) +
+      L(0, fy(0.12), 0, fy(0.26));
+
+  case 'shower':
+    /* دش: صينية مربعة + الصرف في النص */
+    var sm = o*0.05;
+    return R(fx(0)+sm, fy(0)+sm, W-2*sm, H-2*sm, 0.02) +
+      L(fx(0)+sm, fy(0)+sm, fx(1)-sm, fy(1)-sm) +
+      L(fx(1)-sm, fy(0)+sm, fx(0)+sm, fy(1)-sm) +
+      C(0, 0, o*0.09);
+
+  case 'toilet':
+    /* تواليت: التانك على الحيطة + الحوض المدوّر قدامه */
+    var tank = Math.min(H*0.32, W*0.55);
+    var zone = H - tank;
+    var trx = W*0.44, try_ = zone*0.48;
+    var by = y + tank + try_;
+    return R(x, y, W, tank, W*0.06) +
+      E(0, by, trx, try_) +
+      E(0, by, trx*0.62, try_*0.60);
+
+  case 'bathtub':
+    /* بانيو: الحوض الخارجي + القصعة الداخلية + الصرف + الخلاط */
+    return R(fx(0), fy(0), W, H, Math.min(H*0.14, 0.06)) +
+      R(fx(0.05), fy(0.13), W*0.90, H*0.74, H*0.33) +
+      CF(fx(0.20), fy(0.50), o*0.055) +
+      CF(fx(0.93), fy(0.10), o*0.045) +
+      L(fx(0.93), fy(0.10), fx(0.93), fy(0.26));
+
+  case 'heater':
+    /* سخان: أسطوانة (مستطيل مدوّر) + وصلات الميه */
+    return R(fx(0.06), fy(0), W*0.88, H, W*0.22) +
+      CF(fx(0.50), fy(0.10), o*0.10) +
+      CF(fx(0.50), fy(0.90), o*0.10) +
+      L(fx(0.20), fy(0.30), fx(0.20), fy(0.70));
+
+  case 'washer':
+    /* غسالة: الجسم + الحلة + درج المسحوق */
+    return R(fx(0), fy(0), W, H, 0.02) +
+      C(fx(0.50), fy(0.58), o*0.30) +
+      C(fx(0.50), fy(0.58), o*0.17) +
+      L(fx(0.10), fy(0.14), fx(0.38), fy(0.14));
+
+  case 'ksink':
+    /* حوض مطبخ: حلتين + خلاط */
+    return R(fx(0), fy(0), W, H, 0.02) +
+      R(fx(0.06), fy(0.26), W*0.40, H*0.60, o*0.05) +
+      R(fx(0.54), fy(0.26), W*0.40, H*0.60, o*0.05) +
+      CF(fx(0.50), fy(0.08), o*0.08) +
+      L(fx(0.50), fy(0.08), fx(0.50), fy(0.24));
+
+  /* ================= سباكة — أدوات ================= */
+  case 'valve':
+    /* محبس: مثلثين بيتقابلوا في النص */
+    return poly([[0.08,0.14],[0.50,0.50],[0.08,0.86]]) +
+      poly([[0.92,0.14],[0.50,0.50],[0.92,0.86]]) +
+      L(fx(0.50), fy(0.50), fx(0.50), fy(0.08));
+
+  case 'mixer':
+    /* خلاط: دايرة + الذراع */
+    return C(fx(0.50), fy(0.64), o*0.22) +
+      CF(fx(0.50), fy(0.64), o*0.07) +
+      L(fx(0.50), fy(0.64), fx(0.50), fy(0.12));
+
+  case 'meter':
+    /* عداد مياه: صندوق + قرص */
+    return R(fx(0.08), fy(0.08), W*0.84, H*0.84, 0.02) +
+      C(fx(0.50), fy(0.50), o*0.24) +
+      L(fx(0.50), fy(0.50), fx(0.50), fy(0.30));
+
+  case 'pipeh':
+    /* ماسورة أفقية: خطين متوازيين */
+    return L(fx(0.02), fy(0.30), fx(0.98), fy(0.30)) +
+      L(fx(0.02), fy(0.70), fx(0.98), fy(0.70)) +
+      L(fx(0.02), fy(0.30), fx(0.02), fy(0.70)) +
+      L(fx(0.98), fy(0.30), fx(0.98), fy(0.70));
+
+  case 'pipev':
+    /* ماسورة رأسية */
+    return L(fx(0.30), fy(0.02), fx(0.30), fy(0.98)) +
+      L(fx(0.70), fy(0.02), fx(0.70), fy(0.98)) +
+      L(fx(0.30), fy(0.02), fx(0.70), fy(0.02)) +
+      L(fx(0.30), fy(0.98), fx(0.70), fy(0.98));
+
+  /* ================= كهرباء — تركيبات ================= */
+  case 'light':
+    /* نور سقف: دايرة وأربع شوايش */
+    var lr1 = o*0.24, lr2 = o*0.36;
+    return C(0, 0, o*0.24) +
+      L(lr1*0.707, lr1*0.707, lr2*0.707, lr2*0.707) +
+      L(-lr1*0.707, lr1*0.707, -lr2*0.707, lr2*0.707) +
+      L(lr1*0.707, -lr1*0.707, lr2*0.707, -lr2*0.707) +
+      L(-lr1*0.707, -lr1*0.707, -lr2*0.707, -lr2*0.707);
+
+  case 'walllight':
+    /* نور حائط: نص دايرة على الحيطة */
+    return P('M' + fx(0.08) + ' ' + fy(0.18) + 'A' + n4(W*0.42) + ' ' + n4(W*0.42) + ' 0 0 0 ' + fx(0.92) + ' ' + fy(0.18)) +
+      L(fx(0.08), fy(0.18), fx(0.92), fy(0.18));
+
+  case 'switch':
+    /* مفتاح: دايرة مليانة + ذراع */
+    return CF(fx(0.36), fy(0.64), o*0.14) +
+      L(fx(0.36), fy(0.64), fx(0.86), fy(0.16));
+
+  case 'socket':
+    /* بريزة: نص دايرة + خط */
+    return P('M' + fx(0.10) + ' ' + fy(0.58) + 'A' + n4(W*0.40) + ' ' + n4(W*0.40) + ' 0 0 1 ' + fx(0.90) + ' ' + fy(0.58)) +
+      L(fx(0.10), fy(0.58), fx(0.90), fy(0.58)) +
+      L(fx(0.50), fy(0.58), fx(0.50), fy(0.84));
+
+  case 'panel':
+    /* لوحة كهربا: صندوق بخط مايل */
+    return R(fx(0.10), fy(0.06), W*0.80, H*0.88, 0.02) +
+      L(fx(0.10), fy(0.94), fx(0.90), fy(0.06)) +
+      L(fx(0.10), fy(0.50), fx(0.50), fy(0.50));
+
+  case 'intercom':
+    /* انتركم: صندوق + سماعة */
+    return R(fx(0.16), fy(0.06), W*0.68, H*0.88, 0.02) +
+      CF(fx(0.50), fy(0.24), o*0.11) +
+      P('M' + fx(0.30) + ' ' + fy(0.66) + 'A' + n4(W*0.20) + ' ' + n4(W*0.20) + ' 0 0 0 ' + fx(0.70) + ' ' + fy(0.66));
+
+  /* ================= كهرباء — أدوات ================= */
+  case 'jbox':
+    /* علبة تفريع: نقطة + خطين */
+    return CF(0, 0, o*0.20) +
+      C(0, 0, o*0.36) +
+      L(0, -o*0.50, 0, -o*0.30) +
+      L(0, o*0.30, 0, o*0.50);
+
+  case 'conduit':
+    /* ماسورة كهربا: خطين متقطع */
+    return L(fx(0.02), fy(0.34), fx(0.98), fy(0.34), DAF) +
+      L(fx(0.02), fy(0.66), fx(0.98), fy(0.66), DAF);
+
+  /* ================= تكييف ================= */
+  case 'acin':
+    /* وحدة داخلية: الجسم + سيل الهوا */
+    var air = '';
+    for(var i=0;i<3;i++){
+      var ax = fx(0.14 + i*0.28);
+      air += P('M' + ax + ' ' + fy(0.34) + 'Q' + n4(ax + W*0.05) + ' ' + fy(0.92) + ' ' + n4(ax + W*0.12) + ' ' + fy(0.34));
+    }
+    return R(fx(0), fy(0), W, H, 0.02) +
+      L(fx(0.05), fy(0.14), fx(0.95), fy(0.14)) + air;
+
+  case 'acout':
+    /* وحدة خارجية: الجسم + المروحة */
+    return R(fx(0), fy(0), W, H, 0.02) +
+      C(fx(0.34), fy(0.50), o*0.28) +
+      L(fx(0.34), fy(0.50), fx(0.34) + o*0.20, fy(0.50)) +
+      L(fx(0.74), fy(0.14), fx(0.74), fy(0.86)) +
+      L(fx(0.87), fy(0.14), fx(0.87), fy(0.86));
+
+  case 'vent':
+    /* شبكة تهوية: مربع بشرائح مايلة */
+    return R(fx(0.06), fy(0.06), W*0.88, H*0.88, 0.02) +
+      L(fx(0.06), fy(0.40), fx(0.60), fy(0.06)) +
+      L(fx(0.06), fy(0.70), fx(0.90), fy(0.06)) +
+      L(fx(0.10), fy(0.94), fx(0.94), fy(0.30));
+
+  /* ================= نجارة — عفش ================= */
+  case 'bed2':
+    /* سرير مزدوج: مخدتين + خط البطانية */
+    return R(fx(0), fy(0), W, H, 0.02) +
+      L(fx(0), fy(0.09), fx(1), fy(0.09)) +
+      R(fx(0.08), fy(0.13), W*0.36, H*0.15, 0.02) +
+      R(fx(0.56), fy(0.13), W*0.36, H*0.15, 0.02) +
+      L(fx(0), fy(0.42), fx(1), fy(0.42));
+
+  case 'bed1':
+    /* سرير فردي */
+    return R(fx(0), fy(0), W, H, 0.02) +
+      L(fx(0), fy(0.08), fx(1), fy(0.08)) +
+      R(fx(0.20), fy(0.11), W*0.60, H*0.13, 0.02) +
+      L(fx(0), fy(0.40), fx(1), fy(0.40));
+
+  case 'bedkid':
+    /* سرير أطفال: حواجز على الجنبين */
+    return R(fx(0), fy(0), W, H, 0.02) +
+      L(fx(0), fy(0.08), fx(1), fy(0.08)) +
+      R(fx(0.20), fy(0.11), W*0.60, H*0.14, 0.02) +
+      L(fx(0), fy(0.38), fx(1), fy(0.38)) +
+      L(fx(0), fy(0.62), fx(0), fy(0.94)) +
+      L(fx(1), fy(0.62), fx(1), fy(0.94));
+
+  case 'wardrobe':
+    /* دولاب: بابين + شريط الشماعة */
+    return R(fx(0), fy(0), W, H, 0.01) +
+      L(fx(0.50), fy(0), fx(0.50), fy(1)) +
+      L(fx(0.08), fy(0.50), fx(0.44), fy(0.50), DAF) +
+      L(fx(0.56), fy(0.50), fx(0.92), fy(0.50), DAF) +
+      CF(fx(0.44), fy(0.50), o*0.05) + CF(fx(0.56), fy(0.50), o*0.05);
+
+  case 'nightstand':
+    /* كومودينو */
+    return R(fx(0), fy(0), W, H, 0.02) +
+      L(fx(0.10), fy(0.50), fx(0.90), fy(0.50)) +
+      CF(fx(0.50), fy(0.50), o*0.06);
+
+  case 'dresser':
+    /* تسريحة */
+    return R(fx(0), fy(0), W, H, 0.01) +
+      L(fx(0.33), fy(0), fx(0.33), fy(1)) +
+      L(fx(0.66), fy(0), fx(0.66), fy(1)) +
+      CF(fx(0.33), fy(0.50), o*0.05) + CF(fx(0.66), fy(0.50), o*0.05);
+
+  case 'buffet':
+    /* بوفيه */
+    return R(fx(0), fy(0), W, H, 0.01) +
+      L(fx(0.50), fy(0), fx(0.50), fy(1)) +
+      L(fx(0.02), fy(0.50), fx(0.98), fy(0.50));
+
+  case 'dining':
+    /* سفرة: ترابيزة مدوّرة الأركان */
+    return R(fx(0.02), fy(0.02), W*0.96, H*0.96, Math.min(W,H)*0.10) +
+      R(fx(0.10), fy(0.12), W*0.80, H*0.76, Math.min(W,H)*0.08);
+
+  case 'chair':
+    /* كرسي: القعدة + الضهر */
+    return RF(fx(0.12), fy(0.04), W*0.76, H*0.14, 0.02) +
+      R(fx(0.12), fy(0.18), W*0.76, H*0.74, 0.02);
+
+  case 'antrie':
+    /* أنتريه: كنبة تلاتة */
+    return R(fx(0), fy(0), W, H, Math.min(W,H)*0.06) +
+      L(fx(0.02), fy(0.24), fx(0.98), fy(0.24)) +
+      L(fx(0.09), fy(0.24), fx(0.09), fy(0.97)) +
+      L(fx(0.91), fy(0.24), fx(0.91), fy(0.97)) +
+      L(fx(0.36), fy(0.24), fx(0.36), fy(0.97)) +
+      L(fx(0.64), fy(0.24), fx(0.64), fy(0.97));
+
+  case 'sofa':
+    /* كنبة: ضهر + مسندين + قعدتين */
+    return R(fx(0), fy(0), W, H, Math.min(W,H)*0.06) +
+      L(fx(0.02), fy(0.26), fx(0.98), fy(0.26)) +
+      L(fx(0.10), fy(0.26), fx(0.10), fy(0.97)) +
+      L(fx(0.90), fy(0.26), fx(0.90), fy(0.97)) +
+      L(fx(0.50), fy(0.26), fx(0.50), fy(0.97));
+
+  case 'corner':
+    /* ركنة: شكل L */
+    return poly([[0.05,0.05],[0.95,0.05],[0.95,0.95],[0.45,0.95],[0.45,0.32],[0.05,0.32]]) +
+      poly([[0.14,0.14],[0.86,0.14],[0.86,0.86],[0.54,0.86],[0.54,0.23],[0.14,0.23]]);
+
+  case 'table':
+    /* ترابيزة وسط */
+    return R(fx(0.02), fy(0.02), W*0.96, H*0.96, Math.min(W,H)*0.16);
+
+  case 'tv':
+    /* تليفزيون: شاشة رقيقة على الحيطة */
+    return R(fx(0), fy(0.12), W, H*0.76, 0.01) +
+      L(fx(0.46), fy(0.12), fx(0.54), fy(0.12));
+
+  case 'desk':
+    /* مكتب: سطح + درج */
+    return R(fx(0), fy(0), W, H, 0.01) +
+      R(fx(0.68), fy(0.06), W*0.28, H*0.88, 0.01) +
+      L(fx(0.68), fy(0.50), fx(0.96), fy(0.50));
+
+  case 'officechair':
+    /* كرسي مكتب: قعدة مدوّرة + ضهر */
+    return C(fx(0.50), fy(0.58), o*0.28) +
+      P('M' + fx(0.16) + ' ' + fy(0.34) + 'A' + n4(W*0.34) + ' ' + n4(W*0.34) + ' 0 0 1 ' + fx(0.84) + ' ' + fy(0.34));
+
+  case 'shelves':
+    /* رفوف */
+    return R(fx(0), fy(0), W, H, 0.01) +
+      L(fx(0), fy(0.50), fx(1), fy(0.50)) +
+      L(fx(0.33), fy(0), fx(0.33), fy(1)) +
+      L(fx(0.66), fy(0), fx(0.66), fy(1));
+
+  case 'door':
+    /* باب: مفصلة + ضلفة + ربع دايرة (قوس الفتح) بعرض الفتحة */
+    var dq = Math.min(W, H);
+    return L(x, y, x, y + dq) +
+      P('M' + n4(x) + ' ' + n4(y + dq) + 'A' + n4(dq) + ' ' + n4(dq) + ' 0 0 1 ' + n4(x + dq) + ' ' + n4(y));
+
+  case 'window':
+    /* شباك: تلات خطوط جوه فتحة الحيطة */
+    return L(fx(0.02), fy(0.22), fx(0.98), fy(0.22)) +
+      L(fx(0.02), fy(0.50), fx(0.98), fy(0.50)) +
+      L(fx(0.02), fy(0.78), fx(0.98), fy(0.78)) +
+      L(fx(0.02), fy(0.22), fx(0.02), fy(0.78)) +
+      L(fx(0.98), fy(0.22), fx(0.98), fy(0.78));
+
+  /* ================= نجارة — مطبخ ================= */
+  case 'kitchenlow':
+    /* وحدة سفلية: سطح + أبواب */
+    return R(fx(0), fy(0), W, H, 0.01) +
+      L(fx(0), fy(0.80), fx(1), fy(0.80)) +
+      L(fx(0.33), fy(0.80), fx(0.33), fy(1)) +
+      L(fx(0.66), fy(0.80), fx(0.66), fy(1));
+
+  case 'kitchenhigh':
+    /* وحدة علوية: بتترسم متقطعة لأنها فوق */
+    return R(fx(0), fy(0), W, H, 0.01, DA) +
+      L(fx(0.50), fy(0), fx(0.50), fy(1), DA);
+
+  case 'stove':
+    /* بوتاجاز: أربع عيون + صف المفاتيح */
+    return R(fx(0), fy(0), W, H, 0.02) +
+      L(fx(0.08), fy(0.13), fx(0.92), fy(0.13)) +
+      C(fx(0.30), fy(0.40), o*0.11) +
+      C(fx(0.70), fy(0.40), o*0.11) +
+      C(fx(0.30), fy(0.74), o*0.11) +
+      C(fx(0.70), fy(0.74), o*0.11);
+
+  case 'fridge':
+    /* تلاجة: الباب + الكالون */
+    return R(fx(0), fy(0), W, H, 0.02) +
+      L(fx(0), fy(0.32), fx(1), fy(0.32)) +
+      L(fx(0.86), fy(0.10), fx(0.86), fy(0.26));
+
+  /* ================= سيراميك ================= */
+  case 'tilefloor':
+    /* بلاط أرضية: شبكة بلاط */
+    return R(fx(0), fy(0), W, H, 0, DA) +
+      L(fx(0.33), fy(0), fx(0.33), fy(1)) +
+      L(fx(0.66), fy(0), fx(0.66), fy(1)) +
+      L(fx(0), fy(0.33), fx(1), fy(0.33)) +
+      L(fx(0), fy(0.66), fx(1), fy(0.66));
+
+  case 'tilewall':
+    /* بلاط حائط: تهشير مايل */
+    return R(fx(0), fy(0), W, H, 0, DA) +
+      L(fx(0), fy(0.50), fx(0.50), fy(0)) +
+      L(fx(0), fy(1), fx(1), fy(0)) +
+      L(fx(0.50), fy(1), fx(1), fy(0.50));
+
+  case 'skirting':
+    /* وزرة: شريط على الحيطة */
+    return L(fx(0), fy(0.20), fx(1), fy(0.20)) +
+      L(fx(0), fy(0.80), fx(1), fy(0.80)) +
+      L(fx(0), fy(0.20), fx(0), fy(0.80)) +
+      L(fx(1), fy(0.20), fx(1), fy(0.80));
+
+  /* ================= محارة وإنشائي ================= */
+  case 'column':
+    /* عمود: مربع مليان */
+    return RF(fx(0), fy(0), W, H, 0);
+
+  case 'beam':
+    /* كمرة: خطين متقطعين (فوق مستوى القطع) */
+    return L(fx(0.02), fy(0.22), fx(0.98), fy(0.22), DA) +
+      L(fx(0.02), fy(0.78), fx(0.98), fy(0.78), DA);
+
+  case 'dooropen':
+    /* فتحة باب: الحيطة مقطوعة وجنبين الفتحة */
+    return L(fx(0), fy(0.50), fx(0.22), fy(0.50)) +
+      L(fx(0.78), fy(0.50), fx(1), fy(0.50)) +
+      L(fx(0.22), fy(0.05), fx(0.22), fy(0.95)) +
+      L(fx(0.78), fy(0.05), fx(0.78), fy(0.95));
+
+  case 'windowopen':
+    /* فتحة شباك: نفس الفتحة + خط الزجاج */
+    return L(fx(0), fy(0.50), fx(0.22), fy(0.50)) +
+      L(fx(0.78), fy(0.50), fx(1), fy(0.50)) +
+      L(fx(0.22), fy(0.05), fx(0.22), fy(0.95)) +
+      L(fx(0.78), fy(0.05), fx(0.78), fy(0.95)) +
+      L(fx(0.22), fy(0.50), fx(0.78), fy(0.50));
+
+  /* ================= عام ================= */
+  case 'note':
+    /* ملاحظة: نقطة على المكان + خط للكلام */
+    return CF(fx(0.12), fy(0.88), o*0.08) +
+      L(fx(0.12), fy(0.88), fx(0.62), fy(0.22)) +
+      L(fx(0.30), fy(0.12), fx(0.92), fy(0.12));
+
+  case 'dim':
+    /* سهم بُعد: خط بُعد بسهمين وخطوط امتداد */
+    return L(fx(0.02), fy(0.06), fx(0.02), fy(0.94)) +
+      L(fx(0.98), fy(0.06), fx(0.98), fy(0.94)) +
+      L(fx(0.02), fy(0.50), fx(0.98), fy(0.50)) +
+      L(fx(0.02), fy(0.50), fx(0.12), fy(0.26)) +
+      L(fx(0.02), fy(0.50), fx(0.12), fy(0.74)) +
+      L(fx(0.98), fy(0.50), fx(0.88), fy(0.26)) +
+      L(fx(0.98), fy(0.50), fx(0.88), fy(0.74));
+
   }
   return '';
 }
+
 function planSymbolsSvg(j){
   return (j.symbols||[]).map(function(s){
-    var def = SYMS[s.kind] || SYMS.column;
     var sz = symSize(s.kind, s.r, s.k || 1, s);
     var hl = (PLAN.hl === s.id);
-    var plain = isPlainSym(s.kind);
-    var inner, ring = '';
-    if(plain){
-      /* من غير إطار: الرسم الحقيقي بس، وبيلوّن بنفسجي لما يتحدد */
-      inner = '<rect x="' + (-sz.w/2) + '" y="' + (-sz.h/2) + '" width="' + sz.w + '" height="' + sz.h + '" fill="none" stroke="none" pointer-events="all"/>' +
-        '<g fill="none" stroke="' + (hl ? '#7c3aed' : '#0f6b46') + '" stroke-linejoin="round" stroke-linecap="round">' +
-        symArt(s.kind, sz.w, sz.h, 0.025) + '</g>';
-    } else {
-      var k = Math.min(sz.w, sz.h) / 24;
-      var sw = (0.03 / Math.max(k, 0.0001)).toFixed(2);
-      var ins = 0.035;
-      ring = hl ? '<rect x="' + (-sz.w/2 + ins) + '" y="' + (-sz.h/2 + ins) + '" width="' + Math.max(0.05, sz.w - 2*ins) + '" height="' + Math.max(0.05, sz.h - 2*ins) + '" rx="0.04" fill="none" stroke="#7c3aed" stroke-width="0.05" stroke-dasharray="0.1 0.07"/>' : '';
-      inner = '<rect x="' + (-sz.w/2) + '" y="' + (-sz.h/2) + '" width="' + sz.w + '" height="' + sz.h + '" rx="0.03" fill="#ffffff" stroke="#0f6b46" stroke-width="0.025"/>' +
-        '<g transform="scale(' + k + ')" fill="none" stroke="#0f6b46" stroke-width="' + sw + '" stroke-linejoin="round" stroke-linecap="round">' + def.g + '</g>';
-    }
+    var col = hl ? '#7c3aed' : '#0f6b46';
     return '<g class="plansym' + (hl ? ' on' : '') + '" data-id="'+s.id+'" transform="translate('+num(s.x)+','+num(s.y)+') rotate(' + (num(s.r)||0) + ')" style="cursor:grab">' +
-      ring + inner +
+      '<rect x="' + (-sz.w/2) + '" y="' + (-sz.h/2) + '" width="' + sz.w + '" height="' + sz.h + '" fill="none" stroke="none" pointer-events="all"/>' +
+      '<g fill="none" stroke="' + col + '" stroke-linejoin="round" stroke-linecap="round">' + symArt(s.kind, sz.w, sz.h, 0.022, col) + '</g>' +
       '<text x="0" y="' + (sz.h/2 + 0.12) + '" font-size="0.14" text-anchor="middle" fill="#6b7280" font-family="Tahoma, sans-serif" transform="rotate(' + (-(num(s.r)||0)) + ')">' + m2(sz.w) + ' × ' + m2(sz.h) + ' م</text>' +
     '</g>';
   }).join('');
@@ -2399,11 +2783,8 @@ function paletteSvg(trade){
   }).join('') + '</div>';
   var grid = symsFor(trade, cur).map(function(k){
     var d = SYMS[k];
-    var iconArt = d.g;
-    if(isPlainSym(k)){
-      var fit = 22 / Math.max(d.w || 1, d.h || 1);
-      iconArt = symArt(k, (d.w||1)*fit, (d.h||1)*fit, 1.8);
-    }
+    var fit = 22 / Math.max(d.w || 1, d.h || 1);
+    var iconArt = symArt(k, (d.w||1)*fit, (d.h||1)*fit, 1.8, 'currentColor');
     return '<button type="button" class="pal-btn ' + (PLAN.sel===k?'on':'') + '" data-kind="' + k + '">' +
       '<svg viewBox="-13 -13 26 26" width="26" height="26" style="color:#0f6b46"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">' + iconArt + '</g></svg>' +
       '<span>' + d.name + '</span></button>';
