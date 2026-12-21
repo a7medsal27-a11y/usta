@@ -739,7 +739,7 @@ function bindPointer(){
     } else if(mode === 'orbit' && moved < 8){
       const f = hitFixture(ev);
       if(f){
-        select(f.id);
+        select(st.sel === f.id ? null : f.id);
       } else if(st.sel){
         const p = wallPoint(ev) || floorPoint(ev);
         if(p) placeSelectedAt(p);
