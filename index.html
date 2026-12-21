@@ -471,7 +471,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.8.7';
+var APP_VERSION = '1.8.8';
 var BUILD = 'a';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1641,16 +1641,14 @@ function saveRoomEdit(e, id, rid){
   var note = '';
   if(landPts(j) && !rectInLand(j, num(r.x), num(r.y), w, d)){
     /* المقاس الجديد مش داخل في الأرض من مكانه — نوقف عند أكبر مقاس بيدخل */
-    var fitW = w, fitD = d, ok = false;
-    if(rectInLand(j, num(r.x), num(r.y), fitW, 0.3)){ }
-    var dd = fitD;
-    while(dd > 0.3 && !rectInLand(j, num(r.x), num(r.y), fitW, dd)) dd = Math.round((dd-0.05)*100)/100;
-    if(rectInLand(j, num(r.x), num(r.y), fitW, dd)){ fitD = dd; ok = true; }
-    else {
-      var ww = fitW;
-      while(ww > 0.3 && !rectInLand(j, num(r.x), num(r.y), ww, fitD)) ww = Math.round((ww-0.05)*100)/100;
-      if(rectInLand(j, num(r.x), num(r.y), ww, fitD)){ fitW = ww; ok = true; }
+    var fitW = w, fitD = d, ok = false, guard = 0;
+    while(!rectInLand(j, num(r.x), num(r.y), fitW, fitD) && (fitW > 0.3 || fitD > 0.3) && guard++ < 600){
+      if(fitW >= fitD && fitW > 0.3) fitW = Math.round((fitW-0.05)*100)/100;
+      else if(fitD > 0.3) fitD = Math.round((fitD-0.05)*100)/100;
+      else if(fitW > 0.3) fitW = Math.round((fitW-0.05)*100)/100;
+      else break;
     }
+    ok = rectInLand(j, num(r.x), num(r.y), fitW, fitD);
     if(!ok){
       closeRoomEdit();
       toast('مفيش مكان للمقاس ده جوه الأرض — حرّك المكان الأول أو كبّر الأرض');
@@ -4013,6 +4011,12 @@ function landEditorSvg(j){
     var lx = mx + nx*off, ly = my + ny*off;
     var px = (lx - vb.x)*s, py = (ly - vb.y)*s;
     var bx = px - wPx/2, by = py - labH/2;
+    var vbW = vb.w*s, vbH = vb.h*s;
+    if(bx < 2) bx = 2;
+    if(by < 2) by = 2;
+    if(bx + wPx > vbW - 2) bx = Math.max(2, vbW - 2 - wPx);
+    if(by + labH > vbH - 2) by = Math.max(2, vbH - 2 - labH);
+    px = bx + wPx/2; py = by + labH/2;
     if(!freeBox(bx,by,wPx,labH)) return;
     placed.push({x:bx,y:by,w:wPx,h:labH});
     labels += '<rect x="' + (bx*u).toFixed(3) + '" y="' + (by*u).toFixed(3) + '" width="' + (wPx*u).toFixed(3) +
