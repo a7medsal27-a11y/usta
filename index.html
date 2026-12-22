@@ -498,7 +498,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.11.2';
+var APP_VERSION = '1.11.3';
 var BUILD = 'q';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7235,7 +7235,7 @@ function loadPhotoGrid(id){
   if(cnt){
     var nb = items.filter(function(x){ return x.kind === 'before'; }).length;
     var na = items.filter(function(x){ return x.kind === 'after'; }).length;
-    cnt.textContent = items.length + ' صورة' + (items.length ? (' · قبل ' + nb + ' · بعد ' + na) : '');
+    cnt.textContent = (photoCountTxt(items.length) || 'مفيش صور') + (items.length ? (' · قبل ' + nb + ' · بعد ' + na) : '');
   }
 }
 function delLegacyPhoto(id, kind){
