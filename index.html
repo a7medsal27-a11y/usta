@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.25.0';
+var APP_VERSION = '1.26.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7069,10 +7069,13 @@ var TRADE_ITEMS = {
     {k:'labor', label:'مصنعية تركيب تكييف', unit:'وحدة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/25)), f:'أرضية ' + m1(a.floor) + ' ÷ ٢٥ م² لكل وحدة'}; }}
   ],
   'مقاولات': [
-    {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*0.2), f:'أرضية ' + m1(a.floor) + ' × 0.2 شيكارة/م²'}; }},
-    {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }},
-    {k:'brick', label:'طوب', unit:'ألف طوبة', price:null, calc:function(a){ return {v:a.wall*0.06, f:'جدران ' + m1(a.wall) + ' × 0.06 ألف/م²'}; }},
-    {k:'trips', label:'نقل', unit:'رحلة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/25)), f:'أرضية ' + m1(a.floor) + ' ÷ 25 م² لكل رحلة'}; }}
+    /* من ورشة المقاولات: ٥٥ طوبة/م² نص طوبة، مونة ٠٫٠٢٥ م³/م²، وخرسانة ٣٥٠ كجم أسمنت + حديد ٩٥ كجم/م³ */
+    {k:'cement', label:'أسمنت (شيكارة ٥٠ كجم)', unit:'شيكارة', price:null, calc:function(a){ var m=a.wall*0.025*300, c=a.floor*0.15*350; return {v:Math.ceil((m+c)/50), f:'مونة ' + Math.round(m) + ' كجم + خرسانة ' + Math.round(c) + ' كجم ÷ ٥٠'}; }},
+    {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:Math.round((a.wall*0.025 + a.floor*0.15*0.4)*100)/100, f:'مونة ' + m1(a.wall*0.025) + ' + خرسانة ' + m1(a.floor*0.15*0.4) + ' م³'}; }},
+    {k:'brick', label:'طوب (بالألف)', unit:'ألف', price:null, calc:function(a){ return {v:Math.round(a.wall*55*1.05/100)/10, f:'جدران ' + m1(a.wall) + ' × ٥٥ طوبة × ١٫٠٥ هالك ÷ ١٠٠٠'}; }},
+    {k:'steel', label:'حديد تسليح (طن)', unit:'طن', price:null, calc:function(a){ return {v:Math.round(a.floor*0.15*95*1.04/1000*1000)/1000, f:'خرسانة ' + m1(a.floor*0.15) + ' م³ × ٩٥ كجم × ١٫٠٤ ÷ ١٠٠٠'}; }},
+    {k:'trips', label:'نقل', unit:'رحلة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/25)), f:'أرضية ' + m1(a.floor) + ' ÷ 25 م² لكل رحلة'}; }},
+    {k:'labor', label:'مصنعية مقاولات (بالمتر)', unit:'م²', price:null, calc:function(a){ return {v:a.floor, f:'أرضية ' + m1(a.floor) + ' م²'}; }}
   ],
   'صيانة': [
     {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor*0.1)), f:'أرضية ' + m1(a.floor) + ' × 0.1 شيكارة/م²'}; }},
@@ -7130,6 +7133,7 @@ var WASTE_DEF = {
   paint:5, sealer:5, putty:5, sandp:5, tape:0,           /* دهانات: البستلة والصنفرة */
   edge:5, hinges:5, hardware:5,                          /* شريط حافة ومفصلات وخردوات */
   bracket:5,                                             /* حوامل تكييف */
+  brick:5, steel:0,                                      /* طوب وحديد */
   wire:10,                                    /* سلك */
   wood:15,                                    /* ألواح خشب */
   alum:10, glass:10,                          /* ألوميتال: قطاعات وزجاج */
@@ -8747,16 +8751,29 @@ var WS_TRADES = [
    ],
    calc: wsAcCalc},
 
-  {k:'contr', trade:'مقاولات', name:'ورشة المقاولات', ready:false,
-   sub:'مساحة البناء ونوع الطوب: طوب، أسمنت، رمل، حديد، ونقل.',
+  {k:'contr', trade:'مقاولات', name:'ورشة المقاولات', ready:true,
+   sub:'مساحة البناء والحوائط ونوع الطوب: طوب بالمونة، خرسانة السقف، أسمنت ورمل وزلط، حديد بالطن.',
    inputs:[
-     {k:'area',  label:'مساحة البناء', unit:'م²', def:0, from:'floor'},
+     {k:'area',  label:'مساحة البناء (الأرضية)', unit:'م²', def:0, from:'floor'},
      {k:'wall',  label:'مساحة الحوائط', unit:'م²', def:0, from:'wall'},
      {k:'brick', label:'نوع الطوب', type:'select', def:'red',
       opts:[['red','طوب أحمر ٢٥×١٢×٦'],['block','طوب أسمنتي / سيبوركس ٦٠×٢٠×٢٠'],['fired','طوب طفلي']]},
+     {k:'slab',  label:'سقف خرساني', type:'select', def:'yes', opts:[['yes','أيوه'],['no','لأ']]},
+     {k:'slabT', label:'سمك السقف', unit:'سم', def:15},
      {k:'floors',label:'عدد الأدوار', unit:'دور', def:1}
    ],
-   rates:[]},
+   rates:[
+     {k:'bricksM2',  label:'طوبة لكل م² (نص طوبة)', unit:'طوبة', def:55},
+     {k:'mortarM2',  label:'مونة لكل م² مباني',      unit:'م³', def:0.025},
+     {k:'mortarCem', label:'أسمنت لكل م³ مونة',      unit:'كجم', def:300},
+     {k:'concreteCem', label:'أسمنت لكل م³ خرسانة',  unit:'كجم', def:350},
+     {k:'sandM3',    label:'رمل لكل م³ خرسانة',      unit:'م³', def:0.4},
+     {k:'steelM3',   label:'حديد لكل م³ خرسانة',     unit:'كجم', def:95},
+     {k:'steelWaste',label:'هالك الحديد',            unit:'%', def:4},
+     {k:'brickWaste',label:'هالك الطوب',             unit:'%', def:5},
+     {k:'bag',       label:'شيكارة الأسمنت',         unit:'كجم', def:50}
+   ],
+   calc: wsContrCalc},
 
   {k:'maint', trade:'صيانة', name:'ورشة الصيانة', ready:false,
    sub:'بنود الشغل والأيام والعمال: يوميات وعمالة وخامات بسيطة.',
@@ -9274,6 +9291,68 @@ function wsAcCalc(st, R){
   totals.push({k:'labor', label:'مصنعية تركيب تكييف', qty: units, unit:'وحدة', expr: 'مصنعية تركيب ' + units + ' وحدة من ورشة التكييف'});
 
   var note = 'مسار النحاس والصرف بيتعمل قبل المحارة — بعدها تكسير. الصرف لازم يميل نازل من الوحدة، والوحدة ليها قاطع مستقل في اللوحة.';
+  return {rows: rows, totals: totals, warn: warn, note: note};
+}
+
+/* ---------- مقاولات: طوب ومونة وخرسانة وحديد ---------- */
+function wsContrCalc(st, R){
+  var area = Math.max(0, num(st.area)), wall = Math.max(0, num(st.wall));
+  var floors = Math.max(1, Math.round(num(st.floors) || 1));
+  var rows = [], totals = [], warn = [];
+  if(!(area > 0) && !(wall > 0)) return {rows: [], totals: [], warn: ['اكتب مساحة البناء أو مساحة الحوائط الأول.']};
+  var isBlock = st.brick === 'block';
+  var perM2 = isBlock ? 8.3 : R('bricksM2');
+  var unitBrick = isBlock ? 'بلوكة' : 'طوبة';
+
+  if(wall > 0){
+    var bricks = wall * perM2 * (1 + R('brickWaste')/100);
+    var thousands = Math.round(bricks/100)/10;
+    rows.push({name:'الطوب', qty: thousands, unit:'ألف ' + unitBrick,
+      expr: 'حوائط ' + wsN(wall) + ' م² × ' + wsN(perM2) + ' ' + unitBrick + ' لكل م² = ' + wsN(Math.round(bricks/(1+R('brickWaste')/100))) +
+        ' + هالك ' + wsN(R('brickWaste')) + '٪ = ' + wsN(Math.round(bricks)) + ' ' + unitBrick + ' = <b>' + wsN(thousands) + ' ألف</b>'});
+    totals.push({k:'brick', label:'طوب (بالألف)', qty: thousands, unit:'ألف', expr: 'طوب من ورشة المقاولات: ' + wsN(thousands) + ' ألف'});
+
+    var mortar = wall * R('mortarM2');
+    var mortCem = mortar * R('mortarCem');
+    rows.push({name:'مونة المباني', qty: Math.round(mortar*1000)/1000, unit:'م³',
+      expr: 'حوائط ' + wsN(wall) + ' م² × ' + wsN(R('mortarM2')) + ' م³ لكل م² = <b>' + wsN(mortar) + ' م³</b> (أسمنتها ' + wsN(Math.round(mortCem)) + ' كجم)'});
+  }
+
+  var slabV = 0;
+  if(st.slab !== 'no' && area > 0){
+    slabV = area * floors * (Math.max(0, num(st.slabT))/100);
+    rows.push({name:'خرسانة السقف', qty: Math.round(slabV*100)/100, unit:'م³',
+      expr: 'مساحة ' + wsN(area) + ' م² × ' + floors + ' دور × ' + wsN(num(st.slabT)/100) + ' م سمك = <b>' + wsN(slabV) + ' م³</b>'});
+  }
+
+  var mortCemAll = wall > 0 ? wall * R('mortarM2') * R('mortarCem') : 0;
+  var concCem = slabV * R('concreteCem');
+  var bags = wsCeil((mortCemAll + concCem) / R('bag'));
+  rows.push({name:'أسمنت', qty: bags, unit:'شيكارة',
+    expr: (wall > 0 ? 'مونة ' + wsN(Math.round(mortCemAll)) + ' كجم' : '') + (slabV > 0 ? (wall > 0 ? ' + ' : '') + 'خرسانة ' + wsN(Math.round(concCem)) + ' كجم' : '') +
+      ' = ' + wsN(Math.round(mortCemAll + concCem)) + ' كجم ÷ ' + wsN(R('bag')) + ' = <b>' + bags + ' شيكارة</b>'});
+  totals.push({k:'cement', label:'أسمنت (شيكارة ٥٠ كجم)', qty: bags, unit:'شيكارة', expr: 'أسمنت من ورشة المقاولات: ' + bags + ' شيكارة'});
+
+  var sand = (wall > 0 ? wall * R('mortarM2') : 0) + slabV * R('sandM3');
+  rows.push({name:'رمل', qty: Math.round(sand*100)/100, unit:'م³',
+    expr: (wall > 0 ? 'مونة ' + wsN(Math.round(wall*R('mortarM2')*1000)/1000) + ' م³' : '') + (slabV > 0 ? (wall > 0 ? ' + ' : '') + 'خرسانة ' + wsN(slabV) + ' × ' + wsN(R('sandM3')) + ' = ' + wsN(slabV*R('sandM3')) : '') + ' = <b>' + wsN(sand) + ' م³</b>'});
+  totals.push({k:'sand', label:'رمل', qty: Math.round(sand*100)/100, unit:'م³', expr: 'رمل من ورشة المقاولات: ' + wsN(sand) + ' م³'});
+
+  var steelT = slabV * R('steelM3') * (1 + R('steelWaste')/100) / 1000;
+  rows.push({name:'حديد التسليح', qty: Math.round(steelT*1000)/1000, unit:'طن',
+    expr: 'خرسانة ' + wsN(slabV) + ' م³ × ' + wsN(R('steelM3')) + ' كجم = ' + wsN(Math.round(slabV*R('steelM3'))) + ' كجم + هالك ' + wsN(R('steelWaste')) + '٪ ÷ ١٠٠٠ = <b>' + wsN(steelT) + ' طن</b>'});
+  totals.push({k:'steel', label:'حديد تسليح (طن)', qty: Math.round(steelT*1000)/1000, unit:'طن', expr: 'حديد من ورشة المقاولات: ' + wsN(steelT) + ' طن'});
+
+  var trips = Math.max(1, wsCeil(area * floors / 25));
+  rows.push({name:'نقل', qty: trips, unit:'رحلة',
+    expr: 'مساحة ' + wsN(area) + ' م² × ' + floors + ' دور ÷ ٢٥ م² لكل رحلة = <b>' + trips + ' رحلة</b>'});
+  totals.push({k:'trips', label:'نقل', qty: trips, unit:'رحلة', expr: 'نقل من ورشة المقاولات: ' + trips + ' رحلة'});
+
+  rows.push({name:'المصنعية', qty: Math.round(area*floors*100)/100, unit:'م²',
+    expr: wsN(area) + ' م² × ' + floors + ' دور = ' + wsN(area*floors) + ' م² — سعر المتر إنت اللي تكتبه'});
+  totals.push({k:'labor', label:'مصنعية مقاولات (بالمتر)', qty: Math.round(area*floors*100)/100, unit:'م²', expr: 'مصنعية ' + wsN(area*floors) + ' م² من ورشة المقاولات'});
+
+  var note = 'أرقام الطوب والمونة والحديد للتقريب والتسعير — التصميم الإنشائي ولوحات التفريد هي المرجع النهائي.';
   return {rows: rows, totals: totals, warn: warn, note: note};
 }
 
