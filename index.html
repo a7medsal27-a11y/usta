@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.19.0';
+var APP_VERSION = '1.19.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7202,9 +7202,9 @@ function viewCost(id){
           '<div class="muted small">' + l.expr + '</div></div>' +
           '<div class="money">' + money(l.total) + '</div></div>' +
         '<div class="wastebar">' +
-          '<span class="wnet">صافي <b>' + (Math.round(l.qty*100)/100) + '</b> ' + l.unit + '</span>' +
+          '<span class="wnet">صافي <b>' + wsUnitTxt(l.qty, l.unit) + '</b></span>' +
           '<span class="wwaste">هالك <input class="waste" type="number" inputmode="decimal" min="0" max="60" step="1" value="' + l.waste + '" onchange="setWaste(\'' + j.id + '\',\'' + l.k + '\',this.value)">٪</span>' +
-          '<span class="wbuy">تشتري <b>' + l.buy + '</b> ' + l.unit + '</span>' +
+          '<span class="wbuy">تشتري <b>' + wsUnitTxt(l.buy, l.unit) + '</b></span>' +
         '</div>' +
         '<div class="muted small" style="margin-top:4px">' + (l.wasteCustom ? ('نسبتك — بتتحفظ لكل مشاريع ' + trade) : 'هالك افتراضي') + '</div>' +
         '<div class="row" style="margin-top:6px;gap:8px">' +
@@ -8761,6 +8761,29 @@ function wsN(v){
   if(Math.abs(x - Math.round(x)) < 1e-9) return String(Math.round(x));
   return String(x);
 }
+/* الجمع العربي: ١ عود، عودين، ٣–١٠ أعواد، ١١+ عود */
+var WS_PLURAL = {
+  'عود':['عود','عودين','أعواد'], 'نقطة':['نقطة','نقطتين','نقاط'], 'قطعة':['قطعة','قطعتين','قطع'],
+  'طقم':['طقم','طقمين','أطقم'], 'كرتونة':['كرتونة','كرتونتين','كراتين'], 'شيكارة':['شيكارة','شيكارتين','شكاير'],
+  'لفة':['لفة','لفتين','لفات'], 'لوح':['لوح','لوحين','ألواح'], 'بستلة':['بستلة','بستلتين','بستلات'],
+  'متر':['متر','مترين','أمتار'], 'يوم':['يوم','يومين','أيام'], 'وحدة':['وحدة','وحدتين','وحدات'],
+  'طن':['طن','طنين','أطنان'], 'باب':['باب','بابين','أبواب'], 'شهر':['شهر','شهرين','شهور']
+};
+function wsUnitTxt(n, unit){
+  var p = WS_PLURAL[unit];
+  var v = Math.round(num(n)*100)/100;
+  if(!p) return wsN(n) + (unit ? ' ' + unit : '');
+  if(Math.abs(v - Math.round(v)) > 0.001) return wsN(n) + ' ' + p[0];
+  var i = Math.round(v);
+  if(i === 1) return '1 ' + p[0];
+  if(i === 2) return p[1];
+  if(i >= 3 && i <= 10) return i + ' ' + p[2];
+  return i + ' ' + p[0];
+}
+/* الأسطر اللي بنكتبها بنفسنا فيها <b> — بنسمح بيها بعد الهروب */
+function wsRich(t){
+  return esc(t).replace(/&lt;b&gt;/g, '<b>').replace(/&lt;\/b&gt;/g, '</b>');
+}
 /* مساحات المشروع من غير ما نلف على ورشة (عشان ما يحصلش دوران) */
 function wsBaseAreas(j){
   var rooms = (j && j.rooms) || [];
@@ -8988,9 +9011,9 @@ function wsRowsHtml(res){
   return '<div class="alucut">' + res.rows.map(function(r){
     return '<div class="alucutrow">' +
       '<div class="alucuthead"><b>' + esc(r.name) + '</b>' +
-        '<span class="wsqty">' + wsN(r.qty) + ' ' + esc(r.unit || '') + '</span>' +
+        '<span class="wsqty">' + wsUnitTxt(r.qty, r.unit) + '</span>' +
         (r.qty2 != null ? '<span class="alucutqty">× ' + wsN(r.qty2) + '</span>' : '') + '</div>' +
-      (r.expr ? '<div class="muted small">' + esc(r.expr) + '</div>' : '') +
+      (r.expr ? '<div class="muted small">' + wsRich(r.expr) + '</div>' : '') +
     '</div>';
   }).join('') + '</div>';
 }
@@ -9001,7 +9024,7 @@ function wsEmptyHtml(){
 }
 function wsTotalsHtml(res){
   return '<div class="calc">' + res.totals.map(function(t){
-    return '<div>' + esc(t.label) + ': <b>' + wsN(t.qty) + ' ' + esc(t.unit || '') + '</b></div>';
+    return '<div>' + esc(t.label) + ': <b>' + wsUnitTxt(t.qty, t.unit) + '</b></div>';
   }).join('') + '</div>' +
   (res.note ? '<div class="muted small" style="margin-top:8px">' + esc(res.note) + '</div>' : '');
 }
@@ -9092,11 +9115,11 @@ function wsReportHtml(j){
     out += '<div class="divider"></div><h3>' + esc(T.name) + '</h3>' +
       '<table><thead><tr><th>البند</th><th>الكمية</th></tr></thead><tbody>' +
         res.rows.map(function(r){
-          return '<tr><td>' + esc(r.name) + (r.expr ? '<div class="k">' + esc(r.expr) + '</div>' : '') + '</td><td class="ltr"><b>' + wsN(r.qty) + ' ' + esc(r.unit || '') + '</b></td></tr>';
+          return '<tr><td>' + esc(r.name) + (r.expr ? '<div class="k">' + wsRich(r.expr) + '</div>' : '') + '</td><td><b>' + wsUnitTxt(r.qty, r.unit) + '</b></td></tr>';
         }).join('') +
       '</tbody></table>' +
       res.totals.map(function(t){
-        return '<div class="row"><span class="k">' + esc(t.label) + '</span><b>' + wsN(t.qty) + ' ' + esc(t.unit || '') + '</b></div>';
+        return '<div class="row"><span class="k">' + esc(t.label) + '</span><b>' + wsUnitTxt(t.qty, t.unit) + '</b></div>';
       }).join('');
   });
   return out;
