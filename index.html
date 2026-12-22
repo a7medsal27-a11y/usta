@@ -472,8 +472,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.10.4';
-var BUILD = 'k';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.10.5';
+var BUILD = 'm';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -5914,6 +5914,7 @@ function aiNormAction(a){
     layout: String(a.layout || '').trim(),
     w: num(a.w),
     d: num(a.d),
+    r: num(a.r),
     x: num(a.x),
     y: num(a.y)
   };
@@ -6147,11 +6148,12 @@ function localBlocked(j, kind, x, y, door, ignoreId){
   var rad = Math.max(num(d.w), num(d.h)) / 2;
   var hit = false;
   (j.symbols || []).forEach(function(s){
-    if(!FIX_KINDS[s.kind]) return;
+    if(DOOR_KINDS2[s.kind] || s.kind === 'window') return;
     if(ignoreId && s.id === ignoreId) return;
-    var sd = SYMS[s.kind] || {w: 0.5, h: 0.5};
-    var sr = Math.max(num(sd.w), num(sd.h)) / 2;
-    if(Math.hypot(num(s.x) - x, num(s.y) - y) < rad + sr + 0.08) hit = true;
+    var sd = symSize(s.kind, s.r, 1, s);
+    var rr = furnRect(s.kind, num(s.r), num(s.x), num(s.y));
+    var mine = furnRect(kind, 0, x, y);
+    if(furnHit(rr, mine, 0.06)) hit = true;
   });
   if(hit) return true;
   var dp = door || localDoor(j);
@@ -6336,9 +6338,18 @@ function localPlan(q){
     if(!spot) spot = localSpotOnWall(j, room, piece, 'right', false);
     if(!spot) return {ok: false, msg: 'الأوضة مليانة، مش لاقي مكان فاضي لـ' + ((SYMS[piece] || {}).name || 'القطعة') + '.', examples: examples};
     var where = corner ? 'في الركن' : (nearDoor ? 'جنب الباب' : (wall ? 'على الحيطة ' + LOCAL_WALL_NAME[wall] : 'على أقرب حيطة'));
+    var rot = 0;
+    if(!FIX_WALL[piece] && (wall === 'left' || wall === 'right')) rot = 90;
+    var sz3 = symSize(piece, rot, 1, null);
+    var bnd3 = localBounds(room);
+    var hw3 = sz3.w / 2 + 0.03, hh3 = sz3.h / 2 + 0.03;
+    spot = {
+      x: Math.round(Math.min(Math.max(spot.x, bnd3.x0 + hw3), Math.max(bnd3.x0 + hw3, bnd3.x1 - hw3)) * 100) / 100,
+      y: Math.round(Math.min(Math.max(spot.y, bnd3.y0 + hh3), Math.max(bnd3.y0 + hh3, bnd3.y1 - hh3)) * 100) / 100
+    };
     var opKind = FIX_KINDS[piece] ? 'add' : 'sym';
     return {ok: true, say: 'هحط ' + ((SYMS[piece] || {}).name || 'قطعة') + ' ' + where,
-      actions: [{op: opKind, room: room.id, scope: '', name: '', kind: piece, group: '', id: '', layout: '', w: 0, d: 0, x: spot.x, y: spot.y}]};
+      actions: [{op: opKind, room: room.id, scope: '', name: '', kind: piece, group: '', id: '', layout: '', w: 0, d: 0, r: rot, x: spot.x, y: spot.y}]};
   }
 
   return {ok: false, msg: 'مش فاهم الأمر ده.', examples: examples};
@@ -6495,9 +6506,17 @@ function aiApply(){
     var r = aiTargetRoom(a);
     return r ? [r] : [];
   }
-  function put(kind, room, pt){
-    j.symbols.push({id: uid(), kind: kind, x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100, r: 0, k: 1});
+  function put(kind, room, pt, rot){
+    j.symbols.push({id: uid(), kind: kind, x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100, r: num(rot) || 0, k: 1});
     did++;
+  }
+  /* الرمز بيتحط جوّه المكان بالكامل — مش نصه بره */
+  function fitIn(room, kind, rot, x, y){
+    var f = furnFoot(kind, rot);
+    var x0 = num(room.x), y0 = num(room.y), x1 = x0 + num(room.w), y1 = y0 + num(room.d);
+    var hw = Math.min(f.w / 2 + 0.03, (x1 - x0) / 2), hh = Math.min(f.h / 2 + 0.03, (y1 - y0) / 2);
+    return {x: Math.round(Math.min(Math.max(x, x0 + hw), x1 - hw) * 100) / 100,
+            y: Math.round(Math.min(Math.max(y, y0 + hh), y1 - hh) * 100) / 100};
   }
 
   /* الأماكن الجديدة الأول */
@@ -6551,9 +6570,9 @@ function aiApply(){
     if(a.op === 'sym'){
       if(!SYMS[a.kind] || AI_NO_SYM[a.kind] || FIX_KINDS[a.kind]){ notes.push('الرمز المطلوب مش مسموح.'); return; }
       scopeRooms(a).forEach(function(rm){
-        var pt = (a.scope === 'all') ? aiFreeSpot(j, rm, a.kind) : clampPt(rm, num(a.x), num(a.y));
+        var pt = (a.scope === 'all') ? aiFreeSpot(j, rm, a.kind) : fitIn(rm, a.kind, a.r, num(a.x), num(a.y));
         if(!pt || nearDoor(rm, pt.x, pt.y)){ notes.push('مش هينفع أحط ' + ((SYMS[a.kind] || {}).name || a.kind) + ' في «' + (rm.name || '') + '».'); return; }
-        put(a.kind, rm, pt);
+        put(a.kind, rm, pt, a.r);
       });
       return;
     }
