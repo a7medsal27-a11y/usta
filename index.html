@@ -504,8 +504,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.15.0';
-var BUILD = 'u';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.16.0';
+var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -6892,13 +6892,51 @@ loadDB().then(function(){
 }).catch(function(){ if(!DB) DB = freshDB(); render(); });
 
 /* ================= حساب الخامات والتكلفة ================= */
-function jobAreas(j){
-  var floor=unionFloorArea(j.rooms), wall=0, per=0;
-  (j.rooms||[]).forEach(function(r){
-    var w=num(r.w), d=num(r.d), h=num(r.h)||2.8;
-    per += 2*(w+d); wall += 2*(w+d)*h;
+/* مساحة الحوائط: الحيطة اللي بين أوضتين بتتحسب مرة واحدة.
+   بنجمّع حوائط كل الأوض على خط واحد (نفس الاتجاه ونفس المكان بالمليمتر)،
+   وبنقطّع الخط عند كل بداية ونهاية، وكل جزء بيتحسب مرة واحدة بأعلى ارتفاع فيه.
+   الحيطة اللي جنب حيطة تانية بس مش على نفس الخط بتفضل منفصلة. */
+function wallRuns(rooms){
+  var groups = {};
+  (rooms||[]).forEach(function(r){
+    var x=num(r.x), y=num(r.y), w=num(r.w), d=num(r.d), h=num(r.h)||2.8;
+    if(!(w > 0) || !(d > 0)) return;
+    function add(axis, at, a, b){
+      var key = axis + '|' + (Math.round(at*1000)/1000);
+      (groups[key] = groups[key] || []).push({a:a, b:b, h:h});
+    }
+    add('h', y, x, x+w);
+    add('h', y+d, x, x+w);
+    add('v', x, y, y+d);
+    add('v', x+w, y, y+d);
   });
-  return {floor:floor, wall:wall, per:per, ceil:floor, paint:wall+floor};
+  return groups;
+}
+function wallAreaOf(rooms){
+  var groups = wallRuns(rooms), wall = 0, sum = 0;
+  Object.keys(groups).forEach(function(k){
+    var runs = groups[k];
+    runs.forEach(function(run){ sum += (run.b - run.a) * run.h; });
+    var pts = [];
+    runs.forEach(function(run){ pts.push(run.a, run.b); });
+    pts.sort(function(p,q){ return p - q; });
+    for(var i=0;i<pts.length-1;i++){
+      var lo = pts[i], hi = pts[i+1];
+      if(hi - lo <= 0.0005) continue;
+      var mid = (lo + hi) / 2, hmax = 0;
+      for(var j=0;j<runs.length;j++){
+        if(runs[j].a <= mid && runs[j].b >= mid && runs[j].h > hmax) hmax = runs[j].h;
+      }
+      if(hmax > 0) wall += (hi - lo) * hmax;
+    }
+  });
+  return {wall: wall, sum: sum, shared: Math.max(0, sum - wall)};
+}
+function jobAreas(j){
+  var floor = unionFloorArea(j.rooms), per = 0;
+  (j.rooms||[]).forEach(function(r){ per += 2*(num(r.w)+num(r.d)); });
+  var wa = wallAreaOf(j.rooms);
+  return {floor:floor, wall:wa.wall, per:per, ceil:floor, paint:wa.wall+floor, wallSum:wa.sum, shared:wa.shared};
 }
 
 var TRADE_ITEMS = {
@@ -7066,6 +7104,7 @@ function viewCost(id){
     '<div class="calc">' +
       '<div>أرضية: <b>' + m2(a.floor) + ' م²</b></div>' +
       '<div>جدران (محيط × ارتفاع): <b>' + m2(a.wall) + ' م²</b></div>' +
+      (a.shared > 0.01 ? '<div class="muted small">منها <b>' + m2(a.shared) + ' م²</b> حوائط مشتركة بين أوضتين — بتتحسب مرة واحدة.</div>' : '') +
       '<div>سقف = أرضية: <b>' + m2(a.ceil) + ' م²</b></div>' +
       '<div>مساحة الدهان (جدران + سقف): <b>' + m2(a.paint) + ' م²</b></div>' +
     '</div></div>';
@@ -7935,6 +7974,7 @@ function reportData(j){
     totalWall: m2(A.wall),
     totalCeil: m2(A.ceil),
     totalPer: m2(A.per),
+    sharedWall: A.shared, wallSum: A.wallSum,
     lines: lines,
     cost: cost,
     price: price,
@@ -7976,7 +8016,8 @@ function viewReport(jobId){
           '<div class="k">أرضية ' + esc(r.area) + ' · حوائط ' + esc(r.wall) + ' · سقف ' + esc(r.ceil) + '</div>' +
         '</div>';
       }).join('') +
-      '<div class="rep-total"><span>الإجمالي</span><b>أرضية ' + d.totalArea + ' · حوائط ' + d.totalWall + ' · سقف ' + d.totalCeil + ' م²</b></div>';
+      '<div class="rep-total"><span>الإجمالي</span><b>أرضية ' + d.totalArea + ' · حوائط ' + d.totalWall + ' · سقف ' + d.totalCeil + ' م²</b></div>' +
+      (d.sharedWall > 0.01 ? '<div class="k" style="margin-top:4px">الحوائط المشتركة بين الأوض: ' + m2(d.sharedWall) + ' م² — محسوبة مرة واحدة. مجموع حوائط الأوض لوحده ' + m2(d.wallSum) + ' م².</div>' : '');
   }
   html += '<div class="divider"></div><h3>صور الشغل (قبل / بعد)</h3>' +
     '<div id="repphotos" class="repphotos"><div class="k">بيحمّل الصور…</div></div>';
