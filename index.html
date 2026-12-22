@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.28.0';
+var APP_VERSION = '1.29.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -601,6 +601,7 @@ function migrateDB(db){
   if(!Array.isArray(db.workers)) db.workers = [];
   if(!db.att || typeof db.att !== 'object') db.att = {};
   if(!Array.isArray(db.wages)) db.wages = [];
+  if(!Array.isArray(db.pieces)) db.pieces = [];
   return db;
 }
 
@@ -634,6 +635,7 @@ function loadDB(){
       if(!Array.isArray(DB.workers)) DB.workers = [];
       if(!DB.att || typeof DB.att !== 'object') DB.att = {};
       if(!Array.isArray(DB.wages)) DB.wages = [];
+      if(!Array.isArray(DB.pieces)) DB.pieces = [];
       DB.jobs.forEach(normJob);
       return DB;
     });
@@ -9888,8 +9890,17 @@ function workerDays(id, jobId){
   return Math.round(sum*100)/100;
 }
 function workerWage(w){ return num(w && w.wage); }
+function workerKind(w){ return (w && w.kind === 'piece') ? 'piece' : 'day'; }
+function workerUnit(w){ return (w && w.unit) ? w.unit : 'م²'; }
+function pieceQty(id, jobId){
+  var sum = (DB.pieces||[]).filter(function(p){
+    return p.workerId === id && (!jobId || p.jobId === jobId);
+  }).reduce(function(a,p){ return a + num(p.qty); }, 0);
+  return Math.round(sum*100)/100;
+}
 function workerOwed(id, jobId){
   var w = workerById(id);
+  if(workerKind(w) === 'piece') return Math.round(pieceQty(id, jobId) * num(w.rate) * 100)/100;
   return Math.round(workerDays(id, jobId) * workerWage(w) * 100)/100;
 }
 function workerPaid(id){
@@ -9901,6 +9912,14 @@ function workerDue(id){ return Math.round((workerOwed(id) - workerPaid(id))*100)
 function jobLabour(jobId){
   var rows = [], total = 0, days = 0;
   (DB.workers||[]).forEach(function(w){
+    if(workerKind(w) === 'piece'){
+      var q = pieceQty(w.id, jobId);
+      if(!(q > 0)) return;
+      var amtP = Math.round(q * num(w.rate) * 100)/100;
+      total += amtP;
+      rows.push({id: w.id, name: w.name, trade: w.trade, piece: true, qty: q, unit: workerUnit(w), rate: num(w.rate), amount: amtP});
+      return;
+    }
     var d = workerDays(w.id, jobId);
     if(!(d > 0)) return;
     var amt = Math.round(d * workerWage(w) * 100)/100;
@@ -9917,10 +9936,22 @@ function viewWorkers(){
     '<form novalidate onsubmit="return addWorker(event)">' +
       '<label>الاسم</label><input name="name" required placeholder="مثال: محمد" value="">' +
       '<label>المهنة</label><select name="trade">' + TRADES.map(function(t){ return '<option value="' + t + '">' + t + '</option>'; }).join('') + '</select>' +
-      '<label>اليومية (ج.م)</label><input name="wage" type="number" inputmode="decimal" min="0" step="1" placeholder="0">' +
+      '<label>طريقة الحساب</label><select name="kind" onchange="workerKindUI(this.value)">' +
+        '<option value="day">يومية — بعدد الأيام</option>' +
+        '<option value="piece">بالمتر / بالقطعة — بالكمية</option>' +
+      '</select>' +
+      '<div id="dayfields"><label>اليومية (ج.م)</label><input name="wage" type="number" inputmode="decimal" min="0" step="1" placeholder="0"></div>' +
+      '<div id="piecefields" style="display:none">' +
+        '<div class="two">' +
+          '<div><label>المعدل (ج.م)</label><input name="rate" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0"></div>' +
+          '<div><label>الوحدة</label><select name="unit">' +
+            ['م²','متر طولي','قطعة','بند','يوم'].map(function(u){ return '<option value="' + u + '">' + u + '</option>'; }).join('') +
+          '</select></div>' +
+        '</div>' +
+      '</div>' +
       '<button class="btn" type="submit">' + ICON.plus + ' ضيف العامل</button>' +
     '</form>' +
-    '<div class="muted small" style="margin-top:8px">اليومية اللي بتدفعها للعامل. لو بتشتغل بالمتر أو بالقطعة، اليومية دي اللي بتتحسب عليها الأيام لحد ما يتضاف المعدل.</div></div>';
+    '<div class="muted small" style="margin-top:8px">اختار طريقة الحساب اللي بتتعامل بيها مع العامل: يومية بالأيام، أو معدل بالكمية اللي عملها. الاتنين بيتسجلوا في نفس السجل ونفس الحساب.</div></div>';
 
   if(!list.length){
     html += '<div class="card"><div class="empty">مفيش عمال لسه. ضيف أول عامل من الفورم اللي فوق.</div></div>';
@@ -9928,9 +9959,12 @@ function viewWorkers(){
     html += '<div class="card"><h2>الحساب لكل عامل</h2>' +
       list.map(function(w){
         var d = workerDays(w.id), owed = workerOwed(w.id), paid = workerPaid(w.id), due = workerDue(w.id);
+        var piece = workerKind(w) === 'piece';
         return '<div class="wsworker" onclick="go(\'#/worker/' + w.id + '\')">' +
           '<div class="row"><b>' + esc(w.name) + '</b><span class="chip">' + esc(w.trade || '') + '</span></div>' +
-          '<div class="muted small">' + wsN(d) + ' يوم × ' + money(w.wage) + ' = <b>' + money(owed) + '</b>' +
+          '<div class="muted small">' + (piece
+            ? wsN(pieceQty(w.id)) + ' ' + esc(workerUnit(w)) + ' × ' + money(w.rate) + ' = <b>' + money(owed) + '</b>'
+            : wsN(d) + ' يوم × ' + money(w.wage) + ' = <b>' + money(owed) + '</b>') +
             (paid > 0 ? ' · اتدفع ' + money(paid) : '') + '</div>' +
           '<div class="row" style="margin-top:4px"><span class="muted small">' + (due > 0 ? 'باقي له' : (due < 0 ? 'خد زيادة' : 'مسدد')) + '</span>' +
             '<b class="' + (due > 0 ? 'money red' : 'money green') + '">' + money(Math.abs(due)) + '</b></div>' +
@@ -9941,13 +9975,27 @@ function viewWorkers(){
   html += '<div style="height:20px"></div>';
   return html;
 }
+function workerKindUI(v){
+  var d = document.getElementById('dayfields'), p = document.getElementById('piecefields');
+  if(d) d.style.display = (v === 'piece') ? 'none' : '';
+  if(p) p.style.display = (v === 'piece') ? '' : 'none';
+}
 function addWorker(e){
   e.preventDefault();
   var f = e.target;
   var name = String(f.name.value || '').trim();
   if(!name) return failForm(f, f.name, 'اكتب اسم العامل');
-  var wage = f.wage.value.trim() ? readNum(f.wage) : 0;
-  DB.workers.push({id: uid(), name: name, trade: f.trade.value, wage: wage, kind: 'day'});
+  var kind = f.kind.value === 'piece' ? 'piece' : 'day';
+  var w = {id: uid(), name: name, trade: f.trade.value, kind: kind, wage: 0, rate: 0, unit: 'م²'};
+  if(kind === 'day'){
+    w.wage = f.wage.value.trim() ? readNum(f.wage) : 0;
+    if(!(w.wage > 0)) return failForm(f, f.wage, 'اكتب اليومية — لازم تكون أكبر من صفر');
+  } else {
+    w.rate = f.rate.value.trim() ? readNum(f.rate) : 0;
+    w.unit = f.unit.value || 'م²';
+    if(!(w.rate > 0)) return failForm(f, f.rate, 'اكتب المعدل — لازم يكون أكبر من صفر');
+  }
+  DB.workers.push(w);
   saveNow(); render();
   toast('العامل اتضاف');
   return false;
@@ -9957,6 +10005,7 @@ function delWorker(id){
   if(!confirm('تشيل ' + w.name + ' من السجل؟ الحضور والمدفوعات بتاعته هيتشالوا معاه.')) return;
   DB.workers = (DB.workers||[]).filter(function(x){ return x.id !== id; });
   DB.wages = (DB.wages||[]).filter(function(x){ return x.workerId !== id; });
+  DB.pieces = (DB.pieces||[]).filter(function(x){ return x.workerId !== id; });
   var att = DB.att || {};
   Object.keys(att).forEach(function(k){ if(k.split('|')[1] === id) delete att[k]; });
   saveNow(); go('#/workers');
@@ -9966,23 +10015,73 @@ function setWorkerWage(id, v){
   w.wage = Math.max(0, num(v));
   saveNow(); render();
 }
+function setWorkerRate(id, v){
+  var w = workerById(id); if(!w) return;
+  w.rate = Math.max(0, num(v));
+  saveNow(); render();
+}
+function addPiece(e, workerId, jobId){
+  e.preventDefault();
+  var f = e.target;
+  var q = f.qty.value.trim() ? readNum(f.qty) : 0;
+  if(!(q > 0)) return failForm(f, f.qty, 'اكتب الكمية اللي عملها');
+  DB.pieces.push({id: uid(), workerId: workerId, jobId: jobId || '', date: todayISO(), qty: q, note: String(f.note.value||'').trim()});
+  saveNow(); render();
+  toast('الكمية اتسجلت');
+  return false;
+}
+function delPiece(pid, workerId){
+  if(!confirm('تمسح الكمية دي؟')) return;
+  DB.pieces = (DB.pieces||[]).filter(function(p){ return p.id !== pid; });
+  saveNow(); render();
+}
 function viewWorker(id){
   var w = workerById(id);
   if(!w) return topbar('عامل', '', true) + '<div class="empty">العامل مش موجود.</div>';
   var d = workerDays(id), owed = workerOwed(id), paid = workerPaid(id), due = workerDue(id);
-  var html = topbar(esc(w.name), w.trade || '', true);
+  var piece = workerKind(w) === 'piece';
+  var qty = piece ? pieceQty(id) : 0;
+  var html = topbar(esc(w.name), (w.trade || '') + (piece ? ' · بالكمية' : ' · باليومية'), true);
   html += '<div class="card"><h2>الحساب</h2>' +
     '<div class="calc">' +
-      '<div>الأيام: <b>' + wsN(d) + ' يوم</b> <span class="muted small">(حاضر = ١، نص يوم = ٠٫٥)</span></div>' +
-      '<div>اليومية: <b>' + money(w.wage) + '</b></div>' +
-      '<div>المستحق: <b>' + money(owed) + '</b> <span class="muted small">= ' + wsN(d) + ' × ' + money(w.wage) + '</span></div>' +
+      (piece
+        ? '<div>الكمية: <b>' + wsN(qty) + ' ' + esc(workerUnit(w)) + '</b></div>' +
+          '<div>المعدل: <b>' + money(w.rate) + ' / ' + esc(workerUnit(w)) + '</b></div>' +
+          '<div>المستحق: <b>' + money(owed) + '</b> <span class="muted small">= ' + wsN(qty) + ' × ' + money(w.rate) + '</span></div>'
+        : '<div>الأيام: <b>' + wsN(d) + ' يوم</b> <span class="muted small">(حاضر = ١، نص يوم = ٠٫٥)</span></div>' +
+          '<div>اليومية: <b>' + money(w.wage) + '</b></div>' +
+          '<div>المستحق: <b>' + money(owed) + '</b> <span class="muted small">= ' + wsN(d) + ' × ' + money(w.wage) + '</span></div>') +
       '<div>اتدفع: <b>' + money(paid) + '</b></div>' +
       '<div style="font-size:17px;margin-top:4px">الباقي: <b>' + money(due) + '</b></div>' +
     '</div>' +
-    '<div class="alurow" style="margin-top:8px"><div class="alulbl"><b>اليومية</b></div>' +
-      '<div class="aluinp"><input type="number" inputmode="decimal" min="0" step="1" value="' + wsN(w.wage) + '" onchange="setWorkerWage(\'' + w.id + '\',this.value)"><span class="muted small">ج.م</span></div></div>' +
+    (piece
+      ? '<div class="alurow" style="margin-top:8px"><div class="alulbl"><b>المعدل لكل ' + esc(workerUnit(w)) + '</b></div>' +
+          '<div class="aluinp"><input type="number" inputmode="decimal" min="0" step="0.5" value="' + wsN(w.rate) + '" onchange="setWorkerRate(\'' + w.id + '\',this.value)"><span class="muted small">ج.م</span></div></div>'
+      : '<div class="alurow" style="margin-top:8px"><div class="alulbl"><b>اليومية</b></div>' +
+          '<div class="aluinp"><input type="number" inputmode="decimal" min="0" step="1" value="' + wsN(w.wage) + '" onchange="setWorkerWage(\'' + w.id + '\',this.value)"><span class="muted small">ج.م</span></div></div>') +
     '<button class="btn danger sm" style="margin-top:10px" onclick="delWorker(\'' + w.id + '\')">شيل العامل</button>' +
   '</div>';
+
+  if(piece){
+    html += '<div class="card"><h2>سجّل شغل</h2>' +
+      '<form novalidate onsubmit="return addPiece(event,\'' + w.id + '\')">' +
+        '<div class="two">' +
+          '<div><label>الكمية (' + esc(workerUnit(w)) + ')</label><input name="qty" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0"></div>' +
+          '<div><label>ملاحظة</label><input name="note" placeholder="مثال: محارة أوضة"></div>' +
+        '</div>' +
+        '<button class="btn" type="submit" style="margin-top:10px">' + ICON.check + ' سجّل الكمية</button>' +
+      '</form>' +
+      ((DB.pieces||[]).filter(function(p){ return p.workerId === id; }).length
+        ? '<div class="divider"></div>' + (DB.pieces||[]).filter(function(p){ return p.workerId === id; }).slice().reverse().slice(0,12).map(function(p){
+            var jb = job(p.jobId);
+            return '<div class="row" style="padding:6px 0;border-bottom:1px dashed var(--line)">' +
+              '<span>' + wsN(p.qty) + ' ' + esc(workerUnit(w)) + (p.note ? ' <span class="muted small">' + esc(p.note) + '</span>' : '') +
+                (jb ? ' <span class="muted small">· ' + esc(jb.title) + '</span>' : '') + '</span>' +
+              '<span class="muted small ltr">' + esc(p.date) + ' <a href="#" onclick="delPiece(\'' + p.id + '\',\'' + id + '\');return false">✕</a></span></div>';
+          }).join('')
+        : '') +
+    '</div>';
+  }
 
   html += '<div class="card"><h2>آخر ١٤ يوم</h2>' +
     attDates().map(function(dt){
@@ -10038,18 +10137,25 @@ function viewAtt(jobId){
   } else {
     html += '<div class="card"><h2>الحضور</h2>' + workers.map(function(w){
       var st = attGet(todayISO(), w.id);
+      var piece = workerKind(w) === 'piece';
       return '<div class="attcard">' +
-        '<div class="row"><b>' + esc(w.name) + '</b><span class="muted small">' + esc(w.trade||'') + ' · ' + money(w.wage) + '</span></div>' +
-        '<div class="wrap" style="margin-top:6px;gap:6px">' +
-          ATT_STATES.map(function(x){
-            return '<button class="chip attbtn' + (st === x[0] ? ' on' : '') + '" onclick="attSet(\'' + (jobId||'') + '\',\'' + w.id + '\',\'' + x[0] + '\')">' + x[1] + '</button>';
-          }).join('') +
-        '</div></div>';
+        '<div class="row"><b>' + esc(w.name) + '</b><span class="muted small">' + esc(w.trade||'') + ' · ' +
+          (piece ? money(w.rate) + ' / ' + esc(workerUnit(w)) : money(w.wage)) + '</span></div>' +
+        (piece
+          ? '<form novalidate onsubmit="return addPiece(event,\'' + w.id + '\',\'' + (jobId||'') + '\')" style="margin-top:6px">' +
+              '<div class="two"><div><input name="qty" type="number" inputmode="decimal" min="0" step="0.5" placeholder="الكمية (' + esc(workerUnit(w)) + ')"></div>' +
+              '<div><button class="btn sm" type="submit">سجّل</button></div></div></form>'
+          : '<div class="wrap" style="margin-top:6px;gap:6px">' +
+              ATT_STATES.map(function(x){
+                return '<button class="chip attbtn' + (st === x[0] ? ' on' : '') + '" onclick="attSet(\'' + (jobId||'') + '\',\'' + w.id + '\',\'' + x[0] + '\')">' + x[1] + '</button>';
+              }).join('') +
+            '</div>') +
+      '</div>';
     }).join('') + '</div>';
     var lab = jobLabour(jobId);
     if(lab.rows.length){
       html += '<div class="card"><h2>يوميات المشروع من السجل</h2><div class="calc">' +
-        lab.rows.map(function(r){ return '<div>' + esc(r.name) + ': ' + wsN(r.days) + ' يوم × ' + money(r.wage) + ' = <b>' + money(r.amount) + '</b></div>'; }).join('') +
+        lab.rows.map(function(r){ return '<div>' + esc(r.name) + ': ' + (r.piece ? (wsN(r.qty) + ' ' + esc(r.unit) + ' × ' + money(r.rate)) : (wsN(r.days) + ' يوم × ' + money(r.wage))) + ' = <b>' + money(r.amount) + '</b></div>'; }).join('') +
         '<div style="margin-top:6px">الإجمالي: <b>' + money(lab.amount) + '</b> على ' + wsN(lab.days) + ' يوم عمل</div>' +
       '</div></div>';
     }
@@ -10063,9 +10169,11 @@ function attReportHtml(j){
   var lab = jobLabour(j.id);
   if(!lab.rows.length) return '';
   return '<div class="divider"></div><h3>يوميات العمالة (سجل الحضور)</h3>' +
-    '<table><thead><tr><th>العامل</th><th>الأيام</th><th>اليومية</th><th>المستحق</th></tr></thead><tbody>' +
+    '<table><thead><tr><th>العامل</th><th>الكمية / الأيام</th><th>المعدل</th><th>المستحق</th></tr></thead><tbody>' +
       lab.rows.map(function(r){
-        return '<tr><td>' + esc(r.name) + '<div class="k">' + esc(r.trade || '') + '</div></td><td>' + wsN(r.days) + '</td><td>' + money(r.wage) + '</td><td>' + money(r.amount) + '</td></tr>';
+        return '<tr><td>' + esc(r.name) + '<div class="k">' + esc(r.trade || '') + (r.piece ? ' · بالكمية' : ' · باليومية') + '</div></td><td>' +
+          (r.piece ? wsN(r.qty) + ' ' + esc(r.unit) : wsN(r.days) + ' يوم') + '</td><td>' +
+          money(r.piece ? r.rate : r.wage) + '</td><td>' + money(r.amount) + '</td></tr>';
       }).join('') +
     '</tbody></table>' +
     '<div class="row" style="margin-top:8px"><span class="k">إجمالي يوميات العمالة</span><b>' + money(lab.amount) + '</b></div>';
