@@ -472,8 +472,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.9.3';
-var BUILD = 'd';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.9.4';
+var BUILD = 'e';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -3330,11 +3330,23 @@ function applyLayout(lid){
   if(!j || !L) return;
   var room = (j.rooms || [])[0];
   if(!room){ toast('ضيف مكان في المخطط الأول'); return; }
+  applyLayoutIn(room, L);
+  toast('التخطيط اتظبط — دوس على أي قطعة تعدّلها');
+}
+
+/* تخطيط جاهز في مكان واحد بس — مش بيمسح قطع الأماكن التانية */
+function applyLayoutIn(room, L){
+  var j = V3D_JOB;
+  if(!j || !room || !L) return 0;
   ensureRoomOpenings(j);
   var x0=num(room.x), y0=num(room.y), x1=x0+num(room.w), y1=y0+num(room.d);
   var placed = [];
-  var doors = (j.symbols || []).filter(function(s){ return DOOR_KINDS2[s.kind]; })
+  var doors = (j.symbols || []).filter(function(s){ return DOOR_KINDS2[s.kind] && roomOfPoint(num(s.x), num(s.y)) === room; })
     .map(function(s){ return {x:num(s.x), y:num(s.y), r:1.0}; });
+  if(!doors.length){
+    doors = (j.symbols || []).filter(function(s){ return DOOR_KINDS2[s.kind]; })
+      .map(function(s){ return {x:num(s.x), y:num(s.y), r:1.0}; });
+  }
   function free(p, rad, onWall){
     var i, q;
     for(i=0;i<placed.length;i++){
@@ -3351,7 +3363,10 @@ function applyLayout(lid){
     }
     return true;
   }
-  j.symbols = (j.symbols || []).filter(function(s){ return !FIX_KINDS[s.kind]; });
+  j.symbols = (j.symbols || []).filter(function(s){
+    if(!FIX_KINDS[s.kind]) return true;
+    return roomOfPoint(num(s.x), num(s.y)) !== room;
+  });
   L.items.forEach(function(it){
     var d = SYMS[it.k] || {w:0.5,h:0.5};
     var rad = Math.max(num(d.w), num(d.h)) / 2;
@@ -3377,7 +3392,7 @@ function applyLayout(lid){
   saveNow();
   if(V3D){ V3D.buildScene(); V3D.fitCamera(); }
   V3D_SEL = null; update3DSel(null);
-  toast('التخطيط اتظبط — دوس على أي قطعة تعدّلها');
+  return L.items.length;
 }
 
 function open3DMore(){
@@ -5103,7 +5118,112 @@ function runChecks(){
 var AI_KEY_NAMES = {groq: 'usta_groq_key'};
 var AI_OLD_GEMINI_KEY = 'usta_gemini_key';   /* مفتاح قديم بنمسحه لو موجود */
 var AI_PROVIDER_LABEL = {groq: 'Groq'};
-var GROQ_MODELS = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant'];
+/* موديلات Groq المجانية بالترتيب — كل واحد بنبعتله شكل الـJSON اللي بيفهمه */
+var GROQ_PLAN_MODELS = [
+  {id: 'openai/gpt-oss-120b', fmt: 'schema', effort: 'low'},
+  {id: 'openai/gpt-oss-20b', fmt: 'schema', effort: 'low'},
+  {id: 'qwen/qwen3.8-27b', fmt: 'schema'},
+  {id: 'llama-3.3-70b-versatile', fmt: 'json'},
+  {id: 'llama-3.1-8b-instant', fmt: 'json'}
+];
+
+/* شكل الخطة: JSON Schema صارم — الموديل بيتقيد بيه بدل ما يخمّن */
+var AI_PLAN_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['say', 'actions'],
+  properties: {
+    say: {type: 'string'},
+    actions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['op', 'room', 'kind', 'id', 'layout', 'x', 'y'],
+        properties: {
+          op: {type: 'string', enum: ['add', 'move', 'rotate', 'remove', 'layout']},
+          room: {type: 'string'},
+          kind: {type: 'string'},
+          id: {type: 'string'},
+          layout: {type: 'string'},
+          x: {type: 'number'},
+          y: {type: 'number'}
+        }
+      }
+    }
+  }
+};
+
+/* نوع المكان من اسمه — عشان مايتحطش جهاز حمام في أوضة نوم */
+function aiRoomKind(r){
+  var n = aiNorm((r && r.name) || '');
+  if(!n) return 'any';
+  if(/حمام|تواليت|توليت|دوره مياه|باثروم|wc/.test(n)) return 'bath';
+  if(/مطبخ/.test(n)) return 'kitchen';
+  if(/نوم|اوضه|غرفه|صاله|صالون|ريسبشن|استقبال|ليفنج|انتريه|بلكون|طرقه|مدخل|سفره|سلم|جنينه|حديقه/.test(n)) return 'other';
+  return 'any';
+}
+var AI_ROOM_KINDS = {
+  bath: ['toilet', 'sink', 'shower', 'bathtub', 'washer', 'heater'],
+  kitchen: ['ksink', 'stove', 'fridge'],
+  other: ['heater', 'washer'],
+  any: Object.keys(FIX_KINDS)
+};
+function aiAllowedKinds(room){ return (AI_ROOM_KINDS[aiRoomKind(room)] || []).slice(); }
+function aiLayoutsFor(room){
+  if(aiRoomKind(room) !== 'bath') return [];
+  return (LAYOUTS || []).filter(function(L){ return /^bath/.test(L.id); });
+}
+function aiRooms(){ return (V3D_JOB && V3D_JOB.rooms) || []; }
+function aiOpenRoom(){ return aiRooms()[0] || null; }
+function aiRoomMatch(name){
+  var q = aiNorm(name || '');
+  if(!q) return null;
+  var rs = aiRooms(), hit = null;
+  rs.forEach(function(r){ if(!hit && aiNorm(r.name) === q) hit = r; });
+  rs.forEach(function(r){ if(!hit && aiNorm(r.name) && aiNorm(r.name).indexOf(q) > -1) hit = r; });
+  rs.forEach(function(r){ if(!hit && aiNorm(r.name) && q.indexOf(aiNorm(r.name)) > -1) hit = r; });
+  return hit;
+}
+function aiTargetRoom(a){
+  var rs = aiRooms();
+  if(!rs.length) return null;
+  var raw = String((a && a.room) || '').trim();
+  if(raw){
+    var byId = rs.filter(function(r){ return r.id === raw; })[0];
+    if(byId) return byId;
+    var byName = aiRoomMatch(raw);
+    if(byName) return byName;
+  }
+  return rs[0];
+}
+/* المكان اللي فيه نقطة معينة — أو أقرب مكان ليها */
+function roomOfPoint(x, y){
+  var rs = aiRooms(), best = null, bestD = 1e9;
+  rs.forEach(function(r){
+    var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+    var dx = Math.max(x0 - x, 0, x - x1), dy = Math.max(y0 - y, 0, y - y1);
+    var dd = Math.hypot(dx, dy);
+    if(dd < bestD){ bestD = dd; best = r; }
+  });
+  return best;
+}
+/* أمثلة الأوامر بتتولد من المكان المفتوح نفسه — مش مكتوبة بحمام ثابت */
+function aiExamples(){
+  var r = aiOpenRoom(), out = [];
+  var syms = ((V3D_JOB && V3D_JOB.symbols) || []).filter(function(s){
+    return FIX_KINDS[s.kind] && roomOfPoint(num(s.x), num(s.y)) === r;
+  });
+  if(syms.length){
+    var nm = (SYMS[syms[0].kind] || {}).name || 'القطعة';
+    out.push('شيل ' + nm);
+    out.push('حرّك ' + nm + ' يمين');
+  }
+  var ks = aiAllowedKinds(r);
+  if(ks.length) out.push('حط ' + ((SYMS[ks[0]] || {}).name || ks[0]) + ' على الحيطة الشمال');
+  if(aiLayoutsFor(r).length) out.push('ظبط ' + ((r && r.name) || 'الأوضة'));
+  return out.slice(0, 3);
+}
 var AI_OPS = {move:1, rotate:1, remove:1, add:1, layout:1};
 var AI_BUSY = false, AI_UNDO = null, AI_PENDING = null, AI_LASTQ = '';
 
@@ -5180,44 +5300,40 @@ function aiKeyClear(){
 }
 
 function aiPrompt(j, room, q){
-  var x0 = num(room.x), y0 = num(room.y), W = num(room.w), D = num(room.d);
-  var rows = [], doors = [], wins = [];
+  var rs = (j.rooms || []);
+  var open = rs[0] || room;
+  var lines = [];
+  rs.forEach(function(r){
+    var kinds = aiAllowedKinds(r).map(function(k){ return k + ' (' + ((SYMS[k] || {}).name || k) + ')'; }).join(', ');
+    var lays = aiLayoutsFor(r).map(function(L){ return L.id + ' (' + L.name + ')'; }).join(', ');
+    lines.push('- id=' + r.id + ' اسم="' + (r.name || '') + '" مقاس ' + num(r.w).toFixed(2) + 'x' + num(r.d).toFixed(2) + ' م' +
+      (r === open ? ' ← المكان المفتوح دلوقتي' : '') +
+      '\n  القطع المسموحة في المكان ده: ' + (kinds || 'مفيش') +
+      (lays ? ('\n  تخطيطات جاهزة للمكان ده: ' + lays) : ''));
+  });
+  var rows = [], doors = [];
   (j.symbols || []).forEach(function(s){
-    if(DOOR_KINDS2[s.kind]) doors.push('(' + num(s.x).toFixed(2) + ',' + num(s.y).toFixed(2) + ')');
-    if(s.kind === 'window') wins.push('(' + num(s.x).toFixed(2) + ',' + num(s.y).toFixed(2) + ')');
+    var rm = roomOfPoint(num(s.x), num(s.y));
+    var where = '"' + (rm ? (rm.name || '') : '') + '"';
+    if(DOOR_KINDS2[s.kind]){ doors.push('(' + num(s.x).toFixed(2) + ',' + num(s.y).toFixed(2) + ') في ' + where); return; }
     if(!FIX_KINDS[s.kind]) return;
     var d = SYMS[s.kind] || {};
-    rows.push('- id=' + s.id + ' نوع=' + s.kind + ' (' + (d.name || s.kind) + ') مقاس ' +
-      num(d.w).toFixed(2) + 'x' + num(d.h).toFixed(2) + ' عند (' + num(s.x).toFixed(2) + ',' + num(s.y).toFixed(2) + ') دوران ' + (num(s.r) || 0));
+    rows.push('- id=' + s.id + ' نوع=' + s.kind + ' (' + (d.name || s.kind) + ') في ' + where +
+      ' مقاس ' + num(d.w).toFixed(2) + 'x' + num(d.h).toFixed(2) + ' عند (' + num(s.x).toFixed(2) + ',' + num(s.y).toFixed(2) + ')');
   });
-  var kinds = Object.keys(FIX_KINDS).map(function(k){ return k + ' (' + ((SYMS[k] || {}).name || k) + ')'; }).join(', ');
-  var lays = (LAYOUTS || []).map(function(L){ return L.id + ' (' + L.name + ')'; }).join(', ');
-  return 'انت مساعد تصميم جوّه تطبيق. الأوضة المفتوحة قدام المستخدم: ' +
-    'من (0,0) لـ (' + W.toFixed(2) + ',' + D.toFixed(2) + ') متر. ' +
-    'الأبواب عند: ' + (doors.join(' ') || 'مفيش') + '. الشبابيك عند: ' + (wins.join(' ') || 'مفيش') + '. ' +
+  return 'انت مساعد تصميم جوّه تطبيق صنايعي مصري، وبترد بـJSON بس.\n' +
+    'الأماكن اللي في المخطط:\n' + lines.join('\n') + '\n' +
     'القطع الموجودة دلوقتي:\n' + (rows.join('\n') || 'مفيش') + '\n' +
-    'أنواع القطع المسموح تضيفها: ' + kinds + '.\n' +
-    'التخطيطات الجاهزة: ' + lays + '.\n' +
+    'الأبواب: ' + (doors.join(' ') || 'مفيش') + '\n' +
     'أمر المستخدم: "' + q + '"\n' +
-    'رجّع JSON بس بالشكل ده بالحرف: {"say":"جملة قصيرة بالمصري تلخص اللي هتعمله","actions":[...]}\n' +
-    'كل action واحدة من دول بس:\n' +
-    '{"op":"add","kind":"sink","x":0.5,"y":1.2}\n' +
-    '{"op":"move","id":"<id من القائمة>","x":2.1,"y":0.8}\n' +
-    '{"op":"rotate","id":"<id>"}\n' +
-    '{"op":"remove","id":"<id>"}\n' +
-    '{"op":"layout","layout":"bath-l"}\n' +
-    'قواعد لازم تلتزم بيها: الإحداثيات بالمتر من ركن الأوضة (0,0)، وx بين 0 و' + W.toFixed(2) + ' وy بين 0 و' + D.toFixed(2) + '. ' +
-    'القطع اللي بتتحط على الحيطة: ' + Object.keys(FIX_WALL).join(', ') + '. ' +
-    'سيب متر فاضي حوالين كل باب، ممنوع أي قطعة جوّه متر من الباب. ممنوع تخرج بره الأوضة. ممنوع تلمس الأبواب أو الشبابيك. ' +
-    'ممنوع تغيّر أي حاجة بره القطع.\n' +
-    'أمثلة لأوامر بالمصري والرد المطلوب:\n' +
-    '«حط تواليت» → {"say":"هحط تواليت","actions":[{"op":"add","kind":"toilet","x":1.5,"y":0}]}\n' +
-    '«ضيف حوض على الحيطة الشمال» → {"say":"هحط حوض على الحيطة الشمال","actions":[{"op":"add","kind":"sink","x":1.0,"y":0}]}\n' +
-    '«شيل البانيو» → {"say":"هشيل البانيو","actions":[{"op":"remove","id":"<id البانيو>"}]}\n' +
-    '«حرّك الحوض يمين» → {"say":"هنقل الحوض يمين","actions":[{"op":"move","id":"<id الحوض>","x":0.8,"y":1.2}]}\n' +
-    '«لف التواليت» → {"say":"هلف التواليت","actions":[{"op":"rotate","id":"<id التواليت>"}]}\n' +
-    '«ظبط الحمام» أو «رتّب الأوضة» → {"say":"هظبط الأوضة","actions":[{"op":"layout","layout":"bath-l"}]}\n' +
-    'لو الأمر مش عن ترتيب الأوضة المفتوحة (سؤال، سعر، عميل، ميعاد، رسالة، كلام مش مفهوم)، ارجع {"say":"مش فاهم الأمر ده.","actions":[]} ومتخترعش أي تغيير. ' +
+    'رجّع JSON بالشكل ده بالحرف: {"say":"جملة قصيرة بالمصري أقل من 60 حرف","actions":[{"op":"add","room":"","kind":"","id":"","layout":"","x":0,"y":0}]}\n' +
+    'قواعد:\n' +
+    '1) op واحد من add/move/rotate/remove/layout بس، وباقي الحقول سيبها "" أو 0 لو مش مستخدمة.\n' +
+    '2) room = id المكان من قايمة الأماكن. لو المستخدم مكتبش مكان، سيب room فاضي "" (يعني المكان المفتوح). لو الأمر فيه أكتر من مكان، اعمل action لكل مكان — كل الأماكن اللي هو طلبها، مش مكان واحد.\n' +
+    '3) add: kind لازم يكون من «القطع المسموحة في المكان ده» بالحرف. move/rotate/remove: id من «القطع الموجودة» بالحرف. layout: layout من «تخطيطات جاهزة» للمكان ده.\n' +
+    '4) x,y بالمتر من ركن المكان اللي في room، وجوّه مقاس المكان، وسيب متر فاضي حوالين الباب.\n' +
+    '5) الشكل فوق والكلام ده شكل الرد بس. ممنوع تنسخ منهم أي قطعة أو مكان أو رقم، وممنوع تفترض قطعة أو مقاس من عندك. كل حاجة لازم تكون من كلام المستخدم أو من بيانات المخطط فوق.\n' +
+    '6) لو الأمر مش عن ترتيب القطع اللي فوق (سؤال، سعر، عميل، ميعاد، طلب يضيف أوض جديدة، تغيير مقاسات، كلام مش مفهوم) ارجع {"say":"","actions":[]} ومتخترعش أي حاجة.\n' +
     'متردش بأي كلام بره الـJSON.';
 }
 
@@ -5256,101 +5372,107 @@ var AI_CUR_PROVIDER = 'groq';
 function aiAsk(j, room, q){
   var text = aiPrompt(j, room, q);
   AI_CUR_PROVIDER = 'groq';
-  var gplain = {messages: [{role: 'user', content: text}], temperature: 0.2, max_tokens: 1024};
-  var gfull = JSON.parse(JSON.stringify(gplain));
-  gfull.response_format = {type: 'json_object'};
-  return aiRunPass(0, {full: gfull, plain: gplain}, [], false);
-}
-
-/* لفة كاملة على كل الموديلات؛ لو كلهم زحمة بنستنى ونعيد اللفة مرة واحدة */
-function aiRunPass(pass, bodies, tries, plain){
-  return aiTryModel(0, bodies, tries, plain).then(function(res){
-    if(res && (res.ok || res.needKey || !res.busy)) return res;
-    if(pass + 1 < AI_PASSES){
-      aiTryingAgain();
-      return aiSleep(AI_RETRY_DELAY).then(function(){ return aiRunPass(pass + 1, bodies, tries, plain); });
-    }
+  var tries = [];
+  return aiTryModel(0, text, tries, false, '', false).then(function(res){
+    if(res && !res.ok && !res.needKey) res.detail = aiDetail(tries);
     return res;
   });
 }
 
-function aiTryingAgain(){
-  var g = document.getElementById('aigo');
-  if(g){ g.textContent = 'بيحاول تاني…'; }
-  toast('جوجل مشغول — بيحاول تاني…');
+/* جسم الطلب لموديل واحد: schema صارم لو بيدعمه، وإلا json_object */
+function aiPlanBody(m, text, repair, bad, forceJson){
+  var msgs = [{role: 'system', content: 'بترد بـJSON صحيح بس، ومفيش أي كلام بره الـJSON.'}, {role: 'user', content: text}];
+  if(repair){
+    msgs.push({role: 'assistant', content: String(bad || '').slice(0, 1200) || '(رد فاضي)'});
+    msgs.push({role: 'user', content: 'الرد اللي فوق مش JSON صحيح على الشكل المطلوب. رجّع نفس الشكل بس: {"say":"جملة قصيرة","actions":[...]} — JSON صحيح بس، من غير أي شرح.'});
+  }
+  var b = {messages: msgs, temperature: 0.1};
+  if(m.fmt === 'schema' && !forceJson){
+    b.response_format = {type: 'json_schema', json_schema: {name: 'usta_plan', strict: true, schema: AI_PLAN_SCHEMA}};
+    b.max_completion_tokens = 3000;
+    if(m.effort) b.reasoning_effort = m.effort;
+  } else {
+    b.response_format = {type: 'json_object'};
+    b.max_tokens = 1200;
+  }
+  return b;
 }
 
-function aiTryModel(idx, bodies, tries, plain){
-  tries = tries || [];
-  var models = GROQ_MODELS;
-  if(idx >= models.length) return Promise.resolve(aiFailFrom(tries));
-  var model = models[idx];
-  var body = plain ? bodies.plain : bodies.full;
-  body.model = model;
-  return aiPost(model, body).then(function(r){
-    var g = aiGoogleErr(r.body);
-    tries.push({provider: AI_CUR_PROVIDER, model: model, status: r.status, gstatus: g.status, gmsg: g.msg});
-    if(r.status === 401)
-      return {ok: false, needKey: true, msg: 'مفتاح ' + AI_PROVIDER_LABEL[AI_CUR_PROVIDER] + ' مش مقبول. راجع المفتاح من زرار «مفتاح».', detail: aiDetail(tries)};
-    /* مفتاح غلط: نقف على طول ومش بنجرب موديلات تانية */
-    if(r.status === 400 && /API_KEY_INVALID|API key not valid|invalid api key/i.test(r.body))
-      return {ok: false, needKey: true, msg: 'المفتاح مش مقبول. راجع المفتاح من زرار «مفتاح».', detail: aiDetail(tries)};
-    if(r.status === 403)
-      return {ok: false, needKey: true, msg: 'المفتاح مش مسموح له بالخدمة دي. جرّب تعمل مفتاح جديد من AI Studio.', detail: aiDetail(tries)};
+function aiChoiceText(body){
+  try{
+    var o = JSON.parse(body);
+    var ch = (o.choices || [])[0] || {};
+    var c = (ch.message && ch.message.content);
+    if(Array.isArray(c)){ c = c.map(function(x){ return (x && x.text) || ''; }).join(''); }
+    return String(c || '');
+  }catch(e){ return ''; }
+}
+
+/* سبب مختصر لسطر التفاصيل — من غير أي JSON خام */
+function aiCause(r, err){
+  if(r.status === 200) return 'رد مش JSON';
+  if(r.status === 400) return /json|schema|valid|generation/i.test((err && err.msg) || '') ? 'رد مش JSON' : 'الطلب مرفوض';
+  if(r.status === 401) return 'المفتاح مش مقبول';
+  if(r.status === 403) return 'المفتاح مش مسموح له بالموديل';
+  if(r.status === 404) return 'الموديل مش متاح';
+  if(r.status === 429) return 'زحمة';
+  if(r.status >= 500) return 'السيرفر مشغول';
+  return 'HTTP ' + r.status;
+}
+
+function aiTryModel(idx, text, tries, repair, bad, forceJson){
+  var list = GROQ_PLAN_MODELS;
+  if(idx >= list.length) return Promise.resolve(aiFailFrom(tries));
+  var m = list[idx];
+  var body = aiPlanBody(m, text, repair, bad, forceJson);
+  body.model = m.id;
+  return aiPost(m.id, body).then(function(r){
+    var err = aiGoogleErr(r.body);
+    var tag = {provider: AI_CUR_PROVIDER, model: m.id, status: r.status, cause: aiCause(r, err)};
+    tries.push(tag);
     if(r.status === 200){
-      var txt = '', o = null;
-      try{ o = JSON.parse(r.body); }catch(e){ return {ok: false, msg: 'رد المساعد مش مفهوم. جرّب تاني.', detail: aiDetail(tries)}; }
-      var c = {};
-      var ch = (o.choices || [])[0] || {};
-      txt = String((ch.message && ch.message.content) || '');
-      c = ch;
-      if(!txt){
-        return {ok: false, msg: 'المساعد مردّش بخطة. جرّب تكتب الأمر بطريقة تانية.', detail: aiDetail(tries)};
-      }
-      var parsed = aiParse(txt);
-      if(!parsed.ok) parsed.detail = aiDetail(tries);
-      return parsed;
+      var txt = aiChoiceText(r.body);
+      var parsed = txt ? aiParse(txt) : {ok: false};
+      if(parsed.ok || parsed.empty) return parsed;
+      /* لفة إصلاح واحدة: بنبعت الرد الغلط نفسه ونطلب نفس الشكل بس */
+      if(!repair) return aiTryModel(idx, text, tries, true, txt, forceJson);
+      return aiTryModel(idx + 1, text, tries, false, '', false);
     }
-    /* لو جوجل رفض شكل الطلب، بنعيده من غير أي إعدادات زيادة */
-    if(r.status === 400 && !plain) return aiTryModel(idx, bodies, tries, true);
-    /* 404 أو 429 أو 500/503 أو أي حاجة تانية: نجرب الموديل اللي بعده على طول */
-    return aiTryModel(idx + 1, bodies, tries, plain);
+    if(r.status === 401)
+      return {ok: false, needKey: true, msg: 'مفتاح Groq مش مقبول. راجع المفتاح من زرار «مفتاح».', detail: aiDetail(tries)};
+    if(r.status === 400){
+      /* الشكل الصارم مرفوض: نجرب نفس الموديل بـjson_object، وبعدها إصلاح، وبعدها الموديل اللي بعده */
+      if(m.fmt === 'schema' && !forceJson && !repair) return aiTryModel(idx, text, tries, false, '', true);
+      if(!repair) return aiTryModel(idx, text, tries, true, err.msg || '', forceJson);
+      return aiTryModel(idx + 1, text, tries, false, '', false);
+    }
+    /* 403 أو 404 أو 429 أو 5xx أو أي حاجة تانية: نجرب الموديل اللي بعده */
+    return aiTryModel(idx + 1, text, tries, false, '', false);
   }).catch(function(e){
-    tries.push({model: model, status: 'شبكة', gstatus: '', gmsg: String((e && e.message) || e).slice(0, 120)});
-    return aiTryModel(idx + 1, bodies, tries, plain);
+    tries.push({provider: AI_CUR_PROVIDER, model: m.id, status: 'شبكة', cause: 'مفيش اتصال'});
+    return aiTryModel(idx + 1, text, tries, false, '', false);
   });
 }
 
 /* كل الموديلات فشلت: نقول السبب بصراحة */
 function aiFailFrom(tries){
-  var codes = tries.map(function(t){ return String(t.status); });
+  var codes = (tries || []).map(function(t){ return String(t.status); });
   function any(list){ for(var i = 0; i < list.length; i++){ if(codes.indexOf(list[i]) > -1) return true; } return false; }
   var quota = any(['429']);
   var busy = any(['500', '502', '503', '504', 'شبكة']);
-  var all404 = codes.length > 0 && codes.every(function(c){ return c === '404'; });
+  var denied = codes.length > 0 && codes.every(function(c){ return c === '403' || c === '401'; });
+  if(denied) return {ok: false, needKey: true, msg: 'مفتاح Groq مش مسموح له بالموديلات المجانية. اعمل مفتاح جديد من console.groq.com/keys.', detail: aiDetail(tries)};
   var msg;
   if(quota) msg = 'وصلت لحد الاستخدام المجاني دلوقتي. جرّب بعد شوية.';
-  else if(busy) msg = 'السيرفر مشغول دلوقتي على كل الموديلات. جرّب تاني بعد دقيقة.';
-  else if(all404) msg = 'المساعد مش متاح دلوقتي. جرّب بعد شوية.';
-  else msg = 'المساعد مردّش. جرّب تاني بعد شوية.';
+  else if(busy) msg = 'السيرفر مشغول دلوقتي. جرّب تاني بعد دقيقة.';
+  else msg = 'مش قادر أقرا الأمر ده دلوقتي.';
   return {ok: false, busy: (quota || busy), msg: msg, detail: aiDetail(tries)};
 }
 
-/* نص الخطأ اللي جوجل رجّعته، لو موجود */
-function aiGoogleErr(body){
-  try{
-    var o = JSON.parse(body);
-    var e = o.error || (Array.isArray(o) ? (o[0] && o[0].error) : null) || null;
-    if(e) return {status: String(e.status || e.type || e.code || ''), msg: String(e.message || '').replace(/\s+/g, ' ').slice(0, 220)};
-  }catch(x){}
-  return {status: '', msg: String(body || '').replace(/\s+/g, ' ').slice(0, 160)};
-}
-
-/* سطر التفاصيل اللي بيتعرض تحت الرسالة — مش مخفي */
+/* سطر التفاصيل: الموديل والسبب بس — مفيش JSON خام ولا نص إنجليزي */
 function aiDetail(tries){
   return (tries || []).map(function(t){
-    var head = (t.provider ? (AI_PROVIDER_LABEL[t.provider] || t.provider) + ' · ' : '') + 'model: ' + t.model + '  →  HTTP ' + t.status + (t.gstatus ? (' ' + t.gstatus) : '');
-    return head + (t.gmsg ? ('\n' + t.gmsg) : '');
+    return 'Groq · ' + t.model + ' — ' + (t.cause || ('HTTP ' + t.status));
   }).join('\n');
 }
 
@@ -5360,38 +5482,150 @@ function aiErrorSheet(msg, detail){
   d.id = 'aierrbox';
   d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:95;display:flex;align-items:flex-end';
   d.innerHTML = '<div class="aicard">' +
-    '<div class="row" style="align-items:center"><h2 style="flex:1">مشكلة في المساعد</h2>' +
+    '<div class="row" style="align-items:center"><h2 style="flex:1">المساعد</h2>' +
     '<button class="iconbtn" style="background:#eee;color:#333;flex:0 0 auto" onclick="closeSheet(\'aierrbox\')" aria-label="قفل">' + ICON.close + '</button></div>' +
-    '<div style="margin:8px 0 2px;font-size:14.5px">' + esc(msg) + '</div>' +
-    (detail ? ('<details open><summary>تفاصيل</summary><div class="aidet">' + esc(detail) + '</div></details>') : '') +
+    '<div style="margin:8px 0 2px;font-size:14.5px">' + esc(msg || 'مش قادر أقرا الأمر ده دلوقتي.') + '</div>' +
+    '<div class="muted small">الأمر اللي كتبته زي ما هو في الخانة — مش هيتلغي.</div>' +
+    (detail ? ('<details><summary>تفاصيل</summary><div class="aidet">' + esc(detail) + '</div></details>') : '') +
     '<div class="row"><button class="btn sec" onclick="closeSheet(\'aierrbox\')">تمام</button>' +
-    '<button class="btn" onclick="closeSheet(\'aierrbox\');aiKeySheet()">المفتاح</button></div></div>';
+    '<button class="btn" onclick="aiRetry()">جرّب تاني</button></div></div>';
   document.body.appendChild(d);
 }
 
+function aiRetry(){
+  closeSheet('aierrbox');
+  var inp = document.getElementById('aiq');
+  if(inp && !inp.value && AI_LASTQ) inp.value = AI_LASTQ;
+  aiSend();
+}
 
-/* الحاجات المسموح للمساعد يعملها: قطع التركيبات في الأوضة المفتوحة بس */
+/* الأمر مش من شغل المساعد: بنقول له بالعربي هو بيعمل إيه وإيه اللي مكانه */
+function aiScopeSheet(){
+  var r = aiOpenRoom();
+  var nm = (r && r.name) || 'المكان';
+  var ks = aiAllowedKinds(r).map(function(k){ return (SYMS[k] || {}).name || k; });
+  var line = ks.length
+    ? ('المساعد بيرتّب القطع جوه الأماكن اللي في المخطط بس. قطع «' + nm + '»: ' + ks.join('، ') + '.')
+    : ('المساعد بيرتّب القطع جوه الأماكن اللي في المخطط بس — و«' + nm + '» مفيهاش قطع بيرتّبها.');
+  var old = document.getElementById('aihelpbox'); if(old) old.remove();
+  var d = document.createElement('div');
+  d.id = 'aihelpbox';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:95;display:flex;align-items:flex-end';
+  d.innerHTML = '<div class="aicard">' +
+    '<div class="row" style="align-items:center"><h2 style="flex:1">المساعد</h2>' +
+    '<button class="iconbtn" style="background:#eee;color:#333;flex:0 0 auto" onclick="closeSheet(\'aihelpbox\')" aria-label="قفل">' + ICON.close + '</button></div>' +
+    '<div style="margin:8px 0 2px;font-size:14.5px">' + esc(line) + '</div>' +
+    '<div class="muted small">تضيف أوض أو تغيّر المقاسات من «إدخال يدوي» في الشغالة، أو من «صوّر مخطط».</div>' +
+    '<div class="row"><button class="btn sec" onclick="closeSheet(\'aihelpbox\')">تمام</button>' +
+    (V3D_JOB && V3D_JOB.id ? '<button class="btn" onclick="closeSheet(\'aihelpbox\');go(\'#/job/' + V3D_JOB.id + '\')">افتح الشغالة</button>' : '') + '</div></div>';
+  document.body.appendChild(d);
+}
+
+/* الحاجات المسموح للمساعد يعملها: قطع التركيبات جوه الأماكن اللي في المخطط */
+function aiNormAction(a){
+  if(!a || typeof a !== 'object') return null;
+  return {
+    op: String(a.op || '').trim().toLowerCase(),
+    room: String(a.room || '').trim(),
+    kind: String(a.kind || '').trim(),
+    id: String(a.id || '').trim(),
+    layout: String(a.layout || '').trim(),
+    x: num(a.x),
+    y: num(a.y)
+  };
+}
+
 function aiActionOk(a){
-  if(!a || typeof a !== 'object' || !AI_OPS[a.op]) return false;
-  if(a.op === 'layout') return (LAYOUTS || []).some(function(L){ return L.id === a.layout; });
-  if(a.op === 'add') return !!FIX_KINDS[a.kind];
+  if(!a || !AI_OPS[a.op]) return false;
+  var r = aiTargetRoom(a);
+  if(!r) return false;
+  if(a.op === 'layout') return aiLayoutsFor(r).some(function(L){ return L.id === a.layout; });
+  if(a.op === 'add'){
+    if(!FIX_KINDS[a.kind]) return false;
+    if(aiAllowedKinds(r).indexOf(a.kind) < 0) return false;
+    return isFinite(a.x) && isFinite(a.y);
+  }
   var s = (V3D_JOB && (V3D_JOB.symbols || []).filter(function(x){ return x.id === a.id; })[0]) || null;
   return !!(s && FIX_KINDS[s.kind]);
 }
 
-function aiParse(txt){
-  var t = String(txt || '').trim().replace(/^```(json)?/i, '').replace(/```$/, '').trim();
-  var o = null;
-  try{ o = JSON.parse(t); }catch(e){
-    var a = t.indexOf('{'), b = t.lastIndexOf('}');
-    if(a >= 0 && b > a){ try{ o = JSON.parse(t.slice(a, b + 1)); }catch(e2){ o = null; } }
+/* أول {…} أو […] متوازن في النص، مع احترام النصوص اللي جوّاه */
+function aiBalanced(t){
+  var s = String(t || ''), start = -1, depth = 0, inStr = false, esc2 = false, ch;
+  for(var i = 0; i < s.length; i++){
+    ch = s.charAt(i);
+    if(inStr){
+      if(esc2) esc2 = false;
+      else if(ch === '\\') esc2 = true;
+      else if(ch === '"') inStr = false;
+      continue;
+    }
+    if(ch === '"'){ inStr = true; continue; }
+    if(ch === '{' || ch === '['){
+      if(depth === 0) start = i;
+      depth++;
+      continue;
+    }
+    if(ch === '}' || ch === ']'){
+      depth--;
+      if(depth === 0 && start >= 0) return s.slice(start, i + 1);
+      if(depth < 0){ depth = 0; start = -1; }
+    }
   }
-  if(!o || typeof o !== 'object') return {ok: false, msg: 'رد المساعد مش مفهوم. جرّب تكتب الأمر تاني.'};
+  return '';
+}
+
+function aiJsonTry(t){ try{ return JSON.parse(t); }catch(e){ return undefined; } }
+
+/* بنكمل الأقواس الناقصة في رد اتقطع */
+function aiClose(t){
+  var s = String(t || ''), stack = [], inStr = false, esc2 = false, ch, i;
+  for(i = 0; i < s.length; i++){
+    ch = s.charAt(i);
+    if(inStr){
+      if(esc2) esc2 = false;
+      else if(ch === '\\') esc2 = true;
+      else if(ch === '"') inStr = false;
+      continue;
+    }
+    if(ch === '"'){ inStr = true; continue; }
+    if(ch === '{') stack.push('}');
+    else if(ch === '[') stack.push(']');
+    else if(ch === '}' || ch === ']') stack.pop();
+  }
+  if(!stack.length) return '';
+  var out = s;
+  if(inStr) out += '"';
+  while(stack.length) out += stack.pop();
+  return out;
+}
+
+/* قراءة متسامحة: فواصل كود، أول {…} متوازن، خطة جوّه object أو array */
+function aiParse(txt){
+  var t = String(txt || '').trim().replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/i, '').trim();
+  var o = aiJsonTry(t);
+  if(o === undefined){
+    var b = aiBalanced(t);
+    if(b) o = aiJsonTry(b);
+  }
+  if(o === undefined){
+    /* رد اتقطع في الآخر: بنقفل الأقواس اللي فاضلة ونجرب تاني */
+    var tail = aiClose(t);
+    if(tail) o = aiJsonTry(tail);
+  }
+  if(o === undefined) return {ok: false};
+  if(Array.isArray(o)) o = {say: '', actions: o};
+  if(o && typeof o === 'object'){
+    if(!Array.isArray(o.actions) && Array.isArray(o.plan)) o = {say: o.say || '', actions: o.plan};
+    if(!Array.isArray(o.actions) && Array.isArray(o.ops)) o = {say: o.say || '', actions: o.ops};
+    if(!Array.isArray(o.actions) && o.op) o = {say: o.say || '', actions: [o]};
+  }
+  if(!o || typeof o !== 'object') return {ok: false};
   var acts = Array.isArray(o.actions) ? o.actions : [];
   var clean = [];
-  acts.forEach(function(a){ if(aiActionOk(a)) clean.push(a); });
+  acts.forEach(function(a){ var n = aiNormAction(a); if(aiActionOk(n)) clean.push(n); });
   var say = String(o.say || '').slice(0, 200);
-  if(!clean.length) return {ok: false, empty: true, msg: 'مش فاهم الأمر ده.'};
+  if(!clean.length) return {ok: false, empty: true, say: say};
   return {ok: true, say: say, actions: clean};
 }
 
@@ -5530,7 +5764,7 @@ function localCornerSpot(j, room, kind){
 
 function localBestLayout(room){
   var w = num(room.w), d = num(room.d), best = null, bestScore = 1e9;
-  (LAYOUTS || []).forEach(function(L){
+  aiLayoutsFor(room).forEach(function(L){
     var sc = Math.abs(num(L.w) - w) + Math.abs(num(L.d) - d);
     if(sc < bestScore){ bestScore = sc; best = L; }
   });
@@ -5540,7 +5774,7 @@ function localBestLayout(room){
 function localPlan(q){
   var t = aiNorm(q);
   var j = V3D_JOB, room = localRoom();
-  var examples = ['ظبط الحمام', 'حط تواليت على الحيطة الشمال', 'شيل البانيو'];
+  var examples = aiExamples();
   if(!room) return {ok: false, msg: 'افتح أوضة في التصميم الأول.', examples: examples};
 
   /* مقاس الأوضة — مش من هنا */
@@ -5625,6 +5859,7 @@ function localPlan(q){
   /* 5) ضيف قطعة */
   if(piece && (isAdd || !isRemove)){
     if(!FIX_KINDS[piece]) return {ok: false, msg: 'القطعة دي مش من حاجات الأوضة اللي بعرف أحطها.', examples: examples};
+    if(aiAllowedKinds(room).indexOf(piece) < 0) return {ok: false, msg: 'القطعة دي مش من قطع «' + ((room && room.name) || 'المكان') + '».', examples: examples};
     if(localFindPiece(j, piece)) return {ok: false, msg: 'في ' + ((SYMS[piece] || {}).name || 'قطعة') + ' في الأوضة خلاص. تحب أنقلها؟', examples: ['حرّك ' + ((SYMS[piece] || {}).name || 'القطعة') + ' يمين', 'شيل ' + ((SYMS[piece] || {}).name || 'القطعة')]};
     var wall = null, nearDoor = false, corner = false;
     Object.keys(LOCAL_WALL_WORDS).forEach(function(w){ if(!wall && t.indexOf(w) > -1) wall = LOCAL_WALL_WORDS[w]; });
@@ -5710,8 +5945,11 @@ function aiSend(){
     var g2 = document.getElementById('aigo');
     if(g2){ g2.textContent = 'ابعت'; g2.disabled = false; }
     if(!res.ok){
-      toast(res.msg);
-      if(res.empty){ aiLocalHelp('مش فاهم الأمر ده.', ['ظبط الحمام', 'حط تواليت على الحيطة الشمال', 'شيل البانيو']); return; }
+      if(res.needKey){ aiKeySheet(res.msg); return; }
+      /* قبل أي رسالة فشل: المساعد المحلي بيحاول */
+      var lp = localPlan(q);
+      if(lp.ok){ AI_PENDING = {actions: lp.actions, say: lp.say}; aiConfirmSheet(); return; }
+      if(res.empty){ aiScopeSheet(); return; }
       aiErrorSheet(res.msg, res.detail || '');
       return;
     }
@@ -5732,13 +5970,15 @@ function aiName(id){
   return d.name || s.kind;
 }
 function aiLine(a){
-  if(a.op === 'add'){ var d = SYMS[a.kind] || {}; return 'أضيف ' + (d.name || String(a.kind || '')); }
+  var r = aiTargetRoom(a), open = aiOpenRoom();
+  var inRoom = (r && r !== open) ? (' في «' + (r.name || '') + '»') : '';
+  if(a.op === 'add'){ var d = SYMS[a.kind] || {}; return 'أضيف ' + (d.name || String(a.kind || '')) + inRoom; }
   if(a.op === 'move') return 'أنقل ' + aiName(a.id) + ' لمكان تاني';
   if(a.op === 'rotate') return 'ألفّ ' + aiName(a.id);
   if(a.op === 'remove') return 'أشيل ' + aiName(a.id);
   if(a.op === 'layout'){
     var L = (LAYOUTS || []).filter(function(x){ return x.id === a.layout; })[0];
-    return 'أطبّق تخطيط ' + (L ? L.name : String(a.layout || ''));
+    return 'أطبّق تخطيط ' + (L ? L.name : String(a.layout || '')) + inRoom;
   }
   return '';
 }
@@ -5764,39 +6004,46 @@ function aiConfirmSheet(){
 function aiApply(){
   var p = AI_PENDING; if(!p) return;
   var b0 = document.getElementById('aibox'); if(b0) b0.remove();
-  var j = V3D_JOB, room = j && (j.rooms || [])[0];
-  if(!j || !room){ toast('مفيش أوضة مفتوحة.'); return; }
-  var x0 = num(room.x), y0 = num(room.y), x1 = x0 + num(room.w), y1 = y0 + num(room.d);
-  var before = JSON.stringify(j.symbols || []);
+  var j = V3D_JOB;
+  if(!j || !(j.rooms || []).length){ toast('مفيش أوضة مفتوحة.'); return; }
+  var before = JSON.stringify({symbols: j.symbols || [], rooms: j.rooms || []});
   var notes = [], did = 0;
-  function doorPts(){
-    return (j.symbols || []).filter(function(s){ return DOOR_KINDS2[s.kind]; })
-      .map(function(s){ return {x: num(s.x), y: num(s.y)}; });
+
+  function doorPts(room){
+    var all = (j.symbols || []).filter(function(s){ return DOOR_KINDS2[s.kind]; });
+    var mine = all.filter(function(s){ return roomOfPoint(num(s.x), num(s.y)) === room; });
+    return (mine.length ? mine : all).map(function(s){ return {x: num(s.x), y: num(s.y)}; });
   }
-  function nearDoor(x, y){
-    var dp = doorPts(), i;
+  function nearDoor(room, x, y){
+    var dp = doorPts(room), i;
     for(i = 0; i < dp.length; i++){ if(Math.hypot(dp[i].x - x, dp[i].y - y) < 1.0) return true; }
     return false;
   }
-  function clampPt(x, y){
+  function clampPt(room, x, y){
+    var x0 = num(room.x), y0 = num(room.y), x1 = x0 + num(room.w), y1 = y0 + num(room.d);
     if(!isFinite(x) || !isFinite(y)) return null;
     return {x: Math.min(Math.max(x, x0 + 0.15), x1 - 0.15), y: Math.min(Math.max(y, y0 + 0.15), y1 - 0.15)};
   }
+
   /* التخطيط الأول لو موجود */
   p.actions.forEach(function(a){
     if(a.op !== 'layout') return;
-    var L = (LAYOUTS || []).filter(function(x){ return x.id === a.layout; })[0];
-    if(!L){ notes.push('التخطيط المطلوب مش موجود.'); return; }
-    applyLayout(L.id); did++;
+    var room = aiTargetRoom(a);
+    var L = aiLayoutsFor(room).filter(function(x){ return x.id === a.layout; })[0];
+    if(!L){ notes.push('التخطيط المطلوب مش مناسب للمكان ده.'); return; }
+    applyLayoutIn(room, L);
+    did++;
   });
   p.actions.forEach(function(a){
     if(a.op === 'layout') return;
+    var room = aiTargetRoom(a);
+    if(!room) return;
     var s = null, i;
     if(a.op === 'add'){
-      if(!FIX_KINDS[a.kind]){ notes.push('القطعة المطلوبة مش مسموحة.'); return; }
-      var pt = clampPt(num(a.x), num(a.y));
+      if(!FIX_KINDS[a.kind] || aiAllowedKinds(room).indexOf(a.kind) < 0){ notes.push('القطعة المطلوبة مش من قطع «' + (room.name || 'المكان') + '».'); return; }
+      var pt = clampPt(room, num(a.x), num(a.y));
       if(!pt) return;
-      if(nearDoor(pt.x, pt.y)){ notes.push('مش هحط ' + ((SYMS[a.kind] || {}).name || 'قطعة') + ' قصاد الباب.'); return; }
+      if(nearDoor(room, pt.x, pt.y)){ notes.push('مش هحط ' + ((SYMS[a.kind] || {}).name || 'قطعة') + ' قصاد الباب.'); return; }
       var ns = {id: uid(), kind: a.kind, x: pt.x, y: pt.y, r: 0, k: 1};
       if(FIX_WALL[a.kind]){ var sn0 = snapToWall(room, a.kind, pt.x, pt.y); ns.x = sn0.x; ns.y = sn0.y; }
       ns.x = Math.round(ns.x * 100) / 100; ns.y = Math.round(ns.y * 100) / 100;
@@ -5804,12 +6051,13 @@ function aiApply(){
     }
     for(i = 0; i < (j.symbols || []).length; i++){ if(j.symbols[i].id === a.id){ s = j.symbols[i]; break; } }
     if(!s || !FIX_KINDS[s.kind]){ notes.push('مش لاقي القطعة اللي المساعد قصده.'); return; }
+    var sroom = roomOfPoint(num(s.x), num(s.y)) || room;
     if(a.op === 'move'){
-      var pt2 = clampPt(num(a.x), num(a.y));
+      var pt2 = clampPt(sroom, num(a.x), num(a.y));
       if(!pt2) return;
-      if(nearDoor(pt2.x, pt2.y)){ notes.push('مش هنقل ' + ((SYMS[s.kind] || {}).name || 'قطعة') + ' قصاد الباب.'); return; }
+      if(nearDoor(sroom, pt2.x, pt2.y)){ notes.push('مش هنقل ' + ((SYMS[s.kind] || {}).name || 'قطعة') + ' قصاد الباب.'); return; }
       var fx = pt2.x, fy = pt2.y;
-      if(FIX_WALL[s.kind]){ var sn = snapToWall(room, s.kind, pt2.x, pt2.y); fx = sn.x; fy = sn.y; }
+      if(FIX_WALL[s.kind]){ var sn = snapToWall(sroom, s.kind, pt2.x, pt2.y); fx = sn.x; fy = sn.y; }
       s.x = Math.round(fx * 100) / 100; s.y = Math.round(fy * 100) / 100; did++; return;
     }
     if(a.op === 'rotate'){ s.r = ((num(s.r) || 0) + 90) % 360; did++; return; }
@@ -5826,7 +6074,11 @@ function aiApply(){
 
 function aiUndo(){
   if(!AI_UNDO) return;
-  V3D_JOB.symbols = JSON.parse(AI_UNDO);
+  try{
+    var st = JSON.parse(AI_UNDO);
+    V3D_JOB.symbols = st.symbols || [];
+    if(st.rooms) V3D_JOB.rooms = st.rooms;
+  }catch(e){}
   AI_UNDO = null;
   saveNow();
   if(V3D && V3D.buildScene) V3D.buildScene();
