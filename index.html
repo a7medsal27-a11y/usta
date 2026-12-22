@@ -396,7 +396,8 @@ audio{width:100%;margin-top:8px}
 }
 
 /* ===== ورشة الألوميتال ===== */
-.alutypes .chip{cursor:pointer;font-family:inherit}
+.alutypes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.alutypes .chip{cursor:pointer;font-family:inherit;text-align:center;padding:9px 6px;font-size:14.5px;border:1.5px solid var(--line)}
 .alutypes .chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 .aluleaves{margin-top:10px;display:grid;gap:8px}
 .aluleaf{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft)}
@@ -534,7 +535,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.17.0';
+var APP_VERSION = '1.17.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -8399,7 +8400,8 @@ function viewAlu(id){
   html += '<div class="card"><h2>٧. الإجمالي</h2>' +
     '<div class="calc">' +
       '<div>قطاعات ألومنيوم: <b>' + aluM2(m.aluM) + ' م</b></div>' +
-      '<div>زجاج: <b>' + aluM2(m.glassM2) + ' م²</b>' + (m.glassRows.length ? ' <span class="muted small">(' + m.glassRows.map(function(g){ return aluNum(g.w) + '×' + aluNum(g.h); }).join(' · ') + ' سم)</span>' : '') + '</div>' +
+      '<div>زجاج: <b>' + aluM2(m.glassM2) + ' م²</b></div>' +
+      (m.glassRows.length ? '<div class="muted small" style="margin:-4px 0 4px">مقاس الزجاج: ' + m.glassRows.map(function(g){ return '<span class="ltr">' + aluNum(g.w) + '×' + aluNum(g.h) + '</span>'; }).join(' · ') + ' سم لكل درفة</div>' : '') +
       '<div>كوالين: <b>' + m.locks + '</b> · مفصلات: <b>' + m.hinges + '</b></div>' +
       '<div>سيلكون: <b>' + m.tubes + '</b> أنبوب <span class="muted small">(' + aluM2(m.sealM) + ' م جلد ÷ ١٢ م للأنبوب)</span></div>' +
     '</div>' +
