@@ -498,8 +498,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.11.0';
-var BUILD = 'p';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.11.1';
+var BUILD = 'q';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -1423,6 +1423,8 @@ function viewHome(){
     var st = jobStatus(j);
     var pillCls = (st==='done'||st==='paid') ? 'paid' : (st==='overdue' ? 'late' : 'open');
     var sub = [j.clientName, j.desc].filter(Boolean).join(' · ');
+    var pn = photoCount(j);
+    if(pn) sub += (sub ? ' · ' : '') + pn + ' صور';
     var waTxt = 'مرحباً ' + (j.clientName || '') + '، بخصوص ' + (j.title || 'الشغالة');
     return '<div class="jobcard" onclick="go(\'#/job/' + j.id + '\')">' +
       '<div class="row start" style="align-items:flex-start">' +
