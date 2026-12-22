@@ -472,8 +472,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.10.1';
-var BUILD = 'h';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.10.2';
+var BUILD = 'i';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -5749,6 +5749,16 @@ function aiChoiceText(body){
     if(Array.isArray(c)){ c = c.map(function(x){ return (x && x.text) || ''; }).join(''); }
     return String(c || '');
   }catch(e){ return ''; }
+}
+
+/* نص الخطأ اللي المزوّد رجّعه، لو موجود */
+function aiGoogleErr(body){
+  try{
+    var o = JSON.parse(body);
+    var e = o.error || (Array.isArray(o) ? (o[0] && o[0].error) : null) || null;
+    if(e) return {status: String(e.status || e.type || e.code || ''), msg: String(e.message || '').replace(/\s+/g, ' ').slice(0, 220)};
+  }catch(x){}
+  return {status: '', msg: String(body || '').replace(/\s+/g, ' ').slice(0, 160)};
 }
 
 /* سبب مختصر لسطر التفاصيل — من غير أي JSON خام */
