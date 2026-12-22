@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.30.3';
+var APP_VERSION = '1.31.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -602,6 +602,23 @@ function migrateDB(db){
   if(!db.att || typeof db.att !== 'object') db.att = {};
   if(!Array.isArray(db.wages)) db.wages = [];
   if(!Array.isArray(db.pieces)) db.pieces = [];
+  /* ===== تثبيت التخصص على كل حاجة قديمة عشان ماتضيعش ولا تختلط ===== */
+  if(db.profile) db.profile.trade = canonTrade(db.profile.trade) || db.profile.trade || '';
+  (db.jobs||[]).forEach(function(j){ j.trade = canonTrade(j.trade) || (db.profile && canonTrade(db.profile.trade)) || 'عام'; });
+  (db.workers||[]).forEach(function(w){
+    if(w.trade) { w.trade = canonTrade(w.trade); return; }
+    var counts = {}, keys = Object.keys(db.att||{});
+    for(var i=0;i<keys.length;i++){
+      if(keys[i].split('|')[1] !== w.id) continue;
+      var a = db.att[keys[i]];
+      var jj = (db.jobs||[]).filter(function(x){ return x.id === (a && a.j); })[0];
+      if(jj && jj.trade) counts[jj.trade] = (counts[jj.trade]||0)+1;
+    }
+    var best = '', n = 0;
+    Object.keys(counts).forEach(function(t){ if(counts[t] > n){ n = counts[t]; best = t; } });
+    w.trade = canonTrade(best) || (db.profile && canonTrade(db.profile.trade)) || ((db.jobs||[])[0] && (db.jobs||[])[0].trade) || 'عام';
+  });
+  (db.templates||[]).forEach(function(t){ t.trade = canonTrade(t.trade) || (db.profile && canonTrade(db.profile.trade)) || 'عام'; });
   return db;
 }
 
@@ -737,7 +754,7 @@ function fmtDate(iso){
 function fmtTime(ts){ var d=new Date(ts); return d.getDate()+' '+MONTHS[d.getMonth()]+' — '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
 function toast(msg){ var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(t._h); t._h=setTimeout(function(){ t.classList.remove('show'); },2600); }
-function job(id){ return DB.jobs.filter(function(j){ return j.id===id; })[0]; }
+function job(id){ return jobsOf().filter(function(j){ return j.id===id; })[0]; }
 
 /* ===== كل مكان ليه باب وشباك تلقائي ===== */
 var FIX_WALL = {toilet:1, sink:1, heater:1, ksink:1};
@@ -1033,7 +1050,7 @@ function jobProgress(j){
   return Math.max(0, Math.min(1, jobPaid(j)/price));
 }
 function jobRemainingTotal(){
-  return (DB.jobs||[]).reduce(function(s,j){ return s + jobDue(j); }, 0);
+  return jobsOf().reduce(function(s,j){ return s + jobDue(j); }, 0);
 }
 /* ================= التحقق من الفورم ================= */
 var DIM_MAX = 100;            /* أقصى بُعد للأوضة بالمتر */
@@ -1096,7 +1113,7 @@ function delPayment(id, pid){
   saveNow(); render();
 }
 function jobPaidTotal(){
-  return (DB.jobs||[]).reduce(function(s,j){ return s+jobPaid(j); },0);
+  return jobsOf().reduce(function(s,j){ return s+jobPaid(j); },0);
 }
 function roomArea(r){ return num(r.w)*num(r.d); }
 function roomPerimeter(r){ return 2*(num(r.w)+num(r.d)); }
@@ -1253,6 +1270,15 @@ function groupsFor(trade){
 }
 
 var TRADES = ['سباكة','كهرباء','تكييف','نجارة','نقاشة','دهانات','سيراميك','محارة','مقاولات','صيانة','ألوميتال','عام'];
+/* ===== كل تخصص عالم لوحده: مفيش بيانات بتتشاف من تخصص تاني ===== */
+var TRADE_ALIAS = {'سباك':'سباكة','سباكه':'سباكة','كهربا':'كهرباء','كهربائي':'كهرباء','نقاش':'نقاشة','نجار':'نجارة','ألمنيوم':'ألوميتال','الوميتال':'ألوميتال','الومنيوم':'ألوميتال'};
+function canonTrade(t){ var x = String(t||'').trim(); if(!x) return ''; if(TRADE_ALIAS[x]) return TRADE_ALIAS[x]; return x; }
+function activeTrade(){ return (DB && DB.profile) ? canonTrade(DB.profile.trade) : ''; }
+function inTrade(r){ var a = activeTrade(); if(!a) return false; return canonTrade(r && r.trade) === a; }
+function jobsOf(){ return (DB && DB.jobs ? DB.jobs : []).filter(inTrade); }
+function workersOf(){ return (DB && DB.workers ? DB.workers : []); }
+function tradeJobIds(){ return jobsOf().map(function(j){ return j.id; }); }
+function templatesOf(){ return (DB && DB.templates ? DB.templates : []).filter(inTrade); }
 
 
 /* ================= التنقل ================= */
@@ -1409,6 +1435,9 @@ function render(){
     if(lg && lk && lk.href) lg.src = lk.href;
     return;
   }
+  if(!activeTrade() && parts[0] !== 'welcome'){
+    app.innerHTML = viewWelcome(); nav.innerHTML = ''; if(nav) nav.style.display='none'; window.scrollTo(0,0); return;
+  }
   if(parts[0]===''){ app.innerHTML = viewHome(); nav.innerHTML = navBar('#/'); }
   else if(parts[0]==='welcome'){ app.innerHTML = viewWelcome(); nav.innerHTML=''; }
   else if(parts[0]==='job' && parts[1]){ app.innerHTML = viewJob(parts[1]); nav.innerHTML=''; }
@@ -1468,7 +1497,7 @@ function saveWelcome(e){
   var nm = (f.name.value||'').trim();
   if(!nm) return failForm(f, f.name, 'اكتب اسمك الأول — ده اللي هيظهر في التطبيق');
   clearFormErrs(f);
-  DB.profile = {name:nm, trade:f.trade.value, phone:f.phone.value.trim()};
+  DB.profile = {name:nm, trade:canonTrade(f.trade.value) || 'سباكة', phone:f.phone.value.trim()};
   saveNow(); toast('أهلاً يا ' + DB.profile.name); go('#/'); return false;
 }
 
@@ -1477,7 +1506,7 @@ var HFILTER = 'all';
 function setFilter(f){ HFILTER = f; render(); }
 function viewHome(){
   var p = DB.profile || {};
-  var jobs = (DB.jobs||[]).slice().sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
+  var jobs = jobsOf().slice().sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
   jobs.forEach(normJob);
   var buckets = {complete:0, overdue:0, open:0};
   jobs.forEach(function(j){ buckets[jobBucket(j)]++; });
@@ -1568,7 +1597,7 @@ function viewHome(){
 function clientKey(j){ return (j.clientName || 'من غير اسم').trim() + '|' + (j.phone || '').trim(); }
 function clientList(){
   var map = {};
-  (DB.jobs||[]).forEach(function(j){
+  jobsOf().forEach(function(j){
     normJob(j);
     var k = clientKey(j);
     if(!map[k]) map[k] = {name:(j.clientName||'من غير اسم'), phone:j.phone||'', jobs:[], price:null, paid:0};
@@ -1614,7 +1643,7 @@ function viewClients(){
 
 /* ================= القياسات (قائمة) ================= */
 function viewMeasures(){
-  var jobs = (DB.jobs||[]).slice().sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
+  var jobs = jobsOf().slice().sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
   jobs.forEach(normJob);
   var html = topbar('القياسات', jobCountTxt(jobs.length));
   if(!jobs.length) html += '<div class="empty">مفيش مشاريع لسه.<br>ابدأ مشروع وبعدها قيس الأوض بالكاميرا أو بإيدك.</div>';
@@ -1636,7 +1665,7 @@ function viewMeasures(){
 
 /* ================= التقارير (قائمة) ================= */
 function viewReports(){
-  var jobs = (DB.jobs||[]).slice().sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
+  var jobs = jobsOf().slice().sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
   jobs.forEach(normJob);
   var html = topbar('التقارير', jobs.length + ' تقرير جاهز');
   if(!jobs.length) html += '<div class="empty">مفيش مشاريع لسه.<br>التقرير بيتعمل بعد ما تسجل مشروع وقياساته.</div>';
@@ -1683,10 +1712,7 @@ function viewNew(editId){
     '<label>اسم العميل</label><input name="clientName" placeholder="مثال: أ. محمد" value="' + v('clientName') + '">' +
     '<label>تليفون العميل</label><input name="phone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" value="' + v('phone') + '">' +
     '<label>العنوان</label><input name="address" placeholder="الشارع، المنطقة" value="' + v('address') + '">' +
-    '<label>نوع الشغل</label><select name="trade">' + TRADES.map(function(t){
-        var sel = (j ? (j.trade||'') : (DB.profile.trade||'سباكة')) === t ? ' selected' : '';
-        return '<option value="' + t + '"' + sel + '>' + t + '</option>';
-      }).join('') + '</select>' +
+    '<label>نوع الشغل</label><div class="muted" style="margin:-4px 0 10px">' + esc(j ? (j.trade||activeTrade()) : activeTrade()) + ' — تخصصك الحالي. تغييره من الإعدادات.</div><input type="hidden" name="trade" value="' + esc(j ? (j.trade||activeTrade()) : activeTrade()) + '">' +
     '<label>السعر المتفق عليه (ج.م)</label><input name="price" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + (j && num(j.price) ? num(j.price) : '') + '">' +
     (j ? '' : '<label>الدفعة المقدمة (ج.م)</label><input name="deposit" type="number" inputmode="decimal" min="0" step="1" placeholder="0">') +
     '<label>ميعاد الشغل</label>' + dateFieldHtml('date', j ? j.date : '') +
@@ -1750,7 +1776,7 @@ function saveNew(e, editId){
     if(price > 0 && paid > price) return failForm(f, f.price, 'السعر الجديد أقل من اللي اتحصّل (' + money(paid) + '). عدّل السعر أو امسح دفعة الأول.');
     clearFormErrs(f);
     j.title=title; j.clientName=f.clientName.value.trim(); j.phone=f.phone.value.trim();
-    j.address=f.address.value.trim(); j.trade=f.trade.value; j.price=price;
+    j.address=f.address.value.trim(); j.trade=canonTrade(f.trade.value) || j.trade || activeTrade(); j.price=price;
     j.date=f.date.value||''; j.desc=f.desc.value.trim();
     saveNow(); toast('التعديل اتحفظ'); go('#/job/'+j.id); return false;
   }
@@ -3215,7 +3241,7 @@ function pmUp(ev){
 }
 function pmSave(){
   if(!PM.lines.length || !PM.img){ toast('ارسم خط الأول'); return; }
-  var j = job(PM.jobId || (MEAS.jobId || '')) || (DB.jobs && DB.jobs[0]);
+  var j = job(PM.jobId || (MEAS.jobId || '')) || (jobsOf()[0]);
   var cv = document.getElementById('photocv');
   var url = '';
   try{ url = cv.toDataURL('image/jpeg', 0.82); }catch(e){ toast('مش قادر أحفظ الصورة'); return; }
@@ -6883,6 +6909,7 @@ function viewSettings(){
       TRADES.map(function(t){
         return '<option value="' + t + '"' + (p.trade===t?' selected':'') + '>' + t + '</option>'; }).join('') +
     '</select>' +
+    '<div class="muted small" style="margin:-6px 0 10px">كل مهنة عالم لوحدها: مشاريعها وأسعارها وتقاريرها وورشتها. العمال وسجل الحضور مشتركين بين المهن — العامل بيتسجل مرة واحدة، وكل مهنة بتشوف أيام شغله على مشاريعها هي بس. لو غيّرت المهنة، بيانات كل مهنة بتفضل محفوظة.</div>' +
     '<label>التليفون</label><input name="phone" type="tel" inputmode="tel" value="' + esc(p.phone) + '" placeholder="01xxxxxxxxx">' +
     '<button class="btn" type="submit">حفظ</button></form></div>';
 
@@ -6899,7 +6926,7 @@ function viewSettings(){
 
   html += '<div class="card"><h2>عن التطبيق</h2>' +
     '<div class="muted small">أسطى (Usta) — قياس بالكاميرا، مخطط بالرموز، ونوتات. شغال من غير نت، وكل حاجة على الجهاز.</div>' +
-    '<div class="muted small" style="margin-top:8px">' + jobCountTxt(DB.jobs.length) + '</div>' +
+    '<div class="muted small" style="margin-top:8px">' + jobCountTxt(jobsOf().length) + '</div>' +
     '<button class="btn ghost" style="margin-top:12px" onclick="go(\'#/check\')">افحص جهازك</button></div>';
 
   var provNow = aiActiveProvider();
@@ -6929,7 +6956,7 @@ function saveProfile(e){
   var nm=(f.name.value||'').trim();
   if(!nm) return failForm(f, f.name, 'اكتب اسمك الأول');
   clearFormErrs(f);
-  DB.profile = {name:nm, trade:f.trade.value, phone:f.phone.value.trim()};
+  DB.profile = {name:nm, trade:canonTrade(f.trade.value) || 'سباكة', phone:f.phone.value.trim()};
   saveNow(); toast('اتحفظ'); render(); return false;
 }
 function exportData(){
@@ -7775,7 +7802,7 @@ function shareBeforeAfter(id){
 
 /* ================= القوالب ================= */
 function viewTemplates(){
-  var list = DB.templates || [];
+  var list = templatesOf();
   var html = topbar('القوالب', 'شغل جاهز تبدأ منه');
   html += '<div class="card"><div class="muted small">أي مشروع تحفظه كقالب بيتحفظ بمقاساته ورموزه وأسعاره. افتحه، غيّر المقاسات، ويطلعلك عرض جديد في دقيقة.</div></div>';
   if(!list.length) html += '<div class="empty">مفيش قوالب لسه.<br>افتح مشروع واضغط «احفظ كقالب».</div>';
@@ -7797,7 +7824,7 @@ function saveTemplate(id){
   var name = prompt('اسم القالب:', j.title);
   if(name === null) return;
   DB.templates = DB.templates || [];
-  DB.templates.push({
+  DB.templates.push({trade: activeTrade(),
     id: uid(), name: (name || j.title).trim(),
     rooms: JSON.parse(JSON.stringify(j.rooms||[])),
     symbols: JSON.parse(JSON.stringify(j.symbols||[])),
@@ -9784,6 +9811,7 @@ function wsTotalsHtml(res){
 
 function viewWs(jobId, k){
   var j = job(jobId);
+  if(j && wsKeyOfTrade(j.trade || '') && wsKeyOfTrade(j.trade || '') !== k) return topbar('ورشة', '', true) + '<div class="empty">الورشة دي مش لمهنتك — كل مهنة ورشتها لوحدها.</div>';
   var T = wsTrade(k);
   if(!j) return topbar('ورشة', '', true) + '<div class="empty">المشروع مش موجود.</div>';
   if(!T) return topbar('ورشة', '', true) + '<div class="empty">الورشة مش موجودة.</div>';
@@ -9845,8 +9873,8 @@ function viewWsList(jobId){
   html += '<div class="card"><h2>كل مهنة ورشتها</h2>' +
     '<div class="muted small" style="margin-bottom:10px">كل مهنة ليها مدخلاتها وحسابها لوحدها، مش نفس الشاشة باسم مختلف. الأرقام بتصب في خامات المشروع والتقرير.</div>' +
     '<div class="wsnav">' +
-      '<button class="wstrade" onclick="go(\'#/alu/' + j.id + '\')"><span class="wsname">ورشة الألوميتال</span><span class="wsst on">جاهزة</span></button>' +
-      WS_TRADES.map(function(T){
+      (canonTrade(j.trade) === 'ألوميتال' ? '<button class="wstrade" onclick="go(\'#/alu/' + j.id + '\')"><span class="wsname">ورشة الألوميتال</span><span class="wsst on">جاهزة</span></button>' : '') +
+      WS_TRADES.filter(function(T){ return T.k === wsKeyOfTrade(j.trade || ''); }).map(function(T){
         return '<button class="wstrade" onclick="go(\'#/ws/' + j.id + '/' + T.k + '\')">' +
           '<span class="wsname">' + esc(T.name) + '</span>' +
           '<span class="wsst' + (T.ready ? ' on' : '') + '">' + (T.ready ? 'جاهزة' : (wsHasData(j, T.k) ? 'مدخلات محفوظة' : 'لسه')) + '</span></button>';
@@ -9899,12 +9927,12 @@ function attSet(jobId, id, state){
 function attSetAll(jobId, state){
   if(!DB.att) DB.att = {};
   var t = todayISO();
-  (DB.workers||[]).forEach(function(w){ DB.att[attKey(t, w.id)] = {s: state, j: jobId || ''}; });
+  workersOf().forEach(function(w){ DB.att[attKey(t, w.id)] = {s: state, j: jobId || ''}; });
   saveNow(); render();
   toast('اتسجلوا كلهم ' + attStateName(state));
 }
 function workerById(id){
-  var list = DB.workers || [];
+  var list = workersOf();
   for(var i=0;i<list.length;i++) if(list[i].id === id) return list[i];
   return null;
 }
@@ -9918,11 +9946,11 @@ function attDates(){
 }
 /* أيام العامل: حاضر = ١، نص = ٠٫٥، غايب = ٠ — ولو jobId اتحدد يتحسب للمشروع ده بس */
 function workerDays(id, jobId){
-  var sum = 0, att = DB.att || {};
+  var sum = 0, att = DB.att || {}, mine = jobId ? [jobId] : tradeJobIds();
   Object.keys(att).forEach(function(k){
     var parts = k.split('|');
     if(parts[1] !== id) return;
-    if(jobId && att[k].j !== jobId) return;
+    if(mine.indexOf(att[k].j) < 0) return;
     sum += attVal(att[k].s);
   });
   return Math.round(sum*100)/100;
@@ -9931,8 +9959,9 @@ function workerWage(w){ return num(w && w.wage); }
 function workerKind(w){ return (w && w.kind === 'piece') ? 'piece' : 'day'; }
 function workerUnit(w){ return (w && w.unit) ? w.unit : 'م²'; }
 function pieceQty(id, jobId){
+  var mine = jobId ? [jobId] : tradeJobIds();
   var sum = (DB.pieces||[]).filter(function(p){
-    return p.workerId === id && (!jobId || p.jobId === jobId);
+    return p.workerId === id && mine.indexOf(p.jobId) >= 0;
   }).reduce(function(a,p){ return a + num(p.qty); }, 0);
   return Math.round(sum*100)/100;
 }
@@ -9949,7 +9978,7 @@ function workerDue(id){ return Math.round((workerOwed(id) - workerPaid(id))*100)
 /* يوميات المشروع من السجل */
 function jobLabour(jobId){
   var rows = [], total = 0, days = 0;
-  (DB.workers||[]).forEach(function(w){
+  workersOf().forEach(function(w){
     if(workerKind(w) === 'piece'){
       var q = pieceQty(w.id, jobId);
       if(!(q > 0)) return;
@@ -9968,7 +9997,7 @@ function jobLabour(jobId){
 }
 /* ===== الشاشات ===== */
 function viewWorkers(){
-  var list = DB.workers || [];
+  var list = workersOf();
   var html = topbar('العمال والحضور', list.length ? (list.length + ' عامل') : '');
   html += '<div class="card"><h2>ضيف عامل</h2>' +
     '<form novalidate onsubmit="return addWorker(event)">' +
@@ -10033,6 +10062,7 @@ function addWorker(e){
     w.unit = f.unit.value || 'م²';
     if(!(w.rate > 0)) return failForm(f, f.rate, 'اكتب المعدل — لازم يكون أكبر من صفر');
   }
+  w.trade = activeTrade();
   DB.workers.push(w);
   saveNow(); render();
   toast('العامل اتضاف');
@@ -10163,7 +10193,7 @@ function delWagePay(pid, workerId){
 }
 function viewAtt(jobId){
   var j = job(jobId);
-  var workers = DB.workers || [];
+  var workers = workersOf();
   var html = topbar('حضور العمال', j ? (j.title || '') : '');
   html += '<div class="card"><div class="row"><span class="muted">النهاردة</span><b class="ltr">' + todayISO() + '</b></div>' +
     '<div class="muted small" style="margin-top:4px">دوس على حالة العامل — دوس تاني على نفس الحالة تشيلها.</div>' +
