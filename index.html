@@ -472,8 +472,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.9.5';
-var BUILD = 'f';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.10.0';
+var BUILD = 'g';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -645,6 +645,216 @@ function roomNearSymbol(j, r, kinds){
     return Math.abs(x-x0) <= 0.7 || Math.abs(x-x1) <= 0.7 || Math.abs(y-y0) <= 0.7 || Math.abs(y-y1) <= 0.7;
   });
 }
+/* ================= تعفير المكان تلقائي حسب نوعه ================= */
+/* كل نوع مكان وليه رموزه من مكتبة الرموز — مش رموز جديدة */
+var ROOM_FURN = {
+  bed:     [['bed2', 'bed1'], ['wardrobe'], ['nightstand'], ['dresser']],
+  bath:    [['shower', 'bathtub'], ['toilet'], ['sink']],
+  kitchen: [['kitchenlow'], ['ksink'], ['stove'], ['fridge']],
+  living:  [['sofa'], ['table'], ['tv']],
+  entry:   []
+};
+var ROOM_DEFAULT_SIZE = {bed: [3.5, 3.0], bath: [2.0, 1.6], kitchen: [3.0, 2.4], living: [4.0, 3.5], entry: [1.2, 2.4]};
+
+/* نوع المكان من اسمه */
+function roomTypeOf(r){
+  var n = aiNorm((r && r.name) || '');
+  if(!n) return '';
+  if(/حمام|تواليت|توليت|دوره مياه|باثروم|wc/.test(n)) return 'bath';
+  if(/مطبخ/.test(n)) return 'kitchen';
+  if(/نوم|سرير/.test(n)) return 'bed';
+  if(/صاله|صالون|ريسبشن|استقبال|ليفنج|انتريه|معيشه|جلوس|قعده/.test(n)) return 'living';
+  if(/مدخل|طرقه|طرق|كوريدور|بلكون|بلكونه|سلم|سلالم|جنينه|حديقه|سطح|مخزن|غسيل|تراس/.test(n)) return 'entry';
+  return '';
+}
+function roomOfPointIn(j, x, y){
+  var rs = (j && j.rooms) || [], best = null, bestD = 1e9;
+  rs.forEach(function(r){
+    var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+    var dx = Math.max(x0 - x, 0, x - x1), dy = Math.max(y0 - y, 0, y - y1);
+    var dd = Math.hypot(dx, dy);
+    if(dd < bestD){ bestD = dd; best = r; }
+  });
+  return best;
+}
+function furnFoot(kind, rot){
+  var d = SYMS[kind] || {w: 0.5, h: 0.5};
+  var w = num(d.w) || 0.5, h = num(d.h) || 0.5;
+  var rr = ((num(rot) % 180) + 180) % 180;
+  return (rr >= 45 && rr < 135) ? {w: h, h: w} : {w: w, h: h};
+}
+function furnRect(kind, rot, x, y){
+  var f = furnFoot(kind, rot);
+  return {x0: x - f.w/2, y0: y - f.h/2, x1: x + f.w/2, y1: y + f.h/2, w: f.w, h: f.h};
+}
+function furnHit(a, b, gap){
+  gap = gap || 0;
+  return !(a.x1 + gap <= b.x0 || b.x1 + gap <= a.x0 || a.y1 + gap <= b.y0 || b.y1 + gap <= a.y0);
+}
+function ptRectDist(px, py, r){
+  var dx = Math.max(r.x0 - px, 0, px - r.x1), dy = Math.max(r.y0 - py, 0, py - r.y1);
+  return Math.hypot(dx, dy);
+}
+/* باب أو شباك: بنسيب قدامه مساحة فاضية على قد الفتحة — مش دايرة متر حواليه */
+function furnOpeningZone(room, s){
+  var rr = furnRect(s.kind, num(s.r), num(s.x), num(s.y));
+  var cx = (rr.x0 + rr.x1) / 2, cy = (rr.y0 + rr.y1) / 2;
+  var x0 = num(room.x), y0 = num(room.y), x1 = x0 + num(room.w), y1 = y0 + num(room.d);
+  var d = {top: Math.abs(cy - y0), bottom: Math.abs(cy - y1), left: Math.abs(cx - x0), right: Math.abs(cx - x1)};
+  var side = 'top', best = d.top;
+  ['bottom', 'left', 'right'].forEach(function(k){ if(d[k] < best){ best = d[k]; side = k; } });
+  var along = (side === 'top' || side === 'bottom') ? rr.w : rr.h;
+  var half = along / 2 + 0.15;
+  var deep = DOOR_KINDS2[s.kind] ? 0.85 : 0.22;
+  if(side === 'top') return {x0: cx - half, x1: cx + half, y0: y0 - 0.05, y1: y0 + deep};
+  if(side === 'bottom') return {x0: cx - half, x1: cx + half, y0: y1 - deep, y1: y1 + 0.05};
+  if(side === 'left') return {x0: x0 - 0.05, x1: x0 + deep, y0: cy - half, y1: cy + half};
+  return {x0: x1 - deep, x1: x1 + 0.05, y0: cy - half, y1: cy + half};
+}
+function furnBlockers(j, room){
+  var out = [];
+  (j.symbols || []).forEach(function(s){
+    if(roomOfPointIn(j, num(s.x), num(s.y)) !== room) return;
+    if(DOOR_KINDS2[s.kind] || s.kind === 'window'){ out.push(furnOpeningZone(room, s)); return; }
+    out.push(furnRect(s.kind, num(s.r), num(s.x), num(s.y)));
+  });
+  return out;
+}
+function furnSpotOk(j, room, r, blockers){
+  var b = {x0: num(room.x), y0: num(room.y), x1: num(room.x) + num(room.w), y1: num(room.y) + num(room.d)};
+  if(r.x0 < b.x0 - 1e-6 || r.y0 < b.y0 - 1e-6 || r.x1 > b.x1 + 1e-6 || r.y1 > b.y1 + 1e-6) return false;
+  if(landPts(j) && !rectInLand(j, r.x0, r.y0, r.w, r.h)) return false;
+  for(var i = 0; i < blockers.length; i++){
+    if(furnHit(r, blockers[i], 0.04)) return false;
+  }
+  return true;
+}
+/* قطع بتقف في النص (ترابيزة وسط) — بنجيب أقرب مكان فاضي من نص المكان */
+function furnCenterSpot(j, room, kind, blockers){
+  var b = {x0: num(room.x), y0: num(room.y), x1: num(room.x) + num(room.w), y1: num(room.y) + num(room.d)};
+  var cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  var maxR = Math.max(b.x1 - b.x0, b.y1 - b.y0);
+  for(var rad = 0; rad <= maxR; rad += 0.1){
+    for(var ang = 0; ang < 360; ang += 30){
+      var x = Math.round((cx + Math.cos(ang * Math.PI / 180) * rad) * 100) / 100;
+      var y = Math.round((cy + Math.sin(ang * Math.PI / 180) * rad) * 100) / 100;
+      var r = furnRect(kind, 0, x, y);
+      if(furnSpotOk(j, room, r, blockers)) return {x: x, y: y, r: 0};
+    }
+  }
+  return null;
+}
+var AI_CENTER_SYMS = {table: 1};
+function furnWallSide(room, s){
+  var rr = furnRect(s.kind, num(s.r), num(s.x), num(s.y));
+  var cx = (rr.x0 + rr.x1) / 2, cy = (rr.y0 + rr.y1) / 2;
+  var x0 = num(room.x), y0 = num(room.y), x1 = x0 + num(room.w), y1 = y0 + num(room.d);
+  var d = {top: Math.abs(cy - y0), bottom: Math.abs(cy - y1), left: Math.abs(cx - x0), right: Math.abs(cx - x1)};
+  var side = 'top', best = d.top;
+  ['bottom', 'left', 'right'].forEach(function(k){ if(d[k] < best){ best = d[k]; side = k; } });
+  return side;
+}
+
+/* القطعة بضهرها على الحيطة وبتبص لجوه المكان — ولو مفيش حيطة، أقرب ركن فاضي */
+function furnTryPlace(j, room, kind, blockers, prefer){
+  var b = {x0: num(room.x), y0: num(room.y), x1: num(room.x) + num(room.w), y1: num(room.y) + num(room.d)};
+  var base = furnFoot(kind, 0);
+  var walls = [
+    {id: 'top',    len: num(room.w), rot: 0,   w: base.w, d: base.h},
+    {id: 'bottom', len: num(room.w), rot: 180, w: base.w, d: base.h},
+    {id: 'left',   len: num(room.d), rot: 270, w: base.h, d: base.w},
+    {id: 'right',  len: num(room.d), rot: 90,  w: base.h, d: base.w}
+  ];
+  walls.sort(function(a, c){ return c.len - a.len; });
+  if(prefer){
+    var pi = -1;
+    for(var z = 0; z < walls.length; z++){ if(walls[z].id === prefer){ pi = z; break; } }
+    if(pi > 0){ var pw = walls.splice(pi, 1)[0]; walls.unshift(pw); }
+  }
+  for(var i = 0; i < walls.length; i++){
+    var W = walls[i];
+    if(W.w > num(room.w) - 0.04 || W.d > num(room.d) - 0.04) continue;
+    var span = W.len - W.w - 0.06;
+    if(span < 0) continue;
+    for(var t = 0; t <= span + 1e-6; t += 0.05){
+      var x, y;
+      if(W.id === 'top'){ x = b.x0 + 0.03 + W.w/2 + t; y = b.y0 + 0.03 + W.d/2; }
+      else if(W.id === 'bottom'){ x = b.x0 + 0.03 + W.w/2 + t; y = b.y1 - 0.03 - W.d/2; }
+      else if(W.id === 'left'){ x = b.x0 + 0.03 + W.w/2; y = b.y0 + 0.03 + W.d/2 + t; }
+      else { x = b.x1 - 0.03 - W.w/2; y = b.y0 + 0.03 + W.d/2 + t; }
+      x = Math.round(x * 100) / 100; y = Math.round(y * 100) / 100;
+      var r = furnRect(kind, W.rot, x, y);
+      if(furnSpotOk(j, room, r, blockers)) return {x: x, y: y, r: W.rot};
+    }
+  }
+  var corners = [
+    {x: b.x0 + base.w/2 + 0.05, y: b.y0 + base.h/2 + 0.05, r: 0},
+    {x: b.x1 - base.w/2 - 0.05, y: b.y0 + base.h/2 + 0.05, r: 0},
+    {x: b.x0 + base.w/2 + 0.05, y: b.y1 - base.h/2 - 0.05, r: 180},
+    {x: b.x1 - base.w/2 - 0.05, y: b.y1 - base.h/2 - 0.05, r: 180}
+  ];
+  for(var c = 0; c < corners.length; c++){
+    var cc = corners[c];
+    var rr = furnRect(kind, cc.r, cc.x, cc.y);
+    if(furnSpotOk(j, room, rr, blockers)) return {x: Math.round(cc.x * 100) / 100, y: Math.round(cc.y * 100) / 100, r: cc.r};
+  }
+  return null;
+}
+/* بيفرش المكان بالرموز اللي تخص نوعه — وكل قطعة بتتحسب مرة واحدة */
+function furnishRoom(j, room){
+  var type = roomTypeOf(room);
+  var slots = ROOM_FURN[type] || [];
+  var added = [], skipped = [];
+  if(!j || !room || !slots.length){ if(room) room.furn = type; return {added: added, skipped: skipped, type: type}; }
+  var blockers = furnBlockers(j, room);
+  slots.forEach(function(alts){
+    if(typeof alts === 'string') alts = [alts];
+    for(var i = 0; i < alts.length; i++){
+      var kind = alts[i];
+      while(Array.isArray(kind) && kind.length) kind = kind[0];
+      if(!kind || !SYMS[kind]) continue;
+      var pref = '';
+      if(kind === 'tv'){
+        var sof = (j.symbols || []).filter(function(x){
+          return x.kind === 'sofa' && roomOfPointIn(j, num(x.x), num(x.y)) === room;
+        })[0];
+        if(sof){
+          var sw = furnWallSide(room, sof);
+          pref = sw === 'top' ? 'bottom' : sw === 'bottom' ? 'top' : sw === 'left' ? 'right' : 'left';
+        }
+      }
+      var spot = AI_CENTER_SYMS[kind] ? (furnCenterSpot(j, room, kind, blockers) || furnTryPlace(j, room, kind, blockers, pref))
+                                      : furnTryPlace(j, room, kind, blockers, pref);
+      if(!spot) continue;
+      j.symbols.push({id: uid(), kind: kind, x: spot.x, y: spot.y, r: spot.r, k: 1, auto: 1});
+      blockers.push(furnRect(kind, spot.r, spot.x, spot.y));
+      added.push(kind);
+      return;
+    }
+    skipped.push(alts[0]);
+  });
+  room.furn = type;
+  return {added: added, skipped: skipped, type: type};
+}
+/* بنشيل بس اللي التطبيق حطه — اللي اتحرك بإيده بيفضل */
+function unfurnishRoom(j, room){
+  var ids = {};
+  (j.symbols || []).forEach(function(s){
+    if(!s.auto) return;
+    if(roomOfPointIn(j, num(s.x), num(s.y)) === room) ids[s.id] = 1;
+  });
+  j.symbols = (j.symbols || []).filter(function(s){ return !ids[s.id]; });
+}
+function furnishNewRoom(j, room){
+  if(!j || !room || room.touched) return null;
+  return furnishRoom(j, room);
+}
+function markRoomTouched(j, x, y){
+  var r = roomOfPointIn(j, x, y);
+  if(r){ r.touched = 1; }
+  return r;
+}
+
 function ensureRoomOpenings(j){
   if(!j) return false;
   if(!j.rooms) j.rooms = [];
@@ -1675,8 +1885,17 @@ function saveRoomEdit(e, id, rid){
   if(hitRoom && overlapArea(j, r.id, num(r.x), num(r.y), w, d) > overlapArea(j, r.id, num(r.x), num(r.y), num(r.w), num(r.d)) + 0.001){
     toast(clashMsg(hitRoom.name || 'مكان تاني')); return false;
   }
+  var oldType = roomTypeOf(r);
   r.name = name; r.w = w; r.d = d; r.h = h;   /* المكان في المخطط (x/y) زي ما هو */
-  saveNow(); closeRoomEdit(); toast('المكان اتعدل' + note); render();
+  var newType = roomTypeOf(r);
+  var fmsg = '';
+  if(newType && newType !== oldType && !r.touched){
+    /* الاسم اتغير لنوع تاني: بنبدّل اللي التطبيق حاططه باللي يخص النوع الجديد */
+    unfurnishRoom(j, r);
+    var fu2 = furnishRoom(j, r);
+    if(fu2 && fu2.added.length) fmsg = ' — واتفرش بـ' + fu2.added.length + ' قطعة على نوعه الجديد';
+  }
+  saveNow(); closeRoomEdit(); toast('المكان اتعدل' + note + fmsg); render();
   return false;
 }
 function openPhotoFull(jobId){
@@ -1728,10 +1947,13 @@ function addRoom(e, id){
   var eh = numMsg('الارتفاع', h); if(eh) return failForm(f, f.h, eh);
   clearFormErrs(f);
   var pos = nextRoomPos(j, w, d);
-  j.rooms.push({id:uid(), name:name, w:w, d:d, h:h, x:pos.x, y:pos.y});
+  var nr = {id:uid(), name:name, w:w, d:d, h:h, x:pos.x, y:pos.y};
+  j.rooms.push(nr);
   ensureRoomOpenings(j);
+  var fu = furnishNewRoom(j, nr);
   saveNow();
-  toast(pos.out ? 'الأرض مليانة — المكان اتحط جنبها. صغّر المكان أو كبّر الأرض.' : 'المكان اتضاف جوه الأرض');
+  var fmsg = (fu && fu.added.length) ? (' واتفرش بـ' + fu.added.length + ' قطعة') : '';
+  toast((pos.out ? 'الأرض مليانة — المكان اتحط جنبها. صغّر المكان أو كبّر الأرض.' : 'المكان اتضاف جوه الأرض') + fmsg);
   render(); return false;
 }
 /* الأوض بتتحط في صفوف: الصف بيقف عند 9 متر وبعدها ننزل صف تحت */
@@ -1757,6 +1979,21 @@ function nextRoomPos(j, w, d){
   if(right + ROOM_GAP + w <= ROOM_ROW_MAX) return {x: right + ROOM_GAP, y: maxY};
   return {x: 0, y: maxY + depth + ROOM_GAP};
 }
+/* زرار «افرش»: يحط رموز كل مكان حسب نوعه — والمكان اللي اتربط بإيده مش بيتغيّر */
+function furnishAllRooms(){
+  var j = job(PLAN.jobId); if(!j) return;
+  if(!(j.rooms||[]).length){ toast('ضيف مكان الأول'); return; }
+  if(!confirm('أفرش الأوض برموز نوعها؟ الأوض اللي عدّلتها بإيدك مش هتتغير.')) return;
+  var added = 0, skipped = 0;
+  j.rooms.forEach(function(r){
+    if(r.touched) return;
+    var fu = furnishRoom(j, r);
+    if(fu){ added += fu.added.length; skipped += fu.skipped.length; }
+  });
+  saveNow(); render();
+  toast(added ? ('اتحط ' + added + ' رمز' + (skipped ? ('، و' + skipped + ' مش لاقيين مكان') : '')) : 'مفيش حاجة اتضافت');
+}
+
 /* زرار «رتّب»: يعيد ترتيب الأوض اللي في سطر واحد في صفوف مرتبة */
 function planTidy(){
   var j = job(PLAN.jobId); if(!j || !(j.rooms||[]).length) return;
@@ -2036,12 +2273,15 @@ function sketchAdd(){
   });
   if(bad){ toast('فيه ' + bad + ' مكان مقاسه ناقص — كمّله أو امسحه'); return; }
   if(!add.length){ toast('مفيش حاجة تتضاف'); return; }
+  var fresh = [];
   add.forEach(function(r){
     var pos = nextRoomPos(j, r.w, r.d);
     if(pos.out) outLand++;
-    j.rooms.push({id:uid(), name:r.name, w:r.w, d:r.d, h:2.8, x:pos.x, y:pos.y});
+    var nr = {id:uid(), name:r.name, w:r.w, d:r.d, h:2.8, x:pos.x, y:pos.y};
+    j.rooms.push(nr); fresh.push(nr);
   });
   ensureRoomOpenings(j);
+  fresh.forEach(function(nr){ furnishNewRoom(j, nr); });
   saveNow();
   closeSheet('sketchsheet');
   render();
@@ -3019,6 +3259,7 @@ function viewPlan(id){
       '<button class="btn sm ghost" onclick="planZoom(0.8)">−</button>' +
       '<button class="btn sm ghost" onclick="planFit()">ملاءمة</button>' +
       '<button class="btn sm ghost" onclick="planTidy()">رتّب</button>' +
+      '<button class="btn sm ghost" onclick="furnishAllRooms()">افرش</button>' +
       '<button class="btn sm ' + (PLAN.locked?'':'ghost') + '" id="planlock" onclick="togglePlanLock()" style="' + (PLAN.locked?'background:#7c3aed;color:#fff;border-color:#7c3aed':'') + '">' + (PLAN.locked?'مثبّت ✓':'تثبيت') + '</button></span></div>' +
     (landArea(j) > 0 ? '<div class="muted small" id="plandsum" style="margin-top:6px">' + landSummary(j) + '</div>' : '') +
     '<div class="wrap" style="gap:6px;margin-top:8px">' +
@@ -4017,9 +4258,13 @@ function roomStep(dx, dy){
   if(hitRoom && overlapArea(j, r.id, nx, ny, num(r.w), num(r.d)) > overlapArea(j, r.id, num(r.x), num(r.y), num(r.w), num(r.d)) + 0.001){
     toast(clashMsg(hitRoom.name || 'مكان تاني')); return;
   }
-  PLAN.undo = {id:r.id, x:num(r.x), y:num(r.y)};
-  r.x = nx; r.y = ny;
-  saveNow(); redrawRooms(); renderRoomPad();
+  PLAN.undo = {id:r.id, x:num(r.x), y:num(r.y),
+    syms:(j.symbols||[]).filter(function(s){ return roomOfPointIn(j, num(s.x), num(s.y)) === r; })
+      .map(function(s){ return {id:s.id, x:num(s.x), y:num(s.y)}; })};
+  var dg = {ox:num(r.x), oy:num(r.y), syms:PLAN.undo.syms};
+  r.x = nx; r.y = ny; r.touched = 1;
+  moveRoomSymbols(j, r, dg);
+  saveNow(); redrawRooms(); redrawSymbols(); renderRoomPad();
 }
 function roomUndo(){
   var u = PLAN.undo; if(!u) return;
@@ -4027,9 +4272,15 @@ function roomUndo(){
   var r = (j.rooms||[]).filter(function(x){ return x.id===u.id; })[0];
   if(!r) return;
   var bx = r.x, by = r.y;
+  var cur = (j.symbols||[]).filter(function(s){ return roomOfPointIn(j, num(s.x), num(s.y)) === r; })
+    .map(function(s){ return {id:s.id, x:num(s.x), y:num(s.y)}; });
   r.x = u.x; r.y = u.y;
-  PLAN.undo = {id:u.id, x:bx, y:by};
-  saveNow(); redrawRooms(); renderRoomPad(); toast('رجعت زي الأول');
+  (u.syms || []).forEach(function(o){
+    var s = (j.symbols || []).filter(function(x){ return x.id === o.id; })[0];
+    if(s){ s.x = o.x; s.y = o.y; }
+  });
+  PLAN.undo = {id:u.id, x:bx, y:by, syms:cur};
+  saveNow(); redrawRooms(); redrawSymbols(); renderRoomPad(); toast('رجعت زي الأول');
 }
 function bindRooms(){
   document.querySelectorAll('.planroom').forEach(function(el){
@@ -4040,7 +4291,9 @@ function bindRooms(){
       var r = (j.rooms||[]).filter(function(x){ return x.id===id; })[0];
       if(!r) return;
       var p = planPoint(ev);
-      PLAN.drag = {room:id, sx:ev.clientX, sy:ev.clientY, moved:false, ox:num(r.x), oy:num(r.y), px:p.x, py:p.y};
+      PLAN.drag = {room:id, sx:ev.clientX, sy:ev.clientY, moved:false, ox:num(r.x), oy:num(r.y), px:p.x, py:p.y,
+        syms:(j.symbols||[]).filter(function(s){ return roomOfPointIn(j, num(s.x), num(s.y)) === r; })
+          .map(function(s){ return {id:s.id, x:num(s.x), y:num(s.y)}; })};
       if(PLAN.selRoom !== id){ PLAN.selRoom = id; redrawRooms(); renderRoomPad(); }
     };
   });
@@ -4073,6 +4326,18 @@ function onPlanDown(ev){
   if(ev.target.closest && ev.target.closest('.plansym')) return;
   PLAN.drag = {pan:true, x:ev.clientX, y:ev.clientY, sx:ev.clientX, sy:ev.clientY, moved:false};
 }
+/* الرموز بتمشي مع المكان لما يتحرك — مش بتتساب وراه */
+function moveRoomSymbols(j, room, drag){
+  if(!j || !room || !drag) return;
+  var dx = Math.round((num(room.x) - num(drag.ox)) * 100) / 100;
+  var dy = Math.round((num(room.y) - num(drag.oy)) * 100) / 100;
+  (drag.syms || []).forEach(function(o){
+    var s = (j.symbols || []).filter(function(x){ return x.id === o.id; })[0];
+    if(!s) return;
+    s.x = Math.round((o.x + dx) * 100) / 100;
+    s.y = Math.round((o.y + dy) * 100) / 100;
+  });
+}
 function onPlanMove(ev){
   if(!PLAN.drag) return;
   if(PLAN.drag.room){
@@ -4093,12 +4358,14 @@ function onPlanMove(ev){
       }
       return true;
     };
-    if(rectInLand(jr, nx, ny, num(rr.w), num(rr.d)) && freeAt(nx, ny)){
-      rr.x = nx; rr.y = ny; redrawRooms();
-    } else if(rectInLand(jr, nx, num(rr.y), num(rr.w), num(rr.d)) && freeAt(nx, num(rr.y))){
-      rr.x = nx; redrawRooms();
-    } else if(rectInLand(jr, num(rr.x), ny, num(rr.w), num(rr.d)) && freeAt(num(rr.x), ny)){
-      rr.y = ny; redrawRooms();
+    var gx = num(rr.x), gy = num(rr.y);
+    if(rectInLand(jr, nx, ny, num(rr.w), num(rr.d)) && freeAt(nx, ny)){ gx = nx; gy = ny; }
+    else if(rectInLand(jr, nx, num(rr.y), num(rr.w), num(rr.d)) && freeAt(nx, num(rr.y))){ gx = nx; }
+    else if(rectInLand(jr, num(rr.x), ny, num(rr.w), num(rr.d)) && freeAt(num(rr.x), ny)){ gy = ny; }
+    if(gx !== num(rr.x) || gy !== num(rr.y)){
+      rr.x = gx; rr.y = gy; rr.touched = 1;
+      moveRoomSymbols(jr, rr, PLAN.drag);
+      redrawRooms(); redrawSymbols();
     } else if(cName){
       if(!PLAN.clashWarned){ PLAN.clashWarned = 1; updatePlanHint(clashMsg(cName)); }
     } else if(!PLAN.outWarned){
@@ -4148,7 +4415,12 @@ function onPlanUp(ev){
     return;
   }
   if(d.sym){
-    if(d.moved){ saveNow(); }
+    if(d.moved){
+      var js = job(PLAN.jobId);
+      var ss = js && (js.symbols||[]).filter(function(x){ return x.id === d.sym; })[0];
+      if(ss) markRoomTouched(js, num(ss.x), num(ss.y));
+      saveNow();
+    }
     else if(ev){
       askDeleteSymbol(d.sym);
     }
@@ -4742,6 +5014,7 @@ function placeSymbol(kind, ev){
   var ns = {kind:kind, w:parseLen(PLAN.size && PLAN.size.w) || 0, h:parseLen(PLAN.size && PLAN.size.h) || 0};
   var fp = fitPoint(j, p.x, p.y, kind, 0, ns);
   j.symbols.push({id:uid(), kind:kind, x:fp.x, y:fp.y, r:0, k:fp.k, w:ns.w||undefined, h:ns.h||undefined});
+  markRoomTouched(j, fp.x, fp.y);
   PLAN.size = {w:'', h:''};        /* المقاس اللي اتكتب بيتطبق على الرمز اللي اتحط بس */
   var iw = document.getElementById('nextw'); if(iw) iw.value = '';
   var ih = document.getElementById('nexth'); if(ih) ih.value = '';
@@ -4832,6 +5105,7 @@ function resizeSymbol(sid, f){
   var j = job(PLAN.jobId); if(!j) return;
   var s = (j.symbols||[]).filter(function(x){ return x.id===sid; })[0];
   if(!s) return;
+  markRoomTouched(j, num(s.x), num(s.y));
   s.sc = Math.max(0.25, Math.min(4, (num(s.sc) || 1) * f));
   var cp = fitPoint(j, s.x, s.y, s.kind, s.r, s);
   s.k = cp.k;
@@ -4845,6 +5119,7 @@ function applySymbolSize(sid){
   var w = parseLen((document.getElementById('szw')||{}).value);
   var h = parseLen((document.getElementById('szh')||{}).value);
   if(!w || !h){ toast('اكتب الطول والعرض — بالمتر أو بالسم'); return; }
+  markRoomTouched(j, num(s.x), num(s.y));
   s.w = w; s.h = h; s.sc = 1;
   var cp = fitPoint(j, s.x, s.y, s.kind, s.r, s);
   s.k = cp.k;
@@ -4861,6 +5136,7 @@ function rotateSymbol(sid){
   var j = job(PLAN.jobId); if(!j) return;
   var s = (j.symbols||[]).filter(function(x){ return x.id===sid; })[0];
   if(!s) return;
+  markRoomTouched(j, num(s.x), num(s.y));
   s.r = ((num(s.r)||0) + 90) % 360;
   var cp = fitPoint(j, s.x, s.y, s.kind, s.r, s);
   s.x = cp.x; s.y = cp.y; s.k = cp.k;
@@ -4872,6 +5148,8 @@ function closeSheet(id){
 }
 function delSymbol(sid){
   var j = job(PLAN.jobId); if(!j) return;
+  var gone = (j.symbols||[]).filter(function(s){ return s.id===sid; })[0];
+  if(gone) markRoomTouched(j, num(gone.x), num(gone.y));
   j.symbols = (j.symbols||[]).filter(function(s){ return s.id!==sid; });
   saveNow(); redrawSymbols(); updatePlanCount();
   var sl = document.getElementById('symlist');
@@ -5139,15 +5417,18 @@ var AI_PLAN_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['op', 'room', 'scope', 'kind', 'group', 'id', 'layout', 'x', 'y'],
+        required: ['op', 'room', 'scope', 'name', 'kind', 'group', 'id', 'layout', 'w', 'd', 'x', 'y'],
         properties: {
-          op: {type: 'string', enum: ['add', 'sym', 'group', 'move', 'rotate', 'remove', 'layout']},
+          op: {type: 'string', enum: ['add', 'sym', 'group', 'move', 'rotate', 'remove', 'layout', 'room']},
           room: {type: 'string'},
           scope: {type: 'string', enum: ['', 'all']},
+          name: {type: 'string'},
           kind: {type: 'string'},
           group: {type: 'string'},
           id: {type: 'string'},
           layout: {type: 'string'},
+          w: {type: 'number'},
+          d: {type: 'number'},
           x: {type: 'number'},
           y: {type: 'number'}
         }
@@ -5385,7 +5666,7 @@ function aiPrompt(j, room, q){
     'الأبواب: ' + (doors.join(' ') || 'مفيش') + '\n' +
     'مجموعات الرموز اللي تقدر تضيفها كمجموعة واحدة (group):\n' + (gLines.join('\n') || 'مفيش') + '\n' +
     'أمر المستخدم: "' + q + '"\n' +
-    'رجّع JSON بالشكل ده بالحرف: {"say":"جملة قصيرة بالمصري أقل من 60 حرف","actions":[{"op":"add","room":"","scope":"","kind":"","group":"","id":"","layout":"","x":0,"y":0}]}\n' +
+    'رجّع JSON بالشكل ده بالحرف: {"say":"جملة قصيرة بالمصري أقل من 60 حرف","actions":[{"op":"add","room":"","scope":"","name":"","kind":"","group":"","id":"","layout":"","w":0,"d":0,"x":0,"y":0}]}\n' +
     'قواعد:\n' +
     '1) op واحد من add/sym/group/move/rotate/remove/layout بس، وباقي الحقول سيبها "" أو 0 لو مش مستخدمة.\n' +
     '2) room = id المكان من قايمة الأماكن. لو كلامه مكتبش مكان، سيب room فاضي "" (يعني المكان المفتوح).\n' +
@@ -5394,7 +5675,8 @@ function aiPrompt(j, room, q){
     '5) add: kind لازم من «التركيبات المسموحة في المكان ده» بالحرف. sym: kind واحد من مجموعات الرموز. move/rotate/remove: id من «التركيبات الموجودة» بالحرف. layout: من «تخطيطات جاهزة» للمكان ده.\n' +
     '6) x,y بالمتر من ركن المكان اللي في room، وجوّه مقاس المكان، وسيب متر فاضي حوالين الباب.\n' +
     '7) الشكل والكلام ده شكل الرد بس. ممنوع تنسخ منهم أي قطعة أو مكان أو رقم، وممنوع تفترض قطعة أو مقاس من عندك. كل حاجة لازم تكون من كلام المستخدم أو من بيانات المخطط فوق.\n' +
-    '8) لو الأمر مش عن ترتيب أو إضافة حاجات في المخطط اللي فوق (سؤال، سعر، عميل، ميعاد، طلب يضيف أوض جديدة، تغيير مقاسات، كلام مش مفهوم) ارجع {"say":"","actions":[]} ومتخترعش أي حاجة.\n' +
+    '8) لو طلب يضيف مكان جديد (أوضة/مطبخ/حمام/صالة)، ارجع action بـ op="room" و name=اسم المكان بكلامه بالظبط، و w و d بالمتر لو قالهم (ولو مكتبش مقاس سيبهم 0 والتطبيق هيحط مقاس مبدئي ويظهره في شاشة التأكيد). التطبيق بيفرش المكان الجديد لوحده. لو طلب أكتر من مكان، اعمل action لكل مكان.\n' +
+    '9) لو الأمر مش عن المخطط (سؤال، سعر، عميل، ميعاد، كلام مش مفهوم) ارجع {"say":"","actions":[]} ومتخترعش أي حاجة.\n' +
     'متردش بأي كلام بره الـJSON.';
 }
 
@@ -5566,8 +5848,8 @@ function aiScopeSheet(){
   var nm = (r && r.name) || 'المكان';
   var ks = aiAllowedKinds(r).map(function(k){ return (SYMS[k] || {}).name || k; });
   var line = ks.length
-    ? ('المساعد بيرتّب القطع جوه الأماكن اللي في المخطط بس. قطع «' + nm + '»: ' + ks.join('، ') + '.')
-    : ('المساعد بيرتّب القطع جوه الأماكن اللي في المخطط بس — و«' + nm + '» مفيهاش قطع بيرتّبها.');
+    ? ('المساعد بيرتّب القطع والأوض اللي في المخطط. قطع «' + nm + '»: ' + ks.join('، ') + '.')
+    : ('المساعد بيرتّب القطع والأوض اللي في المخطط — و«' + nm + '» مفيهاش قطع بيرتّبها.');
   var old = document.getElementById('aihelpbox'); if(old) old.remove();
   var d = document.createElement('div');
   d.id = 'aihelpbox';
@@ -5576,7 +5858,7 @@ function aiScopeSheet(){
     '<div class="row" style="align-items:center"><h2 style="flex:1">المساعد</h2>' +
     '<button class="iconbtn" style="background:#eee;color:#333;flex:0 0 auto" onclick="closeSheet(\'aihelpbox\')" aria-label="قفل">' + ICON.close + '</button></div>' +
     '<div style="margin:8px 0 2px;font-size:14.5px">' + esc(line) + '</div>' +
-    '<div class="muted small">تضيف أوض أو تغيّر المقاسات من «إدخال يدوي» في الشغالة، أو من «صوّر مخطط».</div>' +
+    '<div class="muted small">مثال: «حطي جميع الأدوات في جميع الغرف» أو «ضيف أوضة نوم 3×4». المقاسات بتتظبط من «إدخال يدوي» في الشغالة أو من «صوّر مخطط».</div>' +
     '<div class="row"><button class="btn sec" onclick="closeSheet(\'aihelpbox\')">تمام</button>' +
     (V3D_JOB && V3D_JOB.id ? '<button class="btn" onclick="closeSheet(\'aihelpbox\');go(\'#/job/' + V3D_JOB.id + '\')">افتح الشغالة</button>' : '') + '</div></div>';
   document.body.appendChild(d);
@@ -5615,10 +5897,13 @@ function aiNormAction(a){
     op: String(a.op || '').trim().toLowerCase(),
     room: String(a.room || '').trim(),
     scope: (sc === 'all' ? 'all' : ''),
+    name: String(a.name || '').trim(),
     kind: aiKindNorm(a.kind),
     group: aiGroupNorm(a.group),
     id: String(a.id || '').trim(),
     layout: String(a.layout || '').trim(),
+    w: num(a.w),
+    d: num(a.d),
     x: num(a.x),
     y: num(a.y)
   };
@@ -5626,6 +5911,12 @@ function aiNormAction(a){
 
 function aiActionOk(a){
   if(!a || !AI_OPS[a.op]) return false;
+  if(a.op === 'room'){
+    var nm = String(a.name || '').trim();
+    if(!nm || nm.length > 30) return false;
+    if(num(a.w) < 0 || num(a.d) < 0 || num(a.w) > 20 || num(a.d) > 20) return false;
+    return (aiRooms().length < 12);
+  }
   var r = aiTargetRoom(a);
   if(!r) return false;
   if(a.op === 'layout') return aiLayoutsFor(r).some(function(L){ return L.id === a.layout; });
@@ -5869,6 +6160,19 @@ function localBestLayout(room){
   return best;
 }
 
+var LOCAL_ROOM_WORDS = [['اوضه نوم','أوضة نوم'],['غرفه نوم','غرفة نوم'],['غرفه','غرفة'],['اوضه','أوضة'],
+  ['حمام','حمام'],['مطبخ','مطبخ'],['صاله','صالة'],['ريسبشن','ريسبشن'],['مدخل','مدخل'],
+  ['بلكونه','بلكونة'],['طرقه','طرقة']];
+function localRoomName(t){
+  for(var i = 0; i < LOCAL_ROOM_WORDS.length; i++){ if(t.indexOf(LOCAL_ROOM_WORDS[i][0]) > -1) return LOCAL_ROOM_WORDS[i][1]; }
+  return '';
+}
+function localRoomSize(t){
+  var m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:x|×|في)\s*(\d+(?:[.,]\d+)?)/);
+  if(!m) return [0, 0];
+  return [parseFloat(String(m[1]).replace(',', '.')), parseFloat(String(m[2]).replace(',', '.'))];
+}
+
 function localGroupWord(t){
   if(/الادوات|ادوات/.test(t)) return 'أدوات';
   if(/التركيبات|تركيبات/.test(t)) return 'تركيبات';
@@ -5907,7 +6211,15 @@ function localPlan(q){
   var isAdd = /(حط|ضيف|زود|عايز|عاوز|محتاج|ركب|ضيفه|هات)/.test(t);
   var isLayout = /(ظبط|ظب\S*ط|رتب|نظم|جهز|عملي|جهزلي)/.test(t) && !piece;
 
-  /* 1) تخطيط جاهز */
+  /* 1) مكان جديد: «ضيف أوضة نوم 3×4» */
+  var rq = localRoomName(t);
+  if(rq && isAdd && !isLayout && !piece && !localPieceInText(t)){
+    var sz = localRoomSize(t);
+    return {ok: true, say: 'هضيف مكان «' + rq + '»',
+      actions: [{op: 'room', room: '', scope: '', name: rq, kind: '', group: '', id: '', layout: '', w: sz[0], d: sz[1], x: 0, y: 0}]};
+  }
+
+  /* 2) تخطيط جاهز */
   if(isLayout){
     var L = localBestLayout(room);
     if(!L) return {ok: false, msg: 'مفيش تخطيط جاهز يناسب الأوضة دي.', examples: examples};
@@ -6090,6 +6402,14 @@ function aiName(id){
 function aiLine(a){
   var r = aiTargetRoom(a), open = aiOpenRoom();
   var inRoom = (r && r !== open) ? (' في «' + (r.name || '') + '»') : '';
+  if(a.op === 'room'){
+    var nm2 = String(a.name || '').trim() || 'مكان';
+    var t2 = roomTypeOf({name: nm2});
+    var df2 = ROOM_DEFAULT_SIZE[t2] || [3.0, 3.0];
+    var w2 = num(a.w) > 0 ? num(a.w) : df2[0];
+    var d2 = num(a.d) > 0 ? num(a.d) : df2[1];
+    return 'أضيف مكان «' + nm2 + '» ' + m2(w2) + '×' + m2(d2) + ' م' + (num(a.w) > 0 ? '' : ' (مقاس مبدئي)') + ' وأفرشه';
+  }
   if(a.op === 'group'){
     var gk = aiGroupKinds(V3D_JOB, a.group).map(function(k){ return (SYMS[k] || {}).name || k; });
     var where = (a.scope === 'all') ? ('كل الأماكن (' + aiRooms().length + ')') : ('«' + ((r && r.name) || '') + '»');
@@ -6158,6 +6478,24 @@ function aiApply(){
     did++;
   }
 
+  /* الأماكن الجديدة الأول */
+  p.actions.forEach(function(a){
+    if(a.op !== 'room') return;
+    var nm = String(a.name || '').trim().slice(0, 30);
+    if(!nm){ notes.push('اسم المكان ناقص.'); return; }
+    if((j.rooms || []).length >= 12){ notes.push('المخطط فيه أماكن كتير — امسح مكان الأول.'); return; }
+    var type = roomTypeOf({name: nm});
+    var dflt = ROOM_DEFAULT_SIZE[type] || [3.0, 3.0];
+    var rw = num(a.w) > 0 ? Math.min(Math.max(num(a.w), 1), 20) : dflt[0];
+    var rd = num(a.d) > 0 ? Math.min(Math.max(num(a.d), 1), 20) : dflt[1];
+    var pos = nextRoomPos(j, rw, rd);
+    var nr = {id: uid(), name: nm, w: rw, d: rd, h: 2.8, x: pos.x, y: pos.y};
+    j.rooms.push(nr);
+    ensureRoomOpenings(j);
+    furnishRoom(j, nr);
+    did++;
+  });
+
   /* التخطيط الأول لو موجود */
   p.actions.forEach(function(a){
     if(a.op !== 'layout') return;
@@ -6168,7 +6506,7 @@ function aiApply(){
     did++;
   });
   p.actions.forEach(function(a){
-    if(a.op === 'layout') return;
+    if(a.op === 'layout' || a.op === 'room') return;
     var room = aiTargetRoom(a);
     if(!room) return;
     var s = null, i;
