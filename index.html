@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.27.2';
+var APP_VERSION = '1.27.3';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -9016,7 +9016,7 @@ function wsCerCalc(st, R){
       rows.push({name:'الوزرة', qty: skirtM, unit:'م',
         expr: 'المحيط ≈ ٤ × جذر ' + wsN(area) + ' − ٠٫٩ للباب = ' + wsN(per) + ' م، بارتفاع ' + wsN(R('skirtH')) + ' سم = ' + wsN(skirtM2) + ' م² — البلاطة الواحدة بتدي ' + stripsPerTile + ' شرائح × ' + wsN(tw/100) + ' م'});
       rows.push({name:'بلاطات الوزرة', qty: skirtTiles, unit:'بلاطة',
-        expr: wsN(per) + ' م ÷ ' + wsN(mPerTile) + ' م لكل بلاطة = ' + wsN(per/mPerTile) + ' → <b>' + skirtTiles + ' بلاطة</b>'});
+        expr: wsN(per) + ' م ÷ ' + wsN(mPerTile) + ' م لكل بلاطة = ' + wsN(per/mPerTile) + ' → <b>' + wsUnitTxt(skirtTiles, 'بلاطة') + '</b>'});
     }
   }
 
@@ -9182,7 +9182,7 @@ function wsCarpDoors(u, R){
   return 0;
 }
 function wsCarpCalc(st, R){
-  var list = (st.units instanceof Array) ? st.units : [];
+  var list = Array.isArray(st.units) ? st.units : [];
   var rows = [], totals = [], warn = [];
   if(!list.length) return {rows: [], totals: [], warn: ['ضيف وحدة الأول — الألواح والخردوات كلهم منها.']};
   var totalM2 = 0, doors = 0, kitsM = 0, bad = [];
@@ -9295,7 +9295,7 @@ function wsAcCalc(st, R){
 
   var br = wsCeil(R('bracketPerUnit') * units);
   rows.push({name:'حوامل', qty: br, unit:'حامل',
-    expr: units + ' وحدة × ' + wsN(R('bracketPerUnit')) + ' = <b>' + br + ' حامل</b>'});
+    expr: units + ' وحدة × ' + wsN(R('bracketPerUnit')) + ' = <b>' + wsUnitTxt(br, 'حامل') + '</b>'});
   totals.push({k:'bracket', label:'حوامل وكلامبات', qty: br, unit:'حامل', expr: 'حوامل من ورشة التكييف: ' + br});
 
   rows.push({name:'المصنعية', qty: units, unit:'وحدة',
@@ -9372,7 +9372,7 @@ function wsContrCalc(st, R){
 
 /* ---------- صيانة: يوميات وعمالة وقطع غيار ---------- */
 function wsMaintCalc(st, R){
-  var list = (st.items instanceof Array) ? st.items : [];
+  var list = Array.isArray(st.items) ? st.items : [];
   var rows = [], totals = [], warn = [];
   var workerDays = 0, days = 0, named = 0;
   list.forEach(function(it, i){
@@ -9583,7 +9583,7 @@ function wsListAdd(id, k, f){
   var T = wsTrade(k), field = null;
   T.inputs.forEach(function(x){ if(x.k === f) field = x; });
   if(!field) return;
-  if(!(st[f] instanceof Array)) st[f] = [];
+  if(!Array.isArray(st[f])) st[f] = [];
   if(field.kind === 'units') st[f].push({type:'wardrobe', w:120, h:100, d:60, n:1});
   else st[f].push({name:'', days:1, workers:1});
   st.__touched = 1;
@@ -9592,7 +9592,7 @@ function wsListAdd(id, k, f){
 function wsListDel(id, k, f, i){
   var j = job(id); if(!j) return;
   var st = wsOf(j, k);
-  if(!(st[f] instanceof Array)) return;
+  if(!Array.isArray(st[f])) return;
   st[f].splice(i, 1);
   if(!st[f].length) st[f].push(f === 'units' ? {type:'wardrobe', w:120, h:100, d:60, n:1} : {name:'', days:1, workers:1});
   saveNow(); render();
@@ -9600,7 +9600,7 @@ function wsListDel(id, k, f, i){
 function wsListSet(id, k, f, i, key, v){
   var j = job(id); if(!j) return;
   var st = wsOf(j, k);
-  if(!(st[f] instanceof Array) || !st[f][i]) return;
+  if(!Array.isArray(st[f]) || !st[f][i]) return;
   if(key === 'type' || key === 'name') st[f][i][key] = String(v || '');
   else st[f][i][key] = Math.max(0, num(v));
   st.__touched = 1;
@@ -9625,7 +9625,7 @@ function wsInputRow(id, k, f, st){
     '<div class="aluinp"><input type="number" inputmode="decimal" min="0" step="' + (f.step || 1) + '" value="' + wsN(st[f.k]) + '" onchange="wsSet(\'' + id + '\',\'' + k + '\',\'' + f.k + '\',this.value)"><span class="muted small">' + esc(f.unit || '') + '</span></div></div>';
 }
 function wsUnitsHtml(id, k, st){
-  var list = st.units instanceof Array ? st.units : [];
+  var list = Array.isArray(st.units) ? st.units : [];
   var h = '<div class="wslist">' + list.map(function(u, i){
     return '<div class="wsunit">' +
       '<div class="row"><select class="wssel" onchange="wsListSet(\'' + id + '\',\'' + k + '\',\'units\',' + i + ',\'type\',this.value)">' +
@@ -9644,7 +9644,7 @@ function wsUnitsHtml(id, k, st){
   return h;
 }
 function wsItemsHtml(id, k, st){
-  var list = st.items instanceof Array ? st.items : [];
+  var list = Array.isArray(st.items) ? st.items : [];
   var h = '<div class="wslist">' + list.map(function(u, i){
     return '<div class="wsunit">' +
       '<div class="row"><input class="wsnamein" type="text" placeholder="اسم البند (مثال: ترقيع سيراميك)" value="' + esc(u.name || '') + '" onchange="wsListSet(\'' + id + '\',\'' + k + '\',\'items\',' + i + ',\'name\',this.value)">' +
