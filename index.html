@@ -498,7 +498,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.11.1';
+var APP_VERSION = '1.11.2';
 var BUILD = 'q';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1424,7 +1424,7 @@ function viewHome(){
     var pillCls = (st==='done'||st==='paid') ? 'paid' : (st==='overdue' ? 'late' : 'open');
     var sub = [j.clientName, j.desc].filter(Boolean).join(' · ');
     var pn = photoCount(j);
-    if(pn) sub += (sub ? ' · ' : '') + pn + ' صور';
+    if(pn) sub += (sub ? ' · ' : '') + photoCountTxt(pn);
     var waTxt = 'مرحباً ' + (j.clientName || '') + '، بخصوص ' + (j.title || 'الشغالة');
     return '<div class="jobcard" onclick="go(\'#/job/' + j.id + '\')">' +
       '<div class="row start" style="align-items:flex-start">' +
@@ -1517,7 +1517,7 @@ function viewMeasures(){
       '<div class="row"><div style="flex:1;min-width:0"><div class="t">' + esc(j.title || 'شغالة') + '</div>' +
         '<div class="s">' + esc(j.clientName || 'من غير اسم') + ' · ' + (j.rooms||[]).length + ' مكان' +
           (area ? ' · ' + m2(area) + ' م²' : '') +
-          (photoCount(j) ? ' · ' + photoCount(j) + ' صور' : '') + '</div></div>' +
+          (photoCount(j) ? ' · ' + photoCountTxt(photoCount(j)) : '') + '</div></div>' +
         '<span class="pill ' + ((jobStatus(j)==='overdue')?'late':'open') + '">' + jobStatusLabel(j) + '</span></div>' +
       '<div class="jobact"><a href="#/measure/' + j.id + '" onclick="event.stopPropagation()">' + ICON.cam + ' قياس</a>' +
         '<a href="#/plan/' + j.id + '" onclick="event.stopPropagation()">' + ICON.plan + ' المخطط</a></div>' +
@@ -1759,7 +1759,7 @@ function tabMeas(j){
   '</div>';
 
   html += '<div class="card"><h2>صور الشغل</h2>' +
-    '<div class="row"><span class="muted small" id="phcount">' + photoCount(j) + ' صورة</span>' +
+    '<div class="row"><span class="muted small" id="phcount">' + (photoCountTxt(photoCount(j)) || 'مفيش صور') + '</span>' +
       '<span class="wrap" style="gap:6px">' +
         '<button class="btn sm" onclick="pickPhoto(\'' + j.id + '\',\'before\')">+ قبل</button>' +
         '<button class="btn sm sec" onclick="pickPhoto(\'' + j.id + '\',\'after\')">+ بعد</button>' +
@@ -7141,6 +7141,7 @@ function photosDeleteJob(jobId){
   });
 }
 function photoCount(j){ return ((j && j.photos && j.photos.items) || []).length; }
+function photoCountTxt(n){ n = n || 0; if(!n) return ''; if(n===1) return 'صورة واحدة'; if(n===2) return 'صورتين'; if(n<=10) return n + ' صور'; return n + ' صورة'; }
 function photoURL(id){
   if(PHOTO_URLS[id]) return Promise.resolve(PHOTO_URLS[id]);
   return photoGet(id).then(function(rec){
