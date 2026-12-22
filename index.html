@@ -472,8 +472,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.10.0';
-var BUILD = 'g';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.10.1';
+var BUILD = 'h';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -5557,7 +5557,7 @@ function aiFreeSpot(j, room, kind){
   if(!aiNearDoor(j, room, cx, cy) && !aiBlocked(j, room, kind, cx, cy)) return {x: Math.round(cx * 100) / 100, y: Math.round(cy * 100) / 100};
   return null;
 }
-var AI_OPS = {move:1, rotate:1, remove:1, add:1, layout:1, sym:1, group:1};
+var AI_OPS = {move:1, rotate:1, remove:1, add:1, layout:1, sym:1, group:1, room:1};
 var AI_BUSY = false, AI_UNDO = null, AI_PENDING = null, AI_LASTQ = '';
 
 function aiKeyOf(p){ try{ return (localStorage.getItem(AI_KEY_NAMES[p] || '') || '').trim(); }catch(e){ return ''; } }
