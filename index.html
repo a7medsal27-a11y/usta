@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.24.0';
+var APP_VERSION = '1.25.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7061,10 +7061,12 @@ var TRADE_ITEMS = {
     {k:'labor', label:'مصنعية دهانات (بالمتر)', unit:'م²', price:null, calc:function(a){ return {v:a.paint, f:'مساحة الدهان ' + m1(a.paint) + ' م²'}; }}
   ],
   'تكييف': [
-    {k:'copper', label:'مواسير نحاس', unit:'متر', price:null, calc:function(a){ return {v:Math.max(4, a.per*0.8), f:'محيط ' + m1(a.per) + ' × 0.8 (رحلة الوحدة)'}; }},
-    {k:'insul', label:'عزل مواسير', unit:'متر', price:null, calc:function(a){ return {v:Math.max(4, a.per*0.8), f:'زي طول النحاس'}; }},
-    {k:'drainp', label:'خرطوم صرف', unit:'متر', price:null, calc:function(a){ return {v:Math.max(3, Math.ceil(a.wall*0.05)), f:'جدران ' + m1(a.wall) + ' × 0.05'}; }},
-    {k:'bracket', label:'حوامل وكلامبات', unit:'عدد', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.per/2)), f:'محيط ' + m1(a.per) + ' ÷ 2'}; }}
+    /* من ورشة التكييف: الحمل الحراري → قدرة تجارية → نحاس وصرف وحوامل */
+    {k:'copper', label:'مواسير نحاس', unit:'م', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.floor/6)), f:'أرضية ' + m1(a.floor) + ' ÷ ٦ م² لكل وحدة × ٤ م'}; }},
+    {k:'insul', label:'عزل مواسير (أرم فليكس ٩ مم)', unit:'م', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.floor/6)), f:'زي طول النحاس'}; }},
+    {k:'drainp', label:'خرطوم صرف', unit:'م', price:null, calc:function(a){ return {v:Math.max(3, Math.ceil(a.floor/8)), f:'أرضية ' + m1(a.floor) + ' ÷ ٨ × ٣ م'}; }},
+    {k:'bracket', label:'حوامل وكلامبات', unit:'حامل', price:null, calc:function(a){ return {v:Math.max(2, Math.ceil(a.floor/12)*2), f:'حاملين لكل وحدة'}; }},
+    {k:'labor', label:'مصنعية تركيب تكييف', unit:'وحدة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/25)), f:'أرضية ' + m1(a.floor) + ' ÷ ٢٥ م² لكل وحدة'}; }}
   ],
   'مقاولات': [
     {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*0.2), f:'أرضية ' + m1(a.floor) + ' × 0.2 شيكارة/م²'}; }},
@@ -7127,6 +7129,7 @@ var WASTE_DEF = {
   mesh:5,                                                /* شبك */
   paint:5, sealer:5, putty:5, sandp:5, tape:0,           /* دهانات: البستلة والصنفرة */
   edge:5, hinges:5, hardware:5,                          /* شريط حافة ومفصلات وخردوات */
+  bracket:5,                                             /* حوامل تكييف */
   wire:10,                                    /* سلك */
   wood:15,                                    /* ألواح خشب */
   alum:10, glass:10,                          /* ألوميتال: قطاعات وزجاج */
@@ -8721,17 +8724,28 @@ var WS_TRADES = [
    ],
    calc: wsCarpCalc},
 
-  {k:'ac', trade:'تكييف', name:'ورشة التكييف', ready:false,
-   sub:'مساحة الأوضة وحمل الحرارة: قدرة BTU، نحاس، صرف، وحوامل.',
+  {k:'ac', trade:'تكييف', name:'ورشة التكييف', ready:true,
+   sub:'أبعاد الأوضة والواجهة: حمل BTU، أقرب قدرة تجارية، قطر النحاس وأمتاره، العزل، الصرف، والحوامل.',
    inputs:[
      {k:'area',   label:'مساحة الأوضة',  unit:'م²', def:0, from:'floor'},
      {k:'height', label:'ارتفاع السقف',  unit:'م',  def:2.8},
      {k:'people', label:'عدد الأفراد',   unit:'فرد', def:2},
-     {k:'sun',    label:'التعرّض للشمس', type:'select', def:'normal',
-      opts:[['normal','عادي'],['sunny','شمس مباشرة'],['top','دور أخير / سطح']]},
+     {k:'sun',    label:'الواجهة والدور', type:'select', def:'normal',
+      opts:[['normal','عادي / بحري'],['sunny','مشمسة / غربية'],['top','دور أخير تحت السطح']]},
+     {k:'kitchen', label:'مطبخ مفتوح / أجهزة حرارية', type:'select', def:'no', opts:[['no','لأ'],['yes','أيوه']]},
      {k:'units',  label:'عدد الوحدات',   unit:'وحدة', def:1}
    ],
-   rates:[]},
+   rates:[
+     {k:'btuM3',    label:'BTU لكل متر مكعب',        unit:'BTU', def:250},
+     {k:'btuM3Sun', label:'BTU لكل م³ للمشمس/الدور الأخير', unit:'BTU', def:300},
+     {k:'btuPerson',label:'BTU لكل فرد زيادة',       unit:'BTU', def:600},
+     {k:'btuKitchen', label:'BTU للمطبخ المفتوح',    unit:'BTU', def:4000},
+     {k:'btuPerHp', label:'BTU لكل حصان',            unit:'BTU', def:8000},
+     {k:'copperPerUnit', label:'متر نحاس لكل وحدة',  unit:'م', def:4},
+     {k:'drainPerUnit',  label:'متر صرف لكل وحدة',   unit:'م', def:3},
+     {k:'bracketPerUnit',label:'حوامل لكل وحدة',     unit:'حامل', def:2}
+   ],
+   calc: wsAcCalc},
 
   {k:'contr', trade:'مقاولات', name:'ورشة المقاولات', ready:false,
    sub:'مساحة البناء ونوع الطوب: طوب، أسمنت، رمل، حديد، ونقل.',
@@ -9195,6 +9209,71 @@ function wsCarpCalc(st, R){
   totals.push({k:'labor', label:'مصنعية نجارة (بالمتر)', qty: Math.round(totalM2*100)/100, unit:'م²', expr: 'مصنعية ' + wsN(totalM2) + ' م² من ورشة النجارة'});
 
   var note = 'المقاسات من الموقع مش من الرسم. اللوح ٢٤٤×١٢٢ = ٢٫٩٧٦٨ م²، والتخانة الشائعة ١٨ مم.';
+  return {rows: rows, totals: totals, warn: warn, note: note};
+}
+
+/* ---------- تكييف: BTU والحصان والنحاس ---------- */
+var WS_AC_SIZES = [9000, 12000, 18000, 24000, 30000, 36000];
+function wsAcCopper(hp){
+  if(hp <= 1.5) return '١/٤ × ٣/٨ بوصة';
+  if(hp <= 2.25) return '١/٤ × ١/٢ بوصة';
+  if(hp <= 5) return '٣/٨ × ٥/٨ بوصة';
+  return '٣/٤ بوصة';
+}
+function wsAcCalc(st, R){
+  var area = Math.max(0, num(st.area));
+  var height = Math.max(0, num(st.height)) || 2.8;
+  var people = Math.max(0, Math.round(num(st.people)));
+  var units = Math.max(1, Math.round(num(st.units) || 1));
+  var rows = [], totals = [], warn = [];
+  if(!(area > 0)) return {rows: [], totals: [], warn: ['اكتب مساحة الأوضة الأول — الحمل والحصان كلهم منها.']};
+  var sun = st.sun === 'sunny' || st.sun === 'top';
+  var vol = area * height;
+  var perM3 = sun ? R('btuM3Sun') : R('btuM3');
+  var extraP = Math.max(0, people - 2) * R('btuPerson');
+  var kit = st.kitchen === 'yes' ? R('btuKitchen') : 0;
+  var btu = vol * perM3 + extraP + kit;
+
+  rows.push({name:'حجم الأوضة', qty: Math.round(vol*100)/100, unit:'م³',
+    expr: 'مساحة ' + wsN(area) + ' م² × ارتفاع ' + wsN(height) + ' م = <b>' + wsN(vol) + ' م³</b>'});
+  rows.push({name:'حمل التبريد', qty: Math.round(btu), unit:'BTU',
+    expr: wsN(vol) + ' م³ × ' + wsN(perM3) + ' BTU' + (sun ? ' (مشمس/دور أخير)' : '') +
+      (extraP > 0 ? ' + ' + (people-2) + ' فرد × ' + wsN(R('btuPerson')) : '') +
+      (kit > 0 ? ' + مطبخ ' + wsN(R('btuKitchen')) : '') + ' = <b>' + wsN(Math.round(btu)) + ' BTU</b>'});
+
+  var hp = btu / R('btuPerHp');
+  var need = Math.round(btu);
+  var pick = WS_AC_SIZES[WS_AC_SIZES.length-1];
+  for(var i=0;i<WS_AC_SIZES.length;i++){ if(WS_AC_SIZES[i] >= need){ pick = WS_AC_SIZES[i]; break; } }
+  var pickHp = pick / R('btuPerHp');
+  rows.push({name:'القدرة', qty: Math.round(pickHp*100)/100, unit:'حصان',
+    expr: wsN(Math.round(btu)) + ' BTU ÷ ' + wsN(R('btuPerHp')) + ' = ' + wsN(Math.round(hp*100)/100) + ' حصان → أقرب قدرة تجارية <b>' + pick.toLocaleString('en-US') + ' BTU</b> (' + wsN(Math.round(pickHp*100)/100) + ' حصان)'});
+  if(need > WS_AC_SIZES[WS_AC_SIZES.length-1]) warn.push('الحمل ' + wsN(need) + ' BTU أكبر من أكبر وحدة في الجدول (' + WS_AC_SIZES[WS_AC_SIZES.length-1].toLocaleString('en-US') + ') — الأوضة دي محتاجة وحدتين أو نظام مركزي.');
+
+  var copper = wsCeil(R('copperPerUnit') * units);
+  rows.push({name:'نحاس', qty: copper, unit:'م',
+    expr: units + ' وحدة × ' + wsN(R('copperPerUnit')) + ' م = <b>' + copper + ' م</b> بقطر ' + wsAcCopper(pickHp)});
+  totals.push({k:'copper', label:'مواسير نحاس', qty: copper, unit:'م', expr: 'نحاس من ورشة التكييف: ' + copper + ' م بقطر ' + wsAcCopper(pickHp)});
+
+  rows.push({name:'عزل النحاس', qty: copper, unit:'م',
+    expr: 'زي طول النحاس ' + copper + ' م — أرم فليكس ٩ مم على الخطين + كابل كنترول'});
+  totals.push({k:'insul', label:'عزل مواسير (أرم فليكس ٩ مم)', qty: copper, unit:'م', expr: 'عزل من ورشة التكييف: ' + copper + ' م'});
+
+  var drain = wsCeil(R('drainPerUnit') * units);
+  rows.push({name:'خرطوم الصرف', qty: drain, unit:'م',
+    expr: units + ' وحدة × ' + wsN(R('drainPerUnit')) + ' م = <b>' + drain + ' م</b> بميل نازل'});
+  totals.push({k:'drainp', label:'خرطوم صرف', qty: drain, unit:'م', expr: 'صرف من ورشة التكييف: ' + drain + ' م'});
+
+  var br = wsCeil(R('bracketPerUnit') * units);
+  rows.push({name:'حوامل', qty: br, unit:'حامل',
+    expr: units + ' وحدة × ' + wsN(R('bracketPerUnit')) + ' = <b>' + br + ' حامل</b>'});
+  totals.push({k:'bracket', label:'حوامل وكلامبات', qty: br, unit:'حامل', expr: 'حوامل من ورشة التكييف: ' + br});
+
+  rows.push({name:'المصنعية', qty: units, unit:'وحدة',
+    expr: units + ' وحدة — سعر التركيب للوحدة إنت اللي تكتبه'});
+  totals.push({k:'labor', label:'مصنعية تركيب تكييف', qty: units, unit:'وحدة', expr: 'مصنعية تركيب ' + units + ' وحدة من ورشة التكييف'});
+
+  var note = 'مسار النحاس والصرف بيتعمل قبل المحارة — بعدها تكسير. الصرف لازم يميل نازل من الوحدة، والوحدة ليها قاطع مستقل في اللوحة.';
   return {rows: rows, totals: totals, warn: warn, note: note};
 }
 
