@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.31.0';
+var APP_VERSION = '1.31.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1276,7 +1276,7 @@ function canonTrade(t){ var x = String(t||'').trim(); if(!x) return ''; if(TRADE
 function activeTrade(){ return (DB && DB.profile) ? canonTrade(DB.profile.trade) : ''; }
 function inTrade(r){ var a = activeTrade(); if(!a) return false; return canonTrade(r && r.trade) === a; }
 function jobsOf(){ return (DB && DB.jobs ? DB.jobs : []).filter(inTrade); }
-function workersOf(){ return (DB && DB.workers ? DB.workers : []); }
+function workersOf(){ return (DB && DB.workers ? DB.workers : []).filter(inTrade); }
 function tradeJobIds(){ return jobsOf().map(function(j){ return j.id; }); }
 function templatesOf(){ return (DB && DB.templates ? DB.templates : []).filter(inTrade); }
 
@@ -6909,7 +6909,7 @@ function viewSettings(){
       TRADES.map(function(t){
         return '<option value="' + t + '"' + (p.trade===t?' selected':'') + '>' + t + '</option>'; }).join('') +
     '</select>' +
-    '<div class="muted small" style="margin:-6px 0 10px">كل مهنة عالم لوحدها: مشاريعها وأسعارها وتقاريرها وورشتها. العمال وسجل الحضور مشتركين بين المهن — العامل بيتسجل مرة واحدة، وكل مهنة بتشوف أيام شغله على مشاريعها هي بس. لو غيّرت المهنة، بيانات كل مهنة بتفضل محفوظة.</div>' +
+    '<div class="muted small" style="margin:-6px 0 10px">كل مهنة عالم لوحدها: مشاريعها وأسعارها وتقاريرها وورشتها. العمال وسجل الحضور والمدفوعات بتوع المهنة دي بس — كل مهنة ليها عمالها وسجلها لوحدها. لو غيّرت المهنة، بيانات كل مهنة بتفضل محفوظة.</div>' +
     '<label>التليفون</label><input name="phone" type="tel" inputmode="tel" value="' + esc(p.phone) + '" placeholder="01xxxxxxxxx">' +
     '<button class="btn" type="submit">حفظ</button></form></div>';
 
