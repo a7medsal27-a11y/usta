@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.31.1';
+var APP_VERSION = '1.32.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1008,7 +1008,7 @@ function normJob(j){
   if(!j.notes) j.notes=[];
   if(!j.measures) j.measures=[];
   if(!j.payments) j.payments=[];
-  if(!j.trade) j.trade = (DB && DB.profile && DB.profile.trade) || 'سباكة';
+  j.trade = canonTrade(j.trade) || canonTrade(DB && DB.profile && DB.profile.trade) || 'سباكة';
   if(j.done===undefined) j.done = false;
   if(j.price===undefined) j.price = 0;
   ensureRoomOpenings(j);
@@ -1254,7 +1254,8 @@ function symsFor(trade, group){
     var s = SYMS[k];
     var g = s.group || 'تركيبات';
     if(g !== group) return false;
-    if(s.all) return true;                       /* أبواب وشبابيك لكل المهن */
+    if(s.all) return true;
+    if(tradeFams(trade).indexOf(s.trade) >= 0) return true;                       /* أبواب وشبابيك لكل المهن */
     if(trade === 'عام') return s.trade === 'عام';
     return s.trade === trade || s.trade === 'عام' || (trade === 'مقاولات' && g === 'إنشائي');
   });
@@ -1269,10 +1270,22 @@ function groupsFor(trade){
   return SYM_GROUPS.filter(function(x){ return g[x]; });
 }
 
-var TRADES = ['سباكة','كهرباء','تكييف','نجارة','نقاشة','دهانات','سيراميك','محارة','مقاولات','صيانة','ألوميتال','عام'];
+var TRADES = ['سباكة','كهرباء','سيراميك','محارة ونقاشة','نجارة','تكييف','مقاولات','صيانة','ألوميتال','عام'];
+var TRADE_PICK = ['سباكة','كهرباء','سيراميك','محارة ونقاشة','نجارة','تكييف','مقاولات','صيانة','ألوميتال'];
+/* كل تخصص ممكن يكون فيه أكتر من ورشة */
+var TRADE_WS = {
+  'سباكة':['plumb'], 'كهرباء':['elec'], 'سيراميك':['cer'], 'محارة ونقاشة':['plast','paint'],
+  'نجارة':['carp'], 'تكييف':['ac'], 'مقاولات':['contr'], 'صيانة':['maint']
+};
 /* ===== كل تخصص عالم لوحده: مفيش بيانات بتتشاف من تخصص تاني ===== */
-var TRADE_ALIAS = {'سباك':'سباكة','سباكه':'سباكة','كهربا':'كهرباء','كهربائي':'كهرباء','نقاش':'نقاشة','نجار':'نجارة','ألمنيوم':'ألوميتال','الوميتال':'ألوميتال','الومنيوم':'ألوميتال'};
+var TRADE_ALIAS = {'سباك':'سباكة','سباكه':'سباكة','كهربا':'كهرباء','كهربائي':'كهرباء','نقاش':'محارة ونقاشة','نقاشة':'محارة ونقاشة','دهانات':'محارة ونقاشة','محارة':'محارة ونقاشة','نجار':'نجارة','ألمنيوم':'ألوميتال','الوميتال':'ألوميتال','الومنيوم':'ألوميتال'};
 function canonTrade(t){ var x = String(t||'').trim(); if(!x) return ''; if(TRADE_ALIAS[x]) return TRADE_ALIAS[x]; return x; }
+function tradeFams(t){
+  var c = canonTrade(t);
+  if(c === 'محارة ونقاشة') return ['محارة ونقاشة','محارة','دهانات','نقاشة'];
+  if(c === 'كهرباء') return ['كهرباء','كهربا'];
+  return [c];
+}
 function activeTrade(){ return (DB && DB.profile) ? canonTrade(DB.profile.trade) : ''; }
 function inTrade(r){ var a = activeTrade(); if(!a) return false; return canonTrade(r && r.trade) === a; }
 function jobsOf(){ return (DB && DB.jobs ? DB.jobs : []).filter(inTrade); }
@@ -1484,7 +1497,7 @@ function viewWelcome(){
     '<p>قياس بالكاميرا، مخطط، خامات، ونوتة صوتية — كل شغلك في مكان واحد. البيانات بتتسجل على تليفونك.</p>' +
     '<form novalidate onsubmit="return saveWelcome(event)">' +
       '<label>اسمك</label><input name="name" required placeholder="مثال: أحمد صلاح">' +
-      '<label>شغلك</label><select name="trade">' + TRADES.map(function(t){ return '<option value="'+t+'">'+t+'</option>'; }).join('') + '</select>' +
+      '<label>شغلك</label><select name="trade">' + TRADE_PICK.map(function(t){ return '<option value="'+t+'">'+t+'</option>'; }).join('') + '</select>' +
       '<label>تليفونك (اختياري)</label><input name="phone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx">' +
       '<button class="btn" type="submit">ابدأ الشغل</button>' +
     '</form>' +
@@ -9523,10 +9536,16 @@ function wsTrade(k){
   for(var i=0;i<WS_TRADES.length;i++) if(WS_TRADES[i].k === k) return WS_TRADES[i];
   return null;
 }
+function wsKeysOfTrade(trade){
+  var t = canonTrade(TRADE_MAP[trade] || trade);
+  if(TRADE_WS[t]) return TRADE_WS[t].slice();
+  var out = [];
+  for(var i=0;i<WS_TRADES.length;i++) if(canonTrade(WS_TRADES[i].trade) === t) out.push(WS_TRADES[i].k);
+  return out;
+}
 function wsKeyOfTrade(trade){
-  var t = TRADE_MAP[trade] || trade;
-  for(var i=0;i<WS_TRADES.length;i++) if(WS_TRADES[i].trade === t) return WS_TRADES[i].k;
-  return null;
+  var ks = wsKeysOfTrade(trade);
+  return ks.length ? ks[0] : null;
 }
 function wsN(v){
   var x = Math.round(num(v)*100)/100;
@@ -9811,7 +9830,7 @@ function wsTotalsHtml(res){
 
 function viewWs(jobId, k){
   var j = job(jobId);
-  if(j && wsKeyOfTrade(j.trade || '') && wsKeyOfTrade(j.trade || '') !== k) return topbar('ورشة', '', true) + '<div class="empty">الورشة دي مش لمهنتك — كل مهنة ورشتها لوحدها.</div>';
+  if(j && wsKeysOfTrade(j.trade || '').length && wsKeysOfTrade(j.trade || '').indexOf(k) < 0) return topbar('ورشة', '', true) + '<div class="empty">الورشة دي مش لمهنتك — كل مهنة ورشتها لوحدها.</div>';
   var T = wsTrade(k);
   if(!j) return topbar('ورشة', '', true) + '<div class="empty">المشروع مش موجود.</div>';
   if(!T) return topbar('ورشة', '', true) + '<div class="empty">الورشة مش موجودة.</div>';
@@ -9874,7 +9893,7 @@ function viewWsList(jobId){
     '<div class="muted small" style="margin-bottom:10px">كل مهنة ليها مدخلاتها وحسابها لوحدها، مش نفس الشاشة باسم مختلف. الأرقام بتصب في خامات المشروع والتقرير.</div>' +
     '<div class="wsnav">' +
       (canonTrade(j.trade) === 'ألوميتال' ? '<button class="wstrade" onclick="go(\'#/alu/' + j.id + '\')"><span class="wsname">ورشة الألوميتال</span><span class="wsst on">جاهزة</span></button>' : '') +
-      WS_TRADES.filter(function(T){ return T.k === wsKeyOfTrade(j.trade || ''); }).map(function(T){
+      WS_TRADES.filter(function(T){ return wsKeysOfTrade(j.trade || '').indexOf(T.k) >= 0; }).map(function(T){
         return '<button class="wstrade" onclick="go(\'#/ws/' + j.id + '/' + T.k + '\')">' +
           '<span class="wsname">' + esc(T.name) + '</span>' +
           '<span class="wsst' + (T.ready ? ' on' : '') + '">' + (T.ready ? 'جاهزة' : (wsHasData(j, T.k) ? 'مدخلات محفوظة' : 'لسه')) + '</span></button>';
