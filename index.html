@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.32.1';
+var APP_VERSION = '1.33.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7177,6 +7177,19 @@ var TRADE_ITEMS = {
     {k:'labor', label:'مصنعية نجارة (بالمتر)', unit:'م²', price:null, calc:function(a){ return {v:a.floor, f:'أرضية ' + m1(a.floor) + ' م²'}; }}
   ]
 };
+
+/* بنود التخصص المدموج: محارة + دهانات + جبس بورد */
+TRADE_ITEMS['محارة وجبس ونقاشة'] = (TRADE_ITEMS['محارة'] || []).concat(TRADE_ITEMS['دهانات'] || []).concat([
+  {k:'gypboard', label:'ألواح جبس بورد (لوح ١٢٠×٢٤٠)', unit:'لوح', price:null, calc:function(a){ return {v:Math.ceil(a.ceil*1.1/2.88), f:'سقف ' + m1(a.ceil) + ' م² × ١٫١ ÷ ٢٫٨٨ م² للوح'}; }},
+  {k:'gypmain', label:'قناة رئيسية (عود ٣ م)', unit:'عود', price:null, calc:function(a){ return {v:Math.ceil(a.ceil*1.0/3), f:'سقف ' + m1(a.ceil) + ' م² × ١ م لكل م² ÷ ٣ م'}; }},
+  {k:'gypfurr', label:'قطاع ثانوي / أوميجا (عود ٣ م)', unit:'عود', price:null, calc:function(a){ return {v:Math.ceil(a.ceil*2.5/3), f:'سقف ' + m1(a.ceil) + ' م² × ٢٫٥ م لكل م² ÷ ٣ م'}; }},
+  {k:'gypangle', label:'زاوية محيط (عود ٣ م)', unit:'عود', price:null, calc:function(a){ return {v:Math.ceil((4*Math.sqrt(a.ceil))/3), f:'محيط ≈ ٤ × جذر ' + m1(a.ceil) + ' ÷ ٣ م'}; }},
+  {k:'gyphanger', label:'معلقات (شنكل)', unit:'قطعة', price:null, calc:function(a){ return {v:Math.ceil(a.ceil*1.5), f:'سقف ' + m1(a.ceil) + ' م² × ١٫٥ لكل م²'}; }},
+  {k:'gypscrew', label:'براغي (علبة ١٠٠٠)', unit:'علبة', price:null, calc:function(a){ return {v:Math.ceil(a.ceil*20/1000), f:'سقف ' + m1(a.ceil) + ' م² × ٢٠ برغي ÷ ١٠٠٠'}; }},
+  {k:'gypjoint', label:'معجون فواصل (شيكارة ٢٥ كجم)', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.ceil*0.35/25), f:'سقف ' + m1(a.ceil) + ' م² × ٠٫٣٥ كجم ÷ ٢٥'}; }},
+  {k:'gyptape', label:'شريط فواصل (لفة ٩٠ م)', unit:'لفة', price:null, calc:function(a){ return {v:Math.ceil(a.ceil*1.4/90), f:'سقف ' + m1(a.ceil) + ' م² × ١٫٤ م ÷ ٩٠'}; }}
+]);
+
 var GENERIC_ITEMS = [
   {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*0.2), f:'أرضية ' + m1(a.floor) + ' × 0.2 شيكارة/م²'}; }},
   {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }},
@@ -7189,6 +7202,7 @@ function tradeItems(trade){
 }
 /* ================= الهالك: نسبة زيادة على كل بند على قد اللي بيتبهدل منه ================= */
 var WASTE_DEF = {
+  gypboard:10, gypmain:5, gypfurr:5, gypangle:5, gyphanger:3, gypscrew:5, gypjoint:5, gyptape:5,
   tiles:10,                                   /* سيراميك وبلاط */
   paint:5,                                    /* دهانات */
   pipe:10, conduit:10, copper:10, insul:10, drainp:10,   /* مواسير سباكة وكهربا */
@@ -8869,9 +8883,96 @@ var WS_TRADES = [
      {k:'puttyPerDay',  label:'معجون لكل يوم عمل',  unit:'كجم', def:5},
      {k:'siliconePerDay', label:'سيلكون لكل يوم عمل', unit:'أنبوب', def:0.5}
    ],
-   calc: wsMaintCalc}
+   calc: wsMaintCalc},
+    {k:'gypsum', trade:'محارة وجبس ونقاشة', name:'ورشة الجبس بورد', ready:true,
+    sub:'مساحة السقف أو القاطوع ونوع الشغل ومقاس اللوح: ألواح، شاسيه وقناة رئيسية وزوايا ومعلقات، براغي وشريط ومعجون، ومصنعية.',
+    inputs:[
+      {k:'area',   label:'مساحة السقف أو القاطوع', unit:'م²', def:0, from:'ceil'},
+      {k:'kind',   label:'نوع الشغل', type:'select', def:'flat', opts:[['flat','سقف مستوي'],['drop','سقف معلّق / بيت نور'],['partition','قاطوع (حائط جبس)']]},
+      {k:'board',  label:'مقاس اللوح', type:'select', def:'120x240', opts:[['120x240','١٢٠ × ٢٤٠ (٢٫٨٨ م²)'],['120x300','١٢٠ × ٣٠٠ (٣٫٦ م²)']]},
+      {k:'layers', label:'عدد طبقات الألواح', unit:'طبقة', def:1},
+      {k:'perim',  label:'محيط الغرفة (اختياري)', unit:'م', def:0}
+    ],
+    rates:[
+      {k:'wastePct', label:'هالك الألواح', unit:'%', def: function(st){ return (st && st.kind === 'drop') ? 15 : 10; }},
+      {k:'rodLen',   label:'طول عود الشاسيه', unit:'م', def:3},
+      {k:'mainPerM2', label:'قناة رئيسية لكل م²', unit:'م', def:1.0},
+      {k:'furrPerM2', label:'قطاع ثانوي / أوميجا لكل م²', unit:'م', def:2.5},
+      {k:'hangersPerM2', label:'معلقات لكل م²', unit:'قطعة', def:1.5},
+      {k:'screwsPerM2', label:'براغي لكل م² للطبقة', unit:'برغي', def:20},
+      {k:'screwsBox', label:'براغي في العلبة', unit:'برغي', def:1000},
+      {k:'compoundPerM2', label:'معجون فواصل لكل م²', unit:'كجم', def:0.35},
+      {k:'compoundBag', label:'شيكارة المعجون', unit:'كجم', def:25},
+      {k:'tapePerM2', label:'شريط فواصل لكل م²', unit:'م', def:1.4},
+      {k:'tapeRoll', label:'الشريط في اللفة', unit:'م', def:90}
+    ],
+    calc: wsGypsCalc}
 ];
 
+
+/* ---------- جبس بورد: ألواح وشاسيه ومستلزمات ---------- */
+function wsGypsCalc(st, R){
+  var area = Math.max(0, num(st.area));
+  var layers = Math.max(1, Math.round(num(st.layers) || 1));
+  var rows = [], totals = [], warn = [];
+  if(!(area > 0)) return {rows: [], totals: [], warn: ['اكتب مساحة السقف أو القاطوع الأول — الألواح والشاسيه كلهم منها.']};
+  var drop = st.kind === 'drop', part = st.kind === 'partition';
+  var boardM2 = st.board === '120x300' ? 3.6 : 2.88;
+  var waste = R('wastePct');
+  var boardsNet = area * layers / boardM2;
+  var boards = wsCeil(boardsNet * (1 + waste/100));
+  rows.push({name:'ألواح جبس بورد', qty: boards, unit:'لوح',
+    expr: wsN(area) + ' م² × ' + layers + ' طبقة ÷ ' + wsN(boardM2) + ' م² للوح = ' + wsN(Math.round(boardsNet*10)/10) + ' لوح + هالك ' + wsN(waste) + '٪ = <b>' + boards + ' لوح</b>'});
+  totals.push({k:'gypboard', label:'ألواح جبس بورد (لوح)', qty: boards, unit:'لوح', expr: 'ألواح من ورشة الجبس: ' + boards + ' لوح'});
+
+  function chan(name, perM2, key, label){
+    var m = area * perM2;
+    var rods = wsCeil(m / R('rodLen'));
+    rows.push({name:name, qty: rods, unit:'عود',
+      expr: wsN(area) + ' م² × ' + wsN(perM2) + ' م لكل م² = ' + wsN(Math.round(m*10)/10) + ' م ÷ ' + wsN(R('rodLen')) + ' م للعود = <b>' + rods + ' عود</b>'});
+    totals.push({k:key, label:label, qty: rods, unit:'عود', expr: label + ' من ورشة الجبس: ' + rods + ' عود (' + wsN(Math.round(m*10)/10) + ' م)'});
+  }
+  chan('قناة رئيسية (شاسيه)', R('mainPerM2'), 'gypmain', 'قناة رئيسية (عود ٣ م)');
+  chan('قطاع ثانوي / أوميجا', R('furrPerM2'), 'gypfurr', 'قطاع ثانوي / أوميجا (عود ٣ م)');
+
+  var perim = num(st.perim) > 0 ? num(st.perim) : Math.round(4*Math.sqrt(area)*10)/10;
+  var angleRods = wsCeil(perim / R('rodLen'));
+  rows.push({name:'زاوية محيط', qty: angleRods, unit:'عود',
+    expr: (num(st.perim) > 0 ? 'المحيط اللي كتبته ' : 'المحيط ≈ ٤ × جذر ' + wsN(area) + ' = ') + wsN(perim) + ' م ÷ ' + wsN(R('rodLen')) + ' م للعود = <b>' + angleRods + ' عود</b>'});
+  totals.push({k:'gypangle', label:'زاوية محيط (عود ٣ م)', qty: angleRods, unit:'عود', expr: 'زاوية من ورشة الجبس: ' + angleRods + ' عود (' + wsN(perim) + ' م)'});
+
+  var hang = wsCeil(area * R('hangersPerM2'));
+  rows.push({name:'معلقات (شنكل)', qty: hang, unit:'قطعة',
+    expr: wsN(area) + ' م² × ' + wsN(R('hangersPerM2')) + ' معلاق لكل م² = <b>' + hang + ' معلاق</b>'});
+  totals.push({k:'gyphanger', label:'معلقات (شنكل)', qty: hang, unit:'قطعة', expr: 'معلقات من ورشة الجبس: ' + hang});
+
+  var screwsPcs = Math.round(area * layers * R('screwsPerM2'));
+  var boxes = wsCeil(screwsPcs / R('screwsBox'));
+  rows.push({name:'براغي', qty: boxes, unit:'علبة',
+    expr: wsN(area) + ' م² × ' + layers + ' طبقة × ' + wsN(R('screwsPerM2')) + ' برغي لكل م² = ' + screwsPcs + ' برغي ÷ ' + wsN(R('screwsBox')) + ' في العلبة = <b>' + boxes + ' علبة</b>'});
+  totals.push({k:'gypscrew', label:'براغي (علبة)', qty: boxes, unit:'علبة', expr: 'براغي من ورشة الجبس: ' + boxes + ' علبة (' + screwsPcs + ' برغي)'});
+
+  var compKg = Math.round(area * R('compoundPerM2') * 10) / 10;
+  var compBags = wsCeil(compKg / R('compoundBag'));
+  rows.push({name:'معجون فواصل', qty: compBags, unit:'شيكارة',
+    expr: wsN(area) + ' م² × ' + wsN(R('compoundPerM2')) + ' كجم لكل م² = ' + wsN(compKg) + ' كجم ÷ ' + wsN(R('compoundBag')) + ' كجم للشيكارة = <b>' + compBags + ' شيكارة</b>'});
+  totals.push({k:'gypjoint', label:'معجون فواصل (شيكارة ٢٥ كجم)', qty: compBags, unit:'شيكارة', expr: 'معجون فواصل من ورشة الجبس: ' + compBags + ' شيكارة (' + wsN(compKg) + ' كجم)'});
+
+  var tapeM = Math.round(area * R('tapePerM2') * 10) / 10;
+  var tapeRolls = wsCeil(tapeM / R('tapeRoll'));
+  rows.push({name:'شريط فواصل', qty: tapeRolls, unit:'لفة',
+    expr: wsN(area) + ' م² × ' + wsN(R('tapePerM2')) + ' م لكل م² = ' + wsN(tapeM) + ' م ÷ ' + wsN(R('tapeRoll')) + ' م للفة = <b>' + tapeRolls + ' لفة</b>'});
+  totals.push({k:'gyptape', label:'شريط فواصل (لفة ٩٠ م)', qty: tapeRolls, unit:'لفة', expr: 'شريط فواصل من ورشة الجبس: ' + tapeRolls + ' لفة (' + wsN(tapeM) + ' م)'});
+
+  rows.push({name:'مصنعية جبس بورد', qty: Math.round(area*100)/100, unit:'م²',
+    expr: wsN(area) + ' م² — سعر المتر إنت اللي بتكتبه'});
+  totals.push({k:'labor', label:'مصنعية جبس بورد (بالمتر)', qty: Math.round(area*100)/100, unit:'م²', expr: 'مصنعية جبس بورد: ' + wsN(area) + ' م²'});
+
+  if(drop) warn.push('السقف المعلّق وبيت النور بياخدوا هالك أعلى (١٥٪) وشاسيه أكتر — راجع الأرقام على الرسمة قبل الشراء.');
+  if(part) warn.push('القاطوع بيتحسب بالمساحة، بس الزوايا والمعلقات بتزيد لو الارتفاع عالي — راجعها.');
+  var note = 'المعدلات من حاسبة سوق مصري: قناة رئيسية ١ م لكل م²، قطاع ثانوي ٢٫٥ م لكل م²، معلقات ١٫٥ لكل م²، براغي ٢٠ لكل م² للطبقة، معجون ٠٫٣٥ كجم لكل م²، شريط ١٫٤ م لكل م²، والهالك ١٠٪ (١٥٪ للمعلّق).';
+  return {rows: rows, totals: totals, warn: warn, note: note};
+}
 /* ---------- سباكة: النقاط والأعواد ---------- */
 function wsCeil(v){ return Math.ceil(num(v) - 1e-9); }
 /* الأسمنت بيتشرى بالشيكارة أو بالطن (٢٠ شيكارة = طن)، والحديد بالطن مع الكيلو جنبه */
