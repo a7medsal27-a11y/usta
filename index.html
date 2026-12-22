@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.19.1';
+var APP_VERSION = '1.20.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7018,9 +7018,17 @@ var TRADE_ITEMS = {
     {k:'labor', label:'مصنعية سباكة (بالنقطة)', unit:'نقطة', price:null, calc:function(a){ return {v:Math.max(4, Math.round(a.floor/5)), f:'أرضية ' + m1(a.floor) + ' ÷ 5 (نقطة لكل ٥ م²)'}; }}
   ],
   'كهرباء': [
-    {k:'wire', label:'سلك', unit:'متر', price:null, calc:function(a){ return {v:a.per*1.5, f:'محيط ' + m1(a.per) + ' × 1.5'}; }},
-    {k:'points', label:'بريزة/نقطة', unit:'عدد', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.floor/6)), f:'أرضية ' + m1(a.floor) + ' ÷ 6 (نقطة لكل 6 م²)'}; }},
-    {k:'conduit', label:'مواسير كهرباء', unit:'متر', price:null, calc:function(a){ return {v:a.per*1.2, f:'محيط ' + m1(a.per) + ' × 1.2'}; }}
+    /* من ورشة الكهربا: دواير ولفات بمقاس السلك */
+    {k:'wire15', label:'سلك ١٫٥ مم² (لفة ١٠٠ م)', unit:'لفة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.per*1.5/100)), f:'محيط ' + m1(a.per) + ' × 1.5 ÷ 100 م للفة'}; }},
+    {k:'wire25', label:'سلك ٢٫٥ مم² (لفة ١٠٠ م)', unit:'لفة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.per*1.2/100)), f:'محيط ' + m1(a.per) + ' × 1.2 ÷ 100'}; }},
+    {k:'wire4', label:'سلك ٤ مم² (لفة ١٠٠ م)', unit:'لفة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/60)), f:'أرضية ' + m1(a.floor) + ' ÷ 60 م² لكل لفة'}; }},
+    {k:'data', label:'سلك داتا (لفة ١٠٠ م)', unit:'لفة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/80)), f:'أرضية ' + m1(a.floor) + ' ÷ 80'}; }},
+    {k:'conduit16', label:'خرطوم ١٦ مم (لفة ٤٥ م)', unit:'لفة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.per*1.2/45)), f:'محيط ' + m1(a.per) + ' × 1.2 ÷ 45 م للفة'}; }},
+    {k:'conduit23', label:'خرطوم ٢٣ مم (لفة ٤٥ م)', unit:'لفة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.per*0.3/45)), f:'محيط ' + m1(a.per) + ' × 0.3 ÷ 45'}; }},
+    {k:'boxes', label:'علب ماجيك', unit:'علبة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*0.67), f:'أرضية ' + m1(a.floor) + ' × 0.67 (٨٠ علبة لكل ١٢٠ م²)'}; }},
+    {k:'breakers', label:'قواطع', unit:'قاطع', price:null, calc:function(a){ return {v:Math.max(6, Math.ceil(a.floor/20)), f:'أرضية ' + m1(a.floor) + ' ÷ 20 م² للدايرة + رئيسي'}; }},
+    {k:'panel', label:'لوحة كهربا', unit:'لوحة', price:null, calc:function(a){ return {v:1, f:'لوحة واحدة — ١٢ خط حتى ٨٠ م²، ١٨ حتى ١٣٠ م²، ٢٤ أكبر'}; }},
+    {k:'labor', label:'مصنعية كهربا (بالنقطة)', unit:'نقطة', price:null, calc:function(a){ return {v:Math.max(4, Math.round(a.floor/5)), f:'أرضية ' + m1(a.floor) + ' ÷ 5 (نقطة لكل ٥ م²)'}; }}
   ],
   'نقاشة': [
     {k:'paint', label:'دهان', unit:'لتر', price:null, calc:function(a){ return {v:a.paint*2/10, f:'مساحة الدهان ' + m1(a.paint) + ' م² × 2 وجه ÷ 10'}; }},
@@ -7099,6 +7107,8 @@ var WASTE_DEF = {
   pipe:10, conduit:10, copper:10, insul:10, drainp:10,   /* مواسير سباكة وكهربا */
   ppr20:0, ppr25:0, ppr32:0, drain110:0, drain50:0,      /* مواسير بتتقص بالعود — التقريب هو الزيادة */
   fit:5, solder:0, labor:0,                              /* وصلات، لحام، مصنعية */
+  wire15:10, wire25:10, wire4:10, data:10,               /* سلك: ١٠٪ قطع */
+  conduit16:10, conduit23:10, boxes:5, breakers:0, panel:0,  /* خراطيم وعلب وقواطع */
   wire:10,                                    /* سلك */
   wood:15,                                    /* ألواح خشب */
   alum:10, glass:10,                          /* ألوميتال: قطاعات وزجاج */
@@ -8572,17 +8582,32 @@ var WS_TRADES = [
    ],
    calc: wsPlumbCalc},
 
-  {k:'elec', trade:'كهرباء', name:'ورشة الكهربا', ready:false,
-   sub:'البوينتات بأنواعها: دواير، سلك بمقاسه، مواسير، علب، وقواطع.',
+  {k:'elec', trade:'كهرباء', name:'ورشة الكهربا', ready:true,
+   sub:'البوينتات بأنواعها: دواير، سلك بمقاسه ولفاته، خراطيم وعلب، قواطع، ولوحة.',
    inputs:[
+     {k:'lamp',   label:'لمبة / نقطة نور', unit:'نقطة',  def:0},
+     {k:'switch', label:'مفتاح',           unit:'مفتاح', def:0},
      {k:'sock',   label:'بريزة عادية',     unit:'بريزة', def:0},
      {k:'acsock', label:'بريزة تكييف',     unit:'بريزة', def:0},
      {k:'hsock',  label:'بريزة سخان',      unit:'بريزة', def:0},
-     {k:'switch', label:'مفتاح',           unit:'مفتاح', def:0},
-     {k:'lamp',   label:'لمبة / نقطة نور', unit:'نقطة',  def:0},
      {k:'data',   label:'داتا / تليفون',   unit:'نقطة',  def:0}
    ],
-   rates:[]},
+   rates:[
+     {k:'perLightCircuit', label:'نقاط الإنارة في الدايرة',   unit:'نقطة', def:9},
+     {k:'perSockCircuit',  label:'برايز في الدايرة (بحد ١٠)', unit:'بريزة', def:7},
+     {k:'mLight',  label:'متر سلك ١٫٥ لكل نقطة إنارة',  unit:'م', def:18},
+     {k:'mSock',   label:'متر سلك ٢٫٥ لكل بريزة',       unit:'م', def:33},
+     {k:'mAc',     label:'متر سلك ٤ لكل تكييف',         unit:'م', def:54},
+     {k:'mHeat',   label:'متر سلك ٢٫٥ لكل سخان',        unit:'م', def:45},
+     {k:'mData',   label:'متر سلك داتا لكل نقطة',       unit:'م', def:20},
+     {k:'rollWire',label:'طول لفة السلك',               unit:'م', def:100},
+     {k:'boxPerPoint', label:'علب لكل نقطة',            unit:'علبة', def:1.33},
+     {k:'c16PerPoint', label:'خرطوم ١٦ لكل نقطة',       unit:'م', def:3},
+     {k:'c23PerPoint', label:'خرطوم ٢٣ لكل نقطة',       unit:'م', def:0.75},
+     {k:'rollCond',    label:'طول لفة الخرطوم',         unit:'م', def:45},
+     {k:'mainBreaker', label:'القاطع الرئيسي',          unit:'أمبير', def:63}
+   ],
+   calc: wsElecCalc},
 
   {k:'cer', trade:'سيراميك', name:'ورشة السيراميك', ready:false,
    sub:'المساحة ومقاس البلاطة وطريقة التركيب: عدد البلاطات والكراتين والأسمنت والرمل والترويبة.',
@@ -8744,6 +8769,100 @@ function wsPlumbCalc(st, R){
   totals.push({k:'labor', label:'مصنعية سباكة (بالنقطة)', qty: points, unit:'نقطة', expr: 'مصنعية ' + wsN(points) + ' نقطة من ورشة السباكة'});
 
   var note = 'اختبار الضغط قبل الردم: ٦–٨ بار لمدة ٢٤ ساعة — أي تسريب بعد التغطية تكسير. ميل الصرف ١–٢٪ (١–٢ سم لكل متر).';
+  return {rows: rows, totals: totals, warn: warn, note: note};
+}
+
+/* ---------- كهربا: دواير ولفات ---------- */
+function wsRoll(m, rollLen){
+  var L = num(rollLen) || 100, mm = Math.max(0, num(m));
+  var n = wsCeil(mm / L);
+  return {n: n, m: mm, len: L, left: Math.round((n*L - mm)*100)/100};
+}
+function wsElecCalc(st, R, A){
+  var lamp = Math.max(0, Math.round(num(st.lamp)));
+  var sw   = Math.max(0, Math.round(num(st.switch)));
+  var sock = Math.max(0, Math.round(num(st.sock)));
+  var ac   = Math.max(0, Math.round(num(st.acsock)));
+  var heat = Math.max(0, Math.round(num(st.hsock)));
+  var data = Math.max(0, Math.round(num(st.data)));
+  var warn = [], rows = [], totals = [];
+  var light = lamp + sw, total = light + sock + ac + heat + data;
+  if(!(total > 0)) return {rows: [], totals: [], warn: ['اكتب عدد النقاط الأول — الدواير والسلك كله بيتحسب منهم.']};
+  if(num(R('perSockCircuit')) > 10) warn.push('دايرة البريزة بحد أقصى ١٠ مخارج — انت كاتب ' + wsN(R('perSockCircuit')) + '. خليها ١٠ أو أقل.');
+
+  var p = [];
+  if(lamp) p.push(lamp + ' لمبة');
+  if(sw) p.push(sw + ' مفتاح');
+  if(sock) p.push(sock + ' بريزة');
+  if(ac) p.push(ac + ' تكييف');
+  if(heat) p.push(heat + ' سخان');
+  if(data) p.push(data + ' داتا');
+  rows.push({name:'النقاط', qty: total, unit:'نقطة', expr: p.join(' + ') + ' = ' + total + ' نقطة'});
+
+  var cLight = light > 0 ? wsCeil(light / R('perLightCircuit')) : 0;
+  var cSock = sock > 0 ? wsCeil(sock / R('perSockCircuit')) : 0;
+  var cAc = ac, cHeat = heat;
+  var circuits = cLight + cSock + cAc + cHeat;
+  var dp = [];
+  if(cLight) dp.push('إنارة ' + light + ' ÷ ' + wsN(R('perLightCircuit')) + ' = ' + cLight);
+  if(cSock) dp.push('برايز ' + sock + ' ÷ ' + wsN(R('perSockCircuit')) + ' = ' + cSock);
+  if(cAc) dp.push('تكييف دايرة لكل جهاز = ' + cAc);
+  if(cHeat) dp.push('سخان دايرة لكل جهاز = ' + cHeat);
+  rows.push({name:'الدواير', qty: circuits, unit:'دايرة', expr: dp.join(' + ') + ' = <b>' + circuits + ' دايرة</b>'});
+
+  var brk = circuits + 1;
+  rows.push({name:'القواطع', qty: brk, unit:'قاطع',
+    expr: circuits + ' دايرة + قاطع رئيسي ' + wsN(R('mainBreaker')) + ' أمبير = <b>' + brk + ' قاطع</b>'});
+  totals.push({k:'breakers', label:'قواطع', qty: brk, unit:'قاطع', expr: 'قواطع من ورشة الكهربا: ' + circuits + ' دايرة + رئيسي'});
+
+  var area = (A && num(A.floor) > 0) ? num(A.floor) : 0;
+  var panel = area > 0 ? (area <= 80 ? 12 : (area <= 130 ? 18 : 24)) : (brk <= 12 ? 12 : (brk <= 18 ? 18 : 24));
+  rows.push({name:'اللوحة', qty: panel, unit:'خط',
+    expr: area > 0
+      ? 'مساحة المشروع ' + wsN(area) + ' م² → لوحة ' + panel + ' خط'
+      : 'عدد الخطوط ' + brk + ' → لوحة ' + panel + ' خط'});
+  if(brk > panel) warn.push('الخطوط المطلوبة ' + brk + ' أكبر من اللوحة ' + panel + ' خط — اختار لوحة أكبر قبل ما تشتري.');
+  totals.push({k:'panel', label:'لوحة كهربا', qty: 1, unit:'لوحة', expr: 'لوحة ' + panel + ' خط من ورشة الكهربا'});
+
+  var m15 = light * R('mLight');
+  var m25 = sock * R('mSock') + heat * R('mHeat');
+  var m4  = ac * R('mAc');
+  var mD  = data * R('mData');
+  function wireRow(name, key, m, why){
+    var g = wsRoll(m, R('rollWire'));
+    if(!(g.m > 0)) return;
+    rows.push({name: name, qty: g.n, unit:'لفة',
+      expr: why + ' = ' + wsN(g.m) + ' م ÷ ' + wsN(g.len) + ' م للفة = ' + wsN(g.m/g.len) + ' → <b>' + g.n + ' لفة</b>' + (g.left > 0.001 ? ' (فاضل ' + wsN(g.left) + ' م)' : '')});
+    totals.push({k: key, label: name, qty: g.n, unit:'لفة', expr: name + ' من ورشة الكهربا: ' + wsN(g.m) + ' م → ' + g.n + ' لفة'});
+  }
+  var w15 = light > 0 ? ('إنارة ' + light + ' نقطة × ' + wsN(R('mLight')) + ' م') : '';
+  wireRow('سلك ١٫٥ مم²', 'wire15', m15, w15);
+  var w25 = [];
+  if(sock) w25.push('برايز ' + sock + ' × ' + wsN(R('mSock')) + ' م');
+  if(heat) w25.push('سخانات ' + heat + ' × ' + wsN(R('mHeat')) + ' م');
+  wireRow('سلك ٢٫٥ مم²', 'wire25', m25, w25.join(' + '));
+  wireRow('سلك ٤ مم²', 'wire4', m4, ac > 0 ? ('تكييف ' + ac + ' × ' + wsN(R('mAc')) + ' م') : '');
+  wireRow('سلك داتا', 'data', mD, data > 0 ? ('داتا ' + data + ' نقطة × ' + wsN(R('mData')) + ' م') : '');
+
+  var c16 = total * R('c16PerPoint'), c23 = total * R('c23PerPoint');
+  var g16 = wsRoll(c16, R('rollCond')), g23 = wsRoll(c23, R('rollCond'));
+  rows.push({name:'خرطوم ١٦ مم', qty: g16.n, unit:'لفة',
+    expr: total + ' نقطة × ' + wsN(R('c16PerPoint')) + ' م = ' + wsN(g16.m) + ' م ÷ ' + wsN(g16.len) + ' م للفة = <b>' + g16.n + ' لفة</b>'});
+  totals.push({k:'conduit16', label:'خرطوم ١٦ مم (لفة ٤٥ م)', qty: g16.n, unit:'لفة', expr: 'خرطوم ١٦ من ورشة الكهربا: ' + wsN(g16.m) + ' م'});
+  rows.push({name:'خرطوم ٢٣ مم', qty: g23.n, unit:'لفة',
+    expr: total + ' نقطة × ' + wsN(R('c23PerPoint')) + ' م = ' + wsN(g23.m) + ' م ÷ ' + wsN(g23.len) + ' م للفة = <b>' + g23.n + ' لفة</b>'});
+  totals.push({k:'conduit23', label:'خرطوم ٢٣ مم (لفة ٤٥ م)', qty: g23.n, unit:'لفة', expr: 'خرطوم ٢٣ من ورشة الكهربا: ' + wsN(g23.m) + ' م'});
+
+  var boxes = wsCeil(total * R('boxPerPoint'));
+  rows.push({name:'علب ماجيك', qty: boxes, unit:'علبة',
+    expr: total + ' نقطة × ' + wsN(R('boxPerPoint')) + ' علبة = <b>' + boxes + ' علبة</b>'});
+  totals.push({k:'boxes', label:'علب ماجيك', qty: boxes, unit:'علبة', expr: 'علب من ورشة الكهربا: ' + boxes});
+
+  rows.push({name:'المصنعية بالنقطة', qty: total, unit:'نقطة',
+    expr: total + ' نقطة — سعر النقطة إنت اللي تكتبه'});
+  totals.push({k:'labor', label:'مصنعية كهربا (بالنقطة)', qty: total, unit:'نقطة', expr: 'مصنعية ' + total + ' نقطة من ورشة الكهربا'});
+
+  var note = 'قاعدة الأمان: تيار الجهاز ≤ القاطع ≤ تحمل السلك. الأرضي مع كل دايرة. قاطع ٣٢ أمبير على سلك ٢٫٥ معناه السلك هيسخن قبل ما القاطع يفصل.';
   return {rows: rows, totals: totals, warn: warn, note: note};
 }
 
