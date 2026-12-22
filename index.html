@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.21.0';
+var APP_VERSION = '1.22.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7045,9 +7045,11 @@ var TRADE_ITEMS = {
     {k:'labor', label:'مصنعية سيراميك (بالمتر)', unit:'م²', price:null, calc:function(a){ return {v:a.floor, f:'أرضية ' + m1(a.floor) + ' م²'}; }}
   ],
   'محارة': [
-    {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.wall*0.25), f:'جدران ' + m1(a.wall) + ' × 0.25 شيكارة/م²'}; }},
-    {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:a.wall*0.02, f:'جدران ' + m1(a.wall) + ' × 0.02 م³/م²'}; }},
-    {k:'mesh', label:'شبك', unit:'م²', price:null, calc:function(a){ return {v:a.wall*0.3, f:'جدران ' + m1(a.wall) + ' × 0.3 (أماكن الضعف)'}; }}
+    /* من ورشة المحارة: حجم المونة × أسمنت المتر المكعب، والرمل بحجم المونة */
+    {k:'cement', label:'أسمنت (شيكارة ٥٠ كجم)', unit:'شيكارة', price:null, calc:function(a){ var v=(a.wall+a.ceil)*0.02*1.25*300/50; return {v:Math.ceil(v), f:'(حوائط ' + m1(a.wall) + ' + سقف ' + m1(a.ceil) + ') × ٢ سم × ١٫٢٥ × ٣٠٠ كجم ÷ ٥٠'}; }},
+    {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:Math.round((a.wall+a.ceil)*0.02*1.25*100)/100, f:'(حوائط + سقف) × ٢ سم × ١٫٢٥'}; }},
+    {k:'mesh', label:'شبك', unit:'م²', price:null, calc:function(a){ return {v:a.wall*0.3, f:'جدران ' + m1(a.wall) + ' × 0.3 (أماكن الضعف)'}; }},
+    {k:'labor', label:'مصنعية محارة (بالمتر)', unit:'م²', price:null, calc:function(a){ return {v:a.wall+a.ceil, f:'حوائط ' + m1(a.wall) + ' + سقف ' + m1(a.ceil) + ' م²'}; }}
   ],
   'دهانات': [
     {k:'paint', label:'دهان', unit:'لتر', price:null, calc:function(a){ return {v:a.paint*2/10, f:'مساحة الدهان ' + m1(a.paint) + ' م² × 2 وجه ÷ 10'}; }},
@@ -7114,6 +7116,7 @@ var WASTE_DEF = {
   wire15:10, wire25:10, wire4:10, data:10,               /* سلك: ١٠٪ قطع */
   conduit16:10, conduit23:10, boxes:5, breakers:0, panel:0,  /* خراطيم وعلب وقواطع */
   tiles:0, glue:5, grout:5,                              /* الكرتونة جواها الهالك — الترويبة والغراء ٥٪ */
+  mesh:5,                                                /* شبك */
   wire:10,                                    /* سلك */
   wood:15,                                    /* ألواح خشب */
   alum:10, glass:10,                          /* ألوميتال: قطاعات وزجاج */
@@ -8646,16 +8649,24 @@ var WS_TRADES = [
    ],
    calc: wsCerCalc},
 
-  {k:'plast', trade:'محارة', name:'ورشة المحارة', ready:false,
-   sub:'مساحة الحوائط والسقف وسمك المحارة: مونة وأسمنت ورمل وشبك.',
+  {k:'plast', trade:'محارة', name:'ورشة المحارة', ready:true,
+   sub:'مساحة الحوائط والسقف وسمك المحارة: حجم المونة، شكاير الأسمنت، متر الرمل، والشبك.',
    inputs:[
      {k:'wall',  label:'مساحة الحوائط', unit:'م²', def:0, from:'wall'},
      {k:'ceil',  label:'مساحة السقف',   unit:'م²', def:0, from:'ceil'},
-     {k:'thick', label:'سمك المحارة',   unit:'سم', def:1.5},
+     {k:'thick', label:'سمك المحارة',   unit:'سم', def:2},
+     {k:'tartsha', label:'طرطشة قبل البطانة', type:'select', def:'yes', opts:[['yes','أيوه'],['no','لأ']]},
      {k:'mix',   label:'الخلطة', type:'select', def:'1:4',
       opts:[['1:3','١ : ٣'],['1:4','١ : ٤'],['1:5','١ : ٥']]}
    ],
-   rates:[]},
+   rates:[
+     {k:'shrink',     label:'زيادة الهالك والانكماش', unit:'%', def:25},
+     {k:'cementPerM3',label:'أسمنت لكل م³ مونة (بطانة)', unit:'كجم', def:300},
+     {k:'cementTartsha', label:'أسمنت الطرطشة لكل م²', unit:'كجم', def:3},
+     {k:'meshPerM2',  label:'شبك لكل م² جدران', unit:'م²', def:0.3},
+     {k:'bag',        label:'شيكارة الأسمنت', unit:'كجم', def:50}
+   ],
+   calc: wsPlastCalc},
 
   {k:'paint', trade:'دهانات', name:'ورشة الدهانات', ready:false,
    sub:'المساحة وعدد الأوجه ونوع الدهان: لتر ومعجون وسيلر وصنفرة.',
@@ -8975,6 +8986,51 @@ function wsCerCalc(st, R){
   return {rows: rows, totals: totals, warn: warn, note: note};
 }
 
+/* ---------- محارة: مونة وشكاير ---------- */
+function wsPlastCalc(st, R){
+  var wall = Math.max(0, num(st.wall)), ceil = Math.max(0, num(st.ceil));
+  var thick = Math.max(0, num(st.thick));
+  var rows = [], totals = [], warn = [];
+  var area = wall + ceil;
+  if(!(area > 0)) return {rows: [], totals: [], warn: ['اكتب مساحة الحوائط أو السقف الأول — المونة والأسمنت كلهم منها.']};
+  if(!(thick > 0)) return {rows: [], totals: [], warn: ['السمك لازم يكون أكبر من صفر.']};
+  if(thick > 2.5) warn.push('السمك ' + wsN(thick) + ' سم أكبر من ٢٫٥ سم — ده بيستهلك مونة أكتر من المعتاد، راجع المنسوب قبل ما تحسب.');
+  if(thick < 1) warn.push('السمك ' + wsN(thick) + ' سم أقل من ١ سم — محارة بالسمك ده بتتقشر. راجع المقاس.');
+
+  rows.push({name:'المساحة', qty: area, unit:'م²',
+    expr: 'حوائط ' + wsN(wall) + ' م² + سقف ' + wsN(ceil) + ' م² = <b>' + wsN(area) + ' م²</b>'});
+
+  var shrink = R('shrink');
+  var vol = area * (thick/100) * (1 + shrink/100);
+  rows.push({name:'حجم المونة', qty: Math.round(vol*1000)/1000, unit:'م³',
+    expr: wsN(area) + ' م² × ' + wsN(thick/100) + ' م سمك = ' + wsN(area*thick/100) + ' م³ + هالك وانكماش ' + wsN(shrink) + '٪ = <b>' + wsN(vol) + ' م³</b>'});
+
+  var cemKg = vol * R('cementPerM3');
+  if(st.tartsha !== 'no') cemKg += area * R('cementTartsha');
+  var bags = wsCeil(cemKg / R('bag'));
+  rows.push({name:'أسمنت', qty: bags, unit:'شيكارة',
+    expr: wsN(vol) + ' م³ × ' + wsN(R('cementPerM3')) + ' كجم' + (st.tartsha !== 'no' ? ' + طرطشة ' + wsN(area) + ' م² × ' + wsN(R('cementTartsha')) + ' كجم' : '') +
+      ' = ' + wsN(Math.round(cemKg*10)/10) + ' كجم ÷ ' + wsN(R('bag')) + ' كجم للشيكارة = <b>' + bags + ' شيكارة</b>'});
+  totals.push({k:'cement', label:'أسمنت (شيكارة ٥٠ كجم)', qty: bags, unit:'شيكارة', expr: 'أسمنت من ورشة المحارة: ' + bags + ' شيكارة'});
+
+  var sand = vol;
+  rows.push({name:'رمل', qty: Math.round(sand*100)/100, unit:'م³',
+    expr: 'الرمل ≈ حجم المونة نفسه (' + wsN(vol) + ' م³) — الأسمنت بيملا الفراغات'});
+  totals.push({k:'sand', label:'رمل', qty: Math.round(sand*100)/100, unit:'م³', expr: 'رمل من ورشة المحارة: ' + wsN(sand) + ' م³'});
+
+  var mesh = wall * R('meshPerM2');
+  rows.push({name:'شبك', qty: Math.round(mesh*100)/100, unit:'م²',
+    expr: 'حوائط ' + wsN(wall) + ' م² × ' + wsN(R('meshPerM2')) + ' = <b>' + wsN(mesh) + ' م²</b> — عند وصالت الخرسانة'});
+  totals.push({k:'mesh', label:'شبك', qty: Math.round(mesh*100)/100, unit:'م²', expr: 'شبك من ورشة المحارة: ' + wsN(mesh) + ' م²'});
+
+  rows.push({name:'المصنعية', qty: Math.round(area*100)/100, unit:'م²',
+    expr: wsN(wall) + ' م² حوائط + ' + wsN(ceil) + ' م² أسقف = ' + wsN(area) + ' م² — سعر المتر إنت اللي تكتبه'});
+  totals.push({k:'labor', label:'مصنعية محارة (بالمتر)', qty: Math.round(area*100)/100, unit:'م²', expr: 'مصنعية ' + wsN(area) + ' م² من ورشة المحارة'});
+
+  var note = 'المحارة الجديدة بتستنى ٢١–٢٨ يوم قبل الدهان، والحمامات بعد العزل. الشروخ في الوصالت بتقل بالشبك.';
+  return {rows: rows, totals: totals, warn: warn, note: note};
+}
+
 function wsTrade(k){
   for(var i=0;i<WS_TRADES.length;i++) if(WS_TRADES[i].k === k) return WS_TRADES[i];
   return null;
@@ -8995,7 +9051,9 @@ var WS_PLURAL = {
   'طقم':['طقم','طقمين','أطقم'], 'كرتونة':['كرتونة','كرتونتين','كراتين'], 'شيكارة':['شيكارة','شيكارتين','شكاير'],
   'لفة':['لفة','لفتين','لفات'], 'لوح':['لوح','لوحين','ألواح'], 'بستلة':['بستلة','بستلتين','بستلات'],
   'متر':['متر','مترين','أمتار'], 'يوم':['يوم','يومين','أيام'], 'وحدة':['وحدة','وحدتين','وحدات'],
-  'طن':['طن','طنين','أطنان'], 'باب':['باب','بابين','أبواب'], 'شهر':['شهر','شهرين','شهور']
+  'طن':['طن','طنين','أطنان'], 'باب':['باب','بابين','أبواب'], 'شهر':['شهر','شهرين','شهور'],
+  'بلاطة':['بلاطة','بلاطتين','بلاطات'], 'دايرة':['دايرة','دایرتين','دواير'], 'علبة':['علبة','علبتين','علب'],
+  'قاطع':['قاطع','قاطعين','قواطع'], 'خط':['خط','خطين','خطوط']
 };
 function wsUnitTxt(n, unit){
   var p = WS_PLURAL[unit];
