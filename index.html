@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.30.0';
+var APP_VERSION = '1.30.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7233,9 +7233,13 @@ function costLines(j){
     /* مفيش سعر من عندنا: سعره هو، ولو مكتوب قبل كده في نفس التخصص بنستخدمه */
     var price = hasNum(rates[it.k]) ? num(rates[it.k]) : priceRemembered(trade, it.k);
     var qty = Math.round(r.v*100)/100;
+    var wsU = (a.ws && a.ws.lines && a.ws.lines[it.k] && a.ws.lines[it.k].u) ? a.ws.lines[it.k].u : '';
+    var other = !!(wsU && wsU !== it.unit);
     var w = wasteOf(trade, it.k);
-    var buy = buyQty(qty, w.pct);
-    return {k:it.k, label:it.label, unit:it.unit, qty:qty, waste:w.pct, wasteCustom:w.custom, buy:buy, expr:r.f, price:price, total:(price == null ? null : Math.round(buy*price*100)/100)};
+    var buy = other ? qty : buyQty(qty, w.pct);
+    return {k:it.k, label:(other ? it.label.replace(/\s*\([^)]*\)\s*$/, '') + ' (' + wsU + ')' : it.label),
+            unit:(other ? wsU : it.unit), qty:qty, waste:(other ? 0 : w.pct), wasteCustom:(other ? true : w.custom),
+            buy:buy, expr:r.f, price:price, total:(price == null ? null : Math.round(buy*price*100)/100)};
   });
 }
 function jobCost(j){
@@ -9621,7 +9625,7 @@ function wsFeed(j){
     out = out || {trade: T.trade, lines: {}};
     r.totals.forEach(function(t){
       if(!t || !t.k) return;
-      out.lines[t.k] = {v: num(t.qty), f: t.expr || (t.label + ' من ' + T.name)};
+      out.lines[t.k] = {v: num(t.qty), u: t.unit || '', f: t.expr || (t.label + ' من ' + T.name)};
     });
   }
   return out;
@@ -10297,6 +10301,14 @@ function viewReport(jobId){
       (d.lines.some(function(l){ return l.total != null; })
         ? '<div class="row" style="margin-top:8px"><span class="k">إجمالي اللي سعّرته</span><b>' + money(d.cost) + '</b></div>'
         : '<div class="row" style="margin-top:8px"><span class="k">الإجمالي</span><b>الكميات بس — مفيش أسعار</b></div>');
+  }
+  var _mat = 0, _lab = 0;
+  d.lines.forEach(function(l){ if(l.total == null) return; if(l.k === 'labor') _lab += l.total; else _mat += l.total; });
+  if(_mat + _lab > 0){
+    html += '<div class="divider"></div>' +
+      '<div class="tot"><span>إجمالي الخامات</span><b>' + money(_mat) + '</b></div>' +
+      (_lab > 0 ? '<div class="tot"><span>إجمالي العمالة (سجل الحضور)</span><b>' + money(_lab) + '</b></div>' : '') +
+      '<div class="tot grand"><span>الإجمالي (خامات + عمالة)</span><b>' + money(_mat + _lab) + '</b></div>';
   }
   html += '<div class="divider"></div>' +
     (d.price > 0 ? '<div class="tot"><span>السعر المتفق عليه</span><b>' + money(d.price) + '</b></div>' : '') +
