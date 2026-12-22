@@ -84,7 +84,7 @@ body{ padding-bottom:104px; }
   border-radius:14px;padding:12px 14px;margin:0 12px}
 .statwide .n{font-size:22px;font-weight:800;color:var(--brand)}
 
-/* ===== كارت شغالة ===== */
+/* ===== كارت مشروع ===== */
 .job{cursor:pointer;border-right:5px solid var(--brand);padding:14px}
 .job.late{border-right-color:var(--danger)}
 .job.done{border-right-color:#9ca3af;opacity:.9}
@@ -498,8 +498,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.11.3';
-var BUILD = 'q';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.12.0';
+var BUILD = 'r';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -934,9 +934,11 @@ function jobStatus(j){
 }
 function jobStatusLabel(j){
   var s = jobStatus(j);
-  return (s==='done' || s==='paid') ? 'مكتملة' : (s==='overdue' ? 'متأخرة' : 'جارية');
+  return (s==='done' || s==='paid') ? 'مكتمل' : (s==='overdue' ? 'متأخر' : 'جاري');
 }
-/* الحالة بالمعنى اللي بيستخدمه في الفلتر: مكتملة / متأخرة / جارية */
+/* عدد المشاريع بالعربي الصح: مشروع واحد / مشروعين / N مشاريع / N مشروع */
+function jobCountTxt(n){ n = n || 0; if(!n) return 'مفيش مشاريع'; if(n === 1) return 'مشروع واحد'; if(n === 2) return 'مشروعين'; if(n <= 10) return n + ' مشاريع'; return n + ' مشروع'; }
+/* الحالة بالمعنى اللي بيستخدمه في الفلتر: مكتمل / متأخر / جاري */
 function jobBucket(j){
   var s = jobStatus(j);
   if(s==='done' || s==='paid') return 'complete';
@@ -990,8 +992,8 @@ function payGuard(j, amount){
   if(!isFinite(amount)) return 'المبلغ مش رقم صحيح';
   var price = num(j.price), due = jobDue(j), paid = jobPaid(j);
   if(price > 0 && amount > due){
-    if(due <= 0) return 'الشغالة متسجلة مدفوعة بالكامل (' + money(paid) + ' من ' + money(price) + '). مفيش متبقي تتسجل عليه دفعة.';
-    return 'المتبقي على الشغالة ' + money(due) + ' بس. الدفعة ' + money(amount) + ' أكبر من كده — اكتب مبلغ أصغر أو عدّل السعر.';
+    if(due <= 0) return 'المشروع متسجل مدفوع بالكامل (' + money(paid) + ' من ' + money(price) + '). مفيش متبقي تتسجل عليه دفعة.';
+    return 'المتبقي على المشروع ' + money(due) + ' بس. الدفعة ' + money(amount) + ' أكبر من كده — اكتب مبلغ أصغر أو عدّل السعر.';
   }
   return '';
 }
@@ -1385,7 +1387,7 @@ function viewHome(){
     '</div>';
 
   html += '<div class="sumcard">' +
-      '<div class="l1">إجمالي الشغلات: ' + jobs.length + '</div>' +
+      '<div class="l1">إجمالي المشاريع: ' + jobs.length + '</div>' +
       '<div class="l2"><b>المتبقي لك: ' + money(owed) + '</b>' +
         '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="opacity:.9"><path d="M15 18l-6-6 6-6"/></svg></div>' +
     '</div>';
@@ -1404,7 +1406,7 @@ function viewHome(){
     (lbStale ? '<div class="hint" style="margin-top:8px">بياناتك على التليفون بس — نزّل نسخة واحفظها في مكان تاني.</div>' : '') +
   '</div>';
 
-  var filters = [['all','الكل'],['complete','مكتملة'],['overdue','متأخرة'],['open','جارية']];
+  var filters = [['all','الكل'],['complete','مكتمل'],['overdue','متأخر'],['open','جاري']];
   html += '<div class="filters">' + filters.map(function(f){
     var label = f[1] + (f[0]==='all' ? '' : ' (' + buckets[f[0]] + ')');
     return '<button class="' + (HFILTER===f[0]?'on':'') + '" onclick="setFilter(\'' + f[0] + '\')">' + label + '</button>';
@@ -1414,8 +1416,8 @@ function viewHome(){
 
   if(!list.length){
     html += '<div class="empty">' + (jobs.length
-      ? 'مفيش شغلات في القسم ده.'
-      : 'مفيش شغلات لسه.<br>ابدأ أول شغالة من الزرار اللي تحت.') + '</div>';
+      ? 'مفيش مشاريع في القسم ده.'
+      : 'مفيش مشاريع لسه.<br>ابدأ أول مشروع من الزرار اللي تحت.') + '</div>';
   }
   html += list.map(function(j){
     var due = jobDue(j), pd = jobPaid(j), pr = num(j.price);
@@ -1425,10 +1427,10 @@ function viewHome(){
     var sub = [j.clientName, j.desc].filter(Boolean).join(' · ');
     var pn = photoCount(j);
     if(pn) sub += (sub ? ' · ' : '') + photoCountTxt(pn);
-    var waTxt = 'مرحباً ' + (j.clientName || '') + '، بخصوص ' + (j.title || 'الشغالة');
+    var waTxt = 'مرحباً ' + (j.clientName || '') + '، بخصوص ' + (j.title || 'المشروع');
     return '<div class="jobcard" onclick="go(\'#/job/' + j.id + '\')">' +
       '<div class="row start" style="align-items:flex-start">' +
-        '<div style="flex:1;min-width:0"><div class="t">' + esc(j.title || 'شغالة') + '</div>' +
+        '<div style="flex:1;min-width:0"><div class="t">' + esc(j.title || 'مشروع') + '</div>' +
         (sub ? '<div class="s">' + esc(sub) + '</div>' : '') + '</div>' +
         '<span class="pill ' + pillCls + '">' + jobStatusLabel(j) + '</span>' +
       '</div>' +
@@ -1445,7 +1447,7 @@ function viewHome(){
     '</div>';
   }).join('');
 
-  html += '<button class="cta" onclick="go(\'#/new\')">' + ICON.plus + ' شغالة جديدة</button>';
+  html += '<button class="cta" onclick="go(\'#/new\')">' + ICON.plus + ' مشروع جديد</button>';
   html += '<div style="height:16px"></div>';
   afterRender = function(){
     var im = document.getElementById('heroavatar');
@@ -1478,14 +1480,14 @@ function viewClients(){
   var list = clientList();
   var html = topbar('العملاء', list.length + ' عميل');
   if(!list.length){
-    html += '<div class="empty">مفيش عملاء لسه.<br>ابدأ شغالة جديدة واكتب اسم العميل.</div>';
+    html += '<div class="empty">مفيش مشاريع لسه.<br>ابدأ مشروع جديد واكتب اسم العميل.</div>';
   }
   html += list.map(function(c){
     var due = Math.max(0, c.price - c.paid);
     var waTxt = 'مرحباً ' + c.name + '، بخصوص الشغل';
     return '<div class="card">' +
       '<div class="row"><div style="flex:1"><div style="font-weight:800;font-size:17px">' + esc(c.name) + '</div>' +
-        '<div class="muted small">' + (c.phone ? '<span class="ltr">' + esc(c.phone) + '</span>' : 'من غير رقم') + ' · ' + c.jobs.length + ' شغالة</div></div>' +
+        '<div class="muted small">' + (c.phone ? '<span class="ltr">' + esc(c.phone) + '</span>' : 'من غير رقم') + ' · ' + jobCountTxt(c.jobs.length) + '</div></div>' +
         '<span class="pill ' + (due>0?'late':(c.price>0?'paid':'open')) + '">' +
           (due>0 ? 'عليه ' + money(due) : (c.price>0 ? 'مسدد' : 'من غير سعر')) + '</span></div>' +
       '<div class="wrap" style="margin-top:10px">' +
@@ -1495,7 +1497,7 @@ function viewClients(){
       '<div class="divider"></div>' +
       c.jobs.map(function(j){
         return '<div class="measure" style="cursor:pointer" onclick="go(\'#/job/' + j.id + '\')">' +
-          '<div style="flex:1"><div style="font-weight:700">' + esc(j.title || 'شغالة') + '</div>' +
+          '<div style="flex:1"><div style="font-weight:700">' + esc(j.title || 'مشروع') + '</div>' +
             '<div class="muted small">' + jobStatusLabel(j) + ' · مدفوع ' + money(jobPaid(j)) + '</div></div>' +
           '<span class="chip">' + esc(j.trade || 'عام') + '</span></div>';
       }).join('') +
@@ -1509,12 +1511,12 @@ function viewClients(){
 function viewMeasures(){
   var jobs = (DB.jobs||[]).slice().sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
   jobs.forEach(normJob);
-  var html = topbar('القياسات', jobs.length + ' شغالة');
-  if(!jobs.length) html += '<div class="empty">مفيش شغلات لسه.<br>ابدأ شغالة وبعدها قيس الأوض بالكاميرا أو بإيدك.</div>';
+  var html = topbar('القياسات', jobCountTxt(jobs.length));
+  if(!jobs.length) html += '<div class="empty">مفيش مشاريع لسه.<br>ابدأ مشروع وبعدها قيس الأوض بالكاميرا أو بإيدك.</div>';
   html += jobs.map(function(j){
     var area = jobArea(j);
     return '<div class="jobcard" onclick="go(\'#/measure/' + j.id + '\')">' +
-      '<div class="row"><div style="flex:1;min-width:0"><div class="t">' + esc(j.title || 'شغالة') + '</div>' +
+      '<div class="row"><div style="flex:1;min-width:0"><div class="t">' + esc(j.title || 'مشروع') + '</div>' +
         '<div class="s">' + esc(j.clientName || 'من غير اسم') + ' · ' + (j.rooms||[]).length + ' مكان' +
           (area ? ' · ' + m2(area) + ' م²' : '') +
           (photoCount(j) ? ' · ' + photoCountTxt(photoCount(j)) : '') + '</div></div>' +
@@ -1532,11 +1534,11 @@ function viewReports(){
   var jobs = (DB.jobs||[]).slice().sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
   jobs.forEach(normJob);
   var html = topbar('التقارير', jobs.length + ' تقرير جاهز');
-  if(!jobs.length) html += '<div class="empty">مفيش شغلات لسه.<br>التقرير بيتعمل بعد ما تسجل شغالة وقياساتها.</div>';
+  if(!jobs.length) html += '<div class="empty">مفيش مشاريع لسه.<br>التقرير بيتعمل بعد ما تسجل مشروع وقياساته.</div>';
   html += jobs.map(function(j){
     var price = num(j.price), due = jobDue(j);
     return '<div class="jobcard" onclick="go(\'#/report/' + j.id + '\')">' +
-      '<div class="row"><div style="flex:1;min-width:0"><div class="t">' + esc(j.title || 'شغالة') + '</div>' +
+      '<div class="row"><div style="flex:1;min-width:0"><div class="t">' + esc(j.title || 'مشروع') + '</div>' +
         '<div class="s">' + esc(j.clientName || 'من غير اسم') + ' · ' + (j.rooms||[]).length + ' مكان · ' + (j.notes||[]).length + ' نوتة</div></div>' +
         '<span class="pill ' + (price>0 && due<=0 ? 'paid' : 'open') + '">' + (price>0 ? money(due) + ' متبقي' : 'من غير سعر') + '</span></div>' +
       '<div class="jobact"><a href="#/report/' + j.id + '" onclick="event.stopPropagation()">' + ICON.doc + ' افتح التقرير</a>' +
@@ -1553,7 +1555,7 @@ function viewMore(){
   var html = topbar('المزيد', (p.name || 'أسطى') + (p.trade ? ' · ' + p.trade : ''));
   html += '<div class="morelist">' +
     '<a href="#/templates"><span class="ic">' + ICON.plan + '</span><span>القوالب<small>شغل جاهز تبدأ منه وتغيّر مقاساته</small></span></a>' +
-    '<a href="#/clients"><span class="ic">' + ICON.user + '</span><span>العملاء<small>كل عميل وشغلاته والمتبقي عليه</small></span></a>' +
+    '<a href="#/clients"><span class="ic">' + ICON.user + '</span><span>العملاء<small>كل عميل ومشاريعه والمتبقي عليه</small></span></a>' +
     '<a href="#/check"><span class="ic">' + ICON.cam + '</span><span>افحص جهازك<small>هل الموبايل بيدعم قياس الكاميرا</small></span></a>' +
     '<a href="#/settings"><span class="ic">' + ICON.gear + '</span><span>الإعدادات والنسخة الاحتياطية<small>بياناتك، الإصدار، تصدير واسترجاع</small></span></a>' +
   '</div>';
@@ -1563,15 +1565,15 @@ function viewMore(){
   return html;
 }
 
-/* ================= شغالة جديدة / تعديل ================= */
+/* ================= مشروع جديد / تعديل ================= */
 function viewNew(editId){
   var j = editId ? job(editId) : null;
-  if(editId && !j) return topbar('تعديل', '', true) + '<div class="empty">الشغالة مش موجودة.</div>';
+  if(editId && !j) return topbar('تعديل', '', true) + '<div class="empty">المشروع مش موجود.</div>';
   if(j) normJob(j);
   var v = function(k){ return j ? esc(j[k]==null?'':j[k]) : ''; };
-  var html = topbar(j ? 'تعديل الشغالة' : 'شغالة جديدة', j ? (j.clientName||'') : '', true);
+  var html = topbar(j ? 'تعديل المشروع' : 'مشروع جديد', j ? (j.clientName||'') : '', true);
   html += '<div class="card"><form novalidate onsubmit="return saveNew(event,' + (j ? "'"+j.id+"'" : '') + ')">' +
-    '<label>اسم المكان / الشغالة</label><input name="title" required placeholder="مثال: شقة الدور التالت" value="' + v('title') + '">' +
+    '<label>اسم المكان / المشروع</label><input name="title" required placeholder="مثال: شقة الدور التالت" value="' + v('title') + '">' +
     '<label>اسم العميل</label><input name="clientName" placeholder="مثال: أ. محمد" value="' + v('clientName') + '">' +
     '<label>تليفون العميل</label><input name="phone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" value="' + v('phone') + '">' +
     '<label>العنوان</label><input name="address" placeholder="الشارع، المنطقة" value="' + v('address') + '">' +
@@ -1599,13 +1601,13 @@ function viewNew(editId){
     '<button type="button" class="btn sec" id="sketchbtn" style="margin-top:10px" onclick="sketchWant()">📷 صوّر مخطط وأنا أقراه</button>' +
     '<div class="muted small" id="sketchhint">تصوّر المخطط بإيدك، والتطبيق يقرا الأوض والمقاسات ويحطها — بعد الحفظ.</div>') +
     '<label>ملاحظات (اختياري)</label><textarea name="desc" placeholder="أي تفاصيل تحب تفتكرها">' + v('desc') + '</textarea>' +
-    '<button class="btn" type="submit">' + (j ? 'حفظ التعديل' : 'احفظ الشغالة') + '</button>' +
+    '<button class="btn" type="submit">' + (j ? 'حفظ التعديل' : 'احفظ المشروع') + '</button>' +
     '</form></div>';
   if(j){
-    html += '<div class="card"><h2>حالة الشغالة</h2>' +
+    html += '<div class="card"><h2>حالة المشروع</h2>' +
       '<div class="row"><span>خلصت الشغل؟</span>' +
-        '<button class="btn sm ' + (j.done?'':'sec') + '" onclick="toggleDone(\'' + j.id + '\')">' + (j.done ? 'منتهية ✓' : 'لسه شغالة') + '</button></div>' +
-      '<button class="btn danger" style="margin-top:16px" onclick="delJob(\'' + j.id + '\')">مسح الشغالة</button></div>';
+        '<button class="btn sm ' + (j.done?'':'sec') + '" onclick="toggleDone(\'' + j.id + '\')">' + (j.done ? 'مكتمل ✓' : 'لسه شغال') + '</button></div>' +
+      '<button class="btn danger" style="margin-top:16px" onclick="delJob(\'' + j.id + '\')">مسح المشروع</button></div>';
   }
   return html;
 }
@@ -1613,7 +1615,7 @@ function sketchWant(){
   SKETCH.afterSave = !SKETCH.afterSave;
   var b = document.getElementById('sketchbtn'), h = document.getElementById('sketchhint');
   if(b) b.textContent = SKETCH.afterSave ? '✓ هيفتح بعد الحفظ' : '📷 صوّر مخطط وأنا أقراه';
-  if(h) h.textContent = SKETCH.afterSave ? 'احفظ الشغالة، وبعدها الكاميرا هتفتح على طول.' : 'تصوّر المخطط بإيدك، والتطبيق يقرا الأوض والمقاسات ويحطها — بعد الحفظ.';
+  if(h) h.textContent = SKETCH.afterSave ? 'احفظ المشروع، وبعدها الكاميرا هتفتح على طول.' : 'تصوّر المخطط بإيدك، والتطبيق يقرا الأوض والمقاسات ويحطها — بعد الحفظ.';
 }
 function landPick(mode){
   var h = document.getElementById('landmode'); if(h) h.value = mode;
@@ -1632,7 +1634,7 @@ function saveNew(e, editId){
   e.preventDefault();
   var f=e.target;
   var title = (f.title.value||'').trim();
-  if(!title) return failForm(f, f.title, 'اكتب اسم المكان أو الشغالة');
+  if(!title) return failForm(f, f.title, 'اكتب اسم المكان أو المشروع');
   var price = f.price.value.trim() ? readNum(f.price) : 0;
   if(f.price.value.trim() && !(price > 0)) return failForm(f, f.price, 'السعر لازم يكون أكبر من صفر — سيب الخانة فاضية لو لسه مش متفقين');
   if(price > 1000000) return failForm(f, f.price, 'السعر ' + money(price) + '؟ راجع الرقم');
@@ -1665,7 +1667,7 @@ function saveNew(e, editId){
   } else if(lm === 'custom'){
     nj.land = {pts: landRectPts(10, 10)};
   }
-  DB.jobs.push(nj); saveNow(); toast('الشغالة اتعملت');
+  DB.jobs.push(nj); saveNow(); toast('المشروع اتعمل');
   var wantSketch = SKETCH.afterSave;
   SKETCH.afterSave = false;
   go(lm === 'custom' ? ('#/land/' + nj.id) : ('#/job/' + nj.id));
@@ -1677,13 +1679,13 @@ function toggleDone(id){
   j.done = !j.done; saveNow(); render();
 }
 
-/* ================= تفاصيل الشغالة ================= */
+/* ================= تفاصيل المشروع ================= */
 function viewJob(id){
   var j = job(id);
-  if(!j) return topbar('شغالة', '', true) + '<div class="empty">الشغالة مش موجودة.</div>';
+  if(!j) return topbar('مشروع', '', true) + '<div class="empty">المشروع مش موجود.</div>';
   normJob(j);
   var paid = jobPaid(j), due = jobDue(j), price = num(j.price);
-  var html = topbar('تفاصيل شغلة: ' + (j.clientName || j.title || ''), j.title || '', true);
+  var html = topbar('تفاصيل مشروع: ' + (j.clientName || j.title || ''), j.title || '', true);
 
   html += '<div class="mstrip">' +
       '<span>المتبقي: <b>' + (price>0 ? money(due) : '—') + '</b></span>' +
@@ -1742,14 +1744,14 @@ function tabMeas(j){
   var lastNote = (j.notes||[]).filter(function(n){ return n.text; }).slice(-1)[0];
   if(lastNote) html += '<div class="note-amber"><b>ملاحظة:</b> ' + esc(lastNote.text) + '</div>';
 
-  html += '<div class="card"><h2>أدوات الشغالة</h2><div class="wrap">' +
+  html += '<div class="card"><h2>أدوات المشروع</h2><div class="wrap">' +
       '<button class="btn sm sec" onclick="go(\'#/plan/' + j.id + '\')">' + ICON.plan + ' المخطط</button>' +
       '<button class="btn sm sec" onclick="go(\'#/cost/' + j.id + '\')">' + ICON.box + ' الخامات</button>' +
       '<button class="btn sm sec" onclick="go(\'#/level/' + j.id + '\')">' + ICON.ruler + ' ميزان وميول</button>' +
       '<button class="btn sm sec" onclick="go(\'#/report/' + j.id + '\')">' + ICON.doc + ' التقرير</button>' +
       '<button class="btn sm sec" onclick="go(\'#/edit/' + j.id + '\')">' + ICON.pen + ' تعديل البيانات</button>' +
       (j.phone ? '<a class="btn sm wa" style="text-decoration:none" href="tel:' + esc(j.phone) + '">اتصال</a>' : '') +
-      (j.phone ? '<a class="btn sm sec" style="text-decoration:none" href="' + waLink(j.phone, 'مرحباً ' + (j.clientName||'') + '، بخصوص ' + (j.title||'الشغالة')) + '" target="_blank">واتساب</a>' : '') +
+      (j.phone ? '<a class="btn sm sec" style="text-decoration:none" href="' + waLink(j.phone, 'مرحباً ' + (j.clientName||'') + '، بخصوص ' + (j.title||'المشروع')) + '" target="_blank">واتساب</a>' : '') +
     '</div>' +
     '<div class="divider"></div>' +
     ((j.rooms||[]).length
@@ -1765,7 +1767,7 @@ function tabMeas(j){
         '<button class="btn sm sec" onclick="pickPhoto(\'' + j.id + '\',\'after\')">+ بعد</button>' +
       '</span></div>' +
     '<div class="phgrid" id="phgrid"><div class="muted small">بيحمّل الصور…</div></div>' +
-    '<div class="muted small" style="margin-top:8px">الصور بتتحفظ على الموبايل بس، وبتتصغّر أوتوماتيك عشان المساحة. حد أقصى ' + PHOTO_MAX + ' صورة للشغالة.</div>' +
+    '<div class="muted small" style="margin-top:8px">الصور بتتحفظ على الموبايل بس، وبتتصغّر أوتوماتيك عشان المساحة. حد أقصى ' + PHOTO_MAX + ' صورة للمشروع.</div>' +
     '<button class="btn ghost sm" style="margin-top:8px" onclick="saveJobPhotos(\'' + j.id + '\')">حفظ الصور على الموبايل</button>' +
   '</div>' +
   '<input id="phfile" type="file" accept="image/*" capture="environment" style="display:none" onchange="setPhoto(event)">';
@@ -1843,7 +1845,7 @@ function tabRep(j){
     '<div class="muted small" style="margin-top:8px">لو الموبايل بيدعم المشاركة، المخطط بيروح مرفق في نفس الرسالة. لو لأ، الصورة بتتنزل وانت بترفقها.</div>' +
   '</div>';
 
-  html += '<div class="card"><h2>تقرير الشغالة</h2>' +
+  html += '<div class="card"><h2>تقرير المشروع</h2>' +
     (landArea(j) > 0 ? '<div class="row"><span class="muted">مساحة الأرض</span><span class="money">' + m2(landArea(j)) + ' م²</span></div>' : '') +
     '<div class="row"><span class="muted">تقدير الخامات</span><span class="money">' + (costAny?money(cost):'—') + '</span></div>' +
     (!(j.rooms||[]).length ? '<div class="hint">مفيش خامات لسه — الخامات بتتحسب من القياسات.</div>'
@@ -1851,7 +1853,7 @@ function tabRep(j){
     '<div class="row" style="margin-top:6px"><span class="muted">السعر المتفق عليه</span><span class="money">' + (price>0?money(price):'—') + '</span></div>' +
     '<div class="row" style="margin-top:6px"><span class="muted">المدفوع / المتبقي</span><span class="money">' + money(paid) + ' / ' + (price>0?money(price-paid):'—') + '</span></div>' +
     '<button class="btn" style="margin-top:12px" onclick="go(\'#/report/' + j.id + '\')">' + ICON.doc + ' افتح التقرير واطبعه</button>' +
-    '<button class="btn sec" style="margin-top:10px" onclick="saveTemplate(\'' + j.id + '\')">احفظ الشغالة كقالب</button>' +
+    '<button class="btn sec" style="margin-top:10px" onclick="saveTemplate(\'' + j.id + '\')">احفظ المشروع كقالب</button>' +
   '</div>';
   return html;
 }
@@ -1954,13 +1956,13 @@ function shareMeasurePhoto(jobId){
   try{
     var bin = atob(src.split(',')[1]), arr = new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
-    var file = new File([arr], 'قياس-' + (j.title||'شغالة') + '.jpg', {type:'image/jpeg'});
+    var file = new File([arr], 'قياس-' + (j.title||'مشروع') + '.jpg', {type:'image/jpeg'});
     if(navigator.canShare && navigator.canShare({files:[file]})){
       navigator.share({files:[file], text:'صورة القياس — ' + (j.title||'')}).catch(function(){});
       return;
     }
     var a = document.createElement('a');
-    a.href = src; a.download = 'قياس-' + (j.title||'شغالة') + '.jpg';
+    a.href = src; a.download = 'قياس-' + (j.title||'مشروع') + '.jpg';
     document.body.appendChild(a); a.click(); a.remove();
     toast('الصورة اتنزلت');
   }catch(e){ toast('مش قادر أبعت الصورة'); }
@@ -2064,7 +2066,7 @@ function delRoom(id, rid){
 }
 function delJob(id){
   var j=job(id); if(!j) return;
-  if(!confirm('تمسح الشغالة دي كلها؟')) return;
+  if(!confirm('تمسح المشروع ده كله؟')) return;
   var gone = (j.photos && j.photos.items) || [];
   photosDeleteJob(id).catch(function(){});
   gone.forEach(function(it){ if(PHOTO_URLS[it.id]){ URL.revokeObjectURL(PHOTO_URLS[it.id]); delete PHOTO_URLS[it.id]; } });
@@ -2110,7 +2112,7 @@ function sketchSheet(jobId){
   d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:135;display:flex;align-items:center;justify-content:center;padding:16px';
   d.innerHTML = '<div style="background:#fff;width:100%;max-width:430px;border-radius:16px;padding:16px;max-height:92vh;overflow:auto">' +
     '<h2 style="margin:0 0 6px;font-size:18px">صوّر مخطط</h2>' +
-    '<div class="muted small">صوّر المخطط اللي مرسوم بإيدك، وأنا أقرا الأوض والمقاسات وأحطها في الشغلانة. أنت بتراجع وتعدّل قبل ما تتضاف.</div>' +
+    '<div class="muted small">صوّر المخطط اللي مرسوم بإيدك، وأنا أقرا الأوض والمقاسات وأحطها في المشروع. أنت بتراجع وتعدّل قبل ما تتضاف.</div>' +
     '<div class="two" style="gap:8px;margin-top:12px">' +
       '<button class="btn" onclick="sketchPick(1)">📷 صوّر بالكاميرا</button>' +
       '<button class="btn sec" onclick="sketchPick(0)">🖼️ من المعرض</button>' +
@@ -2183,7 +2185,7 @@ function sketchHandleFile(file){
 
 function sketchSend(dataUrl){
   var key = aiKeyOf('groq');
-  if(!key){ sketchErr('مفيش مفتاح Groq على التطبيق. حطّه من الإعدادات (المفتاح مجاني)، أو اكتب الأوض بإيدك من شاشة الشغالة.', false); return; }
+  if(!key){ sketchErr('مفيش مفتاح Groq على التطبيق. حطّه من الإعدادات (المفتاح مجاني)، أو اكتب الأوض بإيدك من شاشة المشروع.', false); return; }
   if(navigator && navigator.onLine === false){ sketchErr('مفيش نت دلوقتي. جرّب لما النت يرجع، أو اكتب الأوض بإيدك.', true); return; }
   sketchBusy('بقرا المخطط... ممكن ياخد ثواني.');
   var body = {
@@ -2845,7 +2847,7 @@ function addMeasure(jobId, m, src, px){
   j.measures.push(rec);
   saveNow();
   renderMeasResults();
-  toast('القياس اتحفظ في الشغلة');
+  toast('القياس اتحفظ في المشروع');
   return rec.id;
 }
 function delMeasure(jobId, mid){
@@ -2929,7 +2931,7 @@ function pmFields(){
     html += '<div class="wrap" style="margin-top:10px">' +
       '<button class="btn sm sec" onclick="pmDeleteSel()">امسح المحدد</button>' +
       '<button class="btn sm sec" onclick="pmClear()">امسح الكل</button>' +
-      '<button class="btn sm" onclick="pmSave()">احفظ الصورة في الشغلة</button></div>';
+      '<button class="btn sm" onclick="pmSave()">احفظ الصورة في المشروع</button></div>';
     html += '<div class="muted small" style="margin-top:8px">دوس على أي خط عشان تحدده، واسحب نهايته عشان تظبطه.</div>';
   }
   box.innerHTML = html;
@@ -2946,7 +2948,7 @@ function pmPreset(v){
   var el = document.getElementById('scalem'); if(el) el.value = v;
   pmSetScale(v);
 }
-/* كل خط في الصورة ليه قياس واحد في الشغلة: بيتعمل أول ما المقياس يبقى معروف، وبيتعاد حسابه لما يتغير */
+/* كل خط في الصورة ليه قياس واحد في المشروع: بيتعمل أول ما المقياس يبقى معروف، وبيتعاد حسابه لما يتغير */
 function pmSyncMeasures(){
   var j = job(PM.jobId || MEAS.jobId); if(!j) return;
   var dirty = false;
@@ -3112,7 +3114,7 @@ function pmSave(){
     j.photos = j.photos || {};
     j.photos.measure = url;
     saveNow();
-    toast('الصورة اتخزنت مع الشغلة');
+    toast('الصورة اتخزنت مع المشروع');
   } else {
     toast('الصورة اتجهزت');
   }
@@ -3364,7 +3366,7 @@ function leave3D(){
 
 function view3D(id){
   var j = job(id);
-  if(!j) return topbar('3D', '', true) + '<div class="empty">الشغالة مش موجودة.</div>';
+  if(!j) return topbar('3D', '', true) + '<div class="empty">المشروع مش موجود.</div>';
   try{ saveNow(); }catch(e){}
   normJob(j); V3D_JOB = j;
   if(!(j.rooms || []).length){
@@ -4490,7 +4492,7 @@ function planFit(){
 var LAND_ED = {jobId:'', drag:-1, selEdge:-1, zoom:1, tx:0, ty:0, pan:null, vb:null, scale:32, step:0.05, undo:null};
 function viewLand(id){
   var j = job(id);
-  if(!j) return topbar('مساحة الأرض', '', true) + '<div class="empty">الشغالة مش موجودة.</div>';
+  if(!j) return topbar('مساحة الأرض', '', true) + '<div class="empty">المشروع مش موجود.</div>';
   LAND_ED.jobId = id; LAND_ED.drag = -1; LAND_ED.selEdge = -1;
   LAND_ED.zoom = 1; LAND_ED.tx = 0; LAND_ED.ty = 0; LAND_ED.vb = null;
   var p = landPts(j);
@@ -4955,7 +4957,7 @@ function landAskClear(){
   d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:130;display:flex;align-items:center;justify-content:center;padding:16px';
   d.innerHTML = '<div style="background:#fff;width:100%;max-width:430px;border-radius:16px;padding:16px">' +
     '<h2 style="margin:0 0 6px;font-size:18px">تمسح مساحة الأرض؟</h2>' +
-    '<div class="muted small">حدود الأرض هتتشال من الشغلة دي، والأوض والقياسات والفلوس زي ما هي.</div>' +
+    '<div class="muted small">حدود الأرض هتتشال من المشروع ده، والأوض والقياسات والفلوس زي ما هي.</div>' +
     '<div class="two" style="margin-top:14px">' +
       '<button class="btn danger" onclick="landDoClear()">امسح الأرض</button>' +
       '<button class="btn ghost" onclick="closeSheet(\'landdel\')">إلغاء</button>' +
@@ -5903,9 +5905,9 @@ function aiScopeSheet(){
     '<div class="row" style="align-items:center"><h2 style="flex:1">المساعد</h2>' +
     '<button class="iconbtn" style="background:#eee;color:#333;flex:0 0 auto" onclick="closeSheet(\'aihelpbox\')" aria-label="قفل">' + ICON.close + '</button></div>' +
     '<div style="margin:8px 0 2px;font-size:14.5px">' + esc(line) + '</div>' +
-    '<div class="muted small">مثال: «حطي جميع الأدوات في جميع الغرف» أو «ضيف أوضة نوم 3×4». المقاسات بتتظبط من «إدخال يدوي» في الشغالة أو من «صوّر مخطط».</div>' +
+    '<div class="muted small">مثال: «حطي جميع الأدوات في جميع الغرف» أو «ضيف أوضة نوم 3×4». المقاسات بتتظبط من «إدخال يدوي» في المشروع أو من «صوّر مخطط».</div>' +
     '<div class="row"><button class="btn sec" onclick="closeSheet(\'aihelpbox\')">تمام</button>' +
-    (V3D_JOB && V3D_JOB.id ? '<button class="btn" onclick="closeSheet(\'aihelpbox\');go(\'#/job/' + V3D_JOB.id + '\')">افتح الشغالة</button>' : '') + '</div></div>';
+    (V3D_JOB && V3D_JOB.id ? '<button class="btn" onclick="closeSheet(\'aihelpbox\');go(\'#/job/' + V3D_JOB.id + '\')">افتح المشروع</button>' : '') + '</div></div>';
   document.body.appendChild(d);
 }
 
@@ -6678,8 +6680,8 @@ function viewSettings(){
     '<button class="btn" type="submit">حفظ</button></form></div>';
 
   html += '<div class="card"><h2>النسخ الاحتياطي</h2>' +
-    '<div class="muted small">نزّل ملف فيه كل شغلك (عملاء، شغلات، قياسات، دفعات، نوتات، قوالب) واحفظه على تليفونك. لو التطبيق اتحدّث أو الموبايل اتغير، ارجع الملف ده وكل حاجة ترجع.</div>' +
-    '<div class="muted small" style="margin-top:8px;color:#c2410c">صور الشغل (قبل/بعد) مش جوه ملف النسخة الاحتياطية — هي محفوظة على الموبايل بس. قبل ما تغيّر الموبايل، افتح كل شغالة ودوس «حفظ الصور على الموبايل» عشان تبقى معاك.</div>' +
+    '<div class="muted small">نزّل ملف فيه كل شغلك (عملاء، مشاريع، قياسات، دفعات، نوتات، قوالب) واحفظه على تليفونك. لو التطبيق اتحدّث أو الموبايل اتغير، ارجع الملف ده وكل حاجة ترجع.</div>' +
+    '<div class="muted small" style="margin-top:8px;color:#c2410c">صور الشغل (قبل/بعد) مش جوه ملف النسخة الاحتياطية — هي محفوظة على الموبايل بس. قبل ما تغيّر الموبايل، افتح كل مشروع ودوس «حفظ الصور على الموبايل» عشان تبقى معاك.</div>' +
     '<button class="btn sec" onclick="exportData()">' + ICON.share + ' تصدير كل البيانات</button>' +
     '<label class="btn sec" for="importfile" style="text-align:center;display:flex">استرجاع من ملف</label>' +
     '<input id="importfile" type="file" accept=".json,application/json" style="display:none" onchange="importData(event)"></div>';
@@ -6690,7 +6692,7 @@ function viewSettings(){
 
   html += '<div class="card"><h2>عن التطبيق</h2>' +
     '<div class="muted small">أسطى (Usta) — قياس بالكاميرا، مخطط بالرموز، ونوتات. شغال من غير نت، وكل حاجة على الجهاز.</div>' +
-    '<div class="muted small" style="margin-top:8px">' + DB.jobs.length + ' مشروع</div>' +
+    '<div class="muted small" style="margin-top:8px">' + jobCountTxt(DB.jobs.length) + '</div>' +
     '<button class="btn ghost" style="margin-top:12px" onclick="go(\'#/check\')">افحص جهازك</button></div>';
 
   var provNow = aiActiveProvider();
@@ -6850,7 +6852,7 @@ function jobRates(j){
   if(!j.rates) j.rates = {};
   return j.rates;
 }
-/* الأسعار اللي هو كتبها بتتفتكر للتخصص كله، مش لكل شغلة */
+/* الأسعار اللي هو كتبها بتتفتكر للتخصص كله، مش لكل مشروع */
 function priceKey(trade, k){ return (trade || '') + '|' + k; }
 function priceRemembered(trade, k){
   var p = DB && DB.prices && DB.prices[priceKey(trade, k)];
@@ -7159,21 +7161,21 @@ function fmtPhotoTime(ts){
 /* زر «+ صورة قبل/بعد» بيفتح الكاميرا أو المعرض */
 function pickPhoto(id, kind){
   var j = job(id); if(!j) return;
-  if(photoCount(j) >= PHOTO_MAX){ toast('الحد الأقصى ' + PHOTO_MAX + ' صورة للشغالة — امسح صورة قديمة الأول'); return; }
+  if(photoCount(j) >= PHOTO_MAX){ toast('الحد الأقصى ' + PHOTO_MAX + ' صورة للمشروع — امسح صورة قديمة الأول'); return; }
   PHOTO_PICK = {id: id, kind: kind};
   var inp = document.getElementById('phfile');
   if(!inp) return;
   inp.value = '';
   inp.click();
 }
-/* الصورة بتتصغّر لـ1280 بكسل وJPEG 0.7 وبتتخزن في IndexedDB — الشغلة بتحتفظ بالمرجع بس */
+/* الصورة بتتصغّر لـ1280 بكسل وJPEG 0.7 وبتتخزن في IndexedDB — المشروع بيحتفظ بالمرجع بس */
 function setPhoto(e){
   var file = e.target.files && e.target.files[0];
   var pick = PHOTO_PICK;
   e.target.value = '';
   if(!file || !pick) return;
   var j = job(pick.id); if(!j) return;
-  if(photoCount(j) >= PHOTO_MAX){ toast('الحد الأقصى ' + PHOTO_MAX + ' صورة للشغالة — امسح صورة قديمة الأول'); return; }
+  if(photoCount(j) >= PHOTO_MAX){ toast('الحد الأقصى ' + PHOTO_MAX + ' صورة للمشروع — امسح صورة قديمة الأول'); return; }
   var fr = new FileReader();
   fr.onload = function(){
     var img = new Image();
@@ -7201,7 +7203,7 @@ function setPhoto(e){
   fr.onerror = function(){ toast('الصورة مش مقروءة — جرّب صورة تانية'); };
   fr.readAsDataURL(file);
 }
-/* شبكة الصور في شاشة الشغالة */
+/* شبكة الصور في شاشة المشروع */
 function loadPhotoGrid(id){
   var box = document.getElementById('phgrid');
   if(!box) return;
@@ -7319,7 +7321,7 @@ function delPhotoView(){
     render();
   }).catch(function(){ toast('مش قادر أمسح الصورة — جرّب تاني'); });
 }
-/* حفظ كل صور الشغالة على الموبايل (لو غيّر الموبايل) */
+/* حفظ كل صور المشروع على الموبايل (لو غيّر الموبايل) */
 function saveJobPhotos(id){
   var j = job(id); if(!j) return;
   var items = (j.photos && j.photos.items) || [];
@@ -7533,7 +7535,7 @@ var VOICE = {mr:null, chunks:[], stream:null, ac:null, analyser:null, raf:0, pea
 
 function viewVoice(jobId, noteId){
   var j = job(jobId);
-  if(!j) return topbar('نوتة صوتية','',true) + '<div class="empty">الشغالة مش موجودة.</div>';
+  if(!j) return topbar('نوتة صوتية','',true) + '<div class="empty">المشروع مش موجود.</div>';
   normJob(j);
   var n = noteId ? (j.notes||[]).filter(function(x){ return x.id===noteId; })[0] : null;
   VOICE.url = n ? (n.audio || null) : null;
@@ -7736,7 +7738,7 @@ function voiceShare(jobId, noteId){
   else { window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); }
 }
 
-/* ================= تقرير الشغالة + PDF ================= */
+/* ================= تقرير المشروع + PDF ================= */
 function reportData(j){
   normJob(j);
   var rooms = (j.rooms||[]).map(function(r){
@@ -7749,7 +7751,7 @@ function reportData(j){
   var cost = lines.reduce(function(s,l){ return s + num(l.total); }, 0);
   var price = num(j.price), paid = jobPaid(j);
   return {
-    title: j.title || 'شغالة',
+    title: j.title || 'مشروع',
     client: j.clientName || '—',
     phone: j.phone || '—',
     address: j.address || '—',
@@ -7774,18 +7776,18 @@ function reportData(j){
 
 function viewReport(jobId){
   var j = job(jobId);
-  if(!j) return topbar('تقرير', '', true) + '<div class="empty">الشغالة مش موجودة.</div>';
+  if(!j) return topbar('تقرير', '', true) + '<div class="empty">المشروع مش موجود.</div>';
   var d = reportData(j);
-  var html = topbar('تقرير الشغالة', d.client, true);
+  var html = topbar('تقرير المشروع', d.client, true);
   html += '<div class="card noprint"><h2>تقرير PDF</h2>' +
-    '<div class="muted small">التقرير اللي تحت هو نفسه اللي بيتطبع. نص حقيقي تقدر تحدد منه وتنسخه، ولو الشغالة طويلة بيكمل على أكتر من صفحة، ومفيش حاجة بتتقص.</div>' +
+    '<div class="muted small">التقرير اللي تحت هو نفسه اللي بيتطبع. نص حقيقي تقدر تحدد منه وتنسخه، ولو المشروع طويل بيكمل على أكتر من صفحة، ومفيش حاجة بتتقص.</div>' +
     '<button class="btn" style="margin-top:12px" onclick="printReport(\'' + j.id + '\')">' + ICON.doc + ' احفظ التقرير PDF على التليفون</button>' +
     '<button class="btn sec" style="margin-top:10px" onclick="shareReportWhats(\'' + j.id + '\')">' + ICON.chat + ' ابعت ملخص التقرير واتساب</button>' +
     '<div class="muted small" style="margin-top:8px">لما تفتح شاشة الطباعة اختار «حفظ كـ PDF». على الكمبيوتر نفس الحكاية.</div>' +
   '</div>';
 
   html += '<div class="report">' +
-    '<div class="head"><h1>أسطى</h1><div class="k">تقرير شغالة — ' + esc(d.title) + '</div></div>' +
+    '<div class="head"><h1>أسطى</h1><div class="k">تقرير مشروع — ' + esc(d.title) + '</div></div>' +
     '<div class="row"><span class="k">العميل</span><span>' + esc(d.client) + '</span></div>' +
     '<div class="row"><span class="k">التليفون</span><span class="ltr">' + esc(d.phone) + '</span></div>' +
     '<div class="row"><span class="k">العنوان</span><span style="max-width:60%;text-align:left">' + esc(d.address) + '</span></div>' +
@@ -7835,7 +7837,7 @@ function printReport(jobId){
   setTimeout(function(){ window.print(); }, 700);
 }
 function reportFileName(j){
-  return 'تقرير-' + String(j.title || 'شغالة').replace(/[\\/:*?"<>|]/g,' ').trim() + '.pdf';
+  return 'تقرير-' + String(j.title || 'مشروع').replace(/[\\/:*?"<>|]/g,' ').trim() + '.pdf';
 }
 function downloadReport(jobId){ printReport(jobId); }
 /* صور التقرير: بتتحمّل من IndexedDB بعد ما الصفحة تتفتح */
@@ -7847,7 +7849,7 @@ function fillReportPhotos(jobId){
   var legacy = [];
   if(j.photos && j.photos.before) legacy.push({kind: 'before', ts: 0, legacy: j.photos.before});
   if(j.photos && j.photos.after) legacy.push({kind: 'after', ts: 0, legacy: j.photos.after});
-  if(!items.length && !legacy.length){ box.innerHTML = '<div class="k">مفيش صور للشغالة دي.</div>'; return; }
+  if(!items.length && !legacy.length){ box.innerHTML = '<div class="k">مفيش صور للمشروع ده.</div>'; return; }
   function group(kind){
     var list = items.filter(function(x){ return x.kind === kind; });
     var out = list.map(function(it, i){
@@ -7872,7 +7874,7 @@ function fillReportPhotos(jobId){
 function shareReportWhats(jobId){
   var j = job(jobId); if(!j) return;
   var d = reportData(j);
-  var msg = '*أسطى* — تقرير شغالة\n' + d.title + '\nالعميل: ' + d.client +
+  var msg = '*أسطى* — تقرير مشروع\n' + d.title + '\nالعميل: ' + d.client +
     '\nالمساحة: ' + d.totalArea + ' م²' +
     (d.cost > 0 ? '\nالخامات: ' + money(d.cost) : '') +
     (d.price > 0 ? '\nالسعر: ' + money(d.price) + '\nالمدفوع: ' + money(d.paid) + '\nالمتبقي: ' + money(d.due) : '\nالمدفوع: ' + money(d.paid));
