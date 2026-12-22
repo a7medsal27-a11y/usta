@@ -472,8 +472,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.10.3';
-var BUILD = 'j';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.10.4';
+var BUILD = 'k';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -5945,7 +5945,7 @@ function aiActionOk(a){
     return isFinite(a.x) && isFinite(a.y);
   }
   var s = (V3D_JOB && (V3D_JOB.symbols || []).filter(function(x){ return x.id === a.id; })[0]) || null;
-  return !!(s && FIX_KINDS[s.kind]);
+  return !!(s && SYMS[s.kind] && !AI_NO_SYM[s.kind]);
 }
 
 /* أول {…} أو […] متوازن في النص، مع احترام النصوص اللي جوّاه */
@@ -6573,7 +6573,7 @@ function aiApply(){
     }
 
     for(i = 0; i < (j.symbols || []).length; i++){ if(j.symbols[i].id === a.id){ s = j.symbols[i]; break; } }
-    if(!s || !FIX_KINDS[s.kind]){ notes.push('مش لاقي القطعة اللي المساعد قصده.'); return; }
+    if(!s || !SYMS[s.kind] || AI_NO_SYM[s.kind]){ notes.push('مش لاقي القطعة اللي المساعد قصده.'); return; }
     var sroom = roomOfPoint(num(s.x), num(s.y)) || room;
     if(a.op === 'move'){
       var pt2 = clampPt(sroom, num(a.x), num(a.y));
