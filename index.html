@@ -472,8 +472,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.10.2';
-var BUILD = 'i';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.10.3';
+var BUILD = 'j';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -6050,6 +6050,16 @@ var LOCAL_PIECES = [
   {k: 'fridge',  w: ['تلاجه', 'ثلاجه', 'فريزر', 'براد']}
 ];
 (function(){
+  /* كل رموز المكتبة بتتفهم باسمها كمان — عشان المساعد يشتغل مع كل المهن مش الحمام بس */
+  Object.keys(SYMS).forEach(function(k){
+    if(AI_NO_SYM[k]) return;
+    var nm = aiNorm((SYMS[k] || {}).name || '');
+    if(!nm) return;
+    var have = null;
+    LOCAL_PIECES.forEach(function(p){ if(p.k === k) have = p; });
+    if(have){ if(have.w.indexOf(nm) < 0) have.w.push(nm); return; }
+    LOCAL_PIECES.push({k: k, w: [nm]});
+  });
   LOCAL_PIECES.forEach(function(p){ p.words = p.w.map(aiNorm).sort(function(a, b){ return b.length - a.length; }); });
 })();
 
@@ -6298,9 +6308,9 @@ function localPlan(q){
 
   /* 5) ضيف قطعة */
   if(piece && (isAdd || !isRemove)){
-    if(!FIX_KINDS[piece]) return {ok: false, msg: 'القطعة دي مش من حاجات الأوضة اللي بعرف أحطها.', examples: examples};
-    if(aiAllowedKinds(room).indexOf(piece) < 0) return {ok: false, msg: 'القطعة دي مش من قطع «' + ((room && room.name) || 'المكان') + '».', examples: examples};
-    if(localFindPiece(j, piece)) return {ok: false, msg: 'في ' + ((SYMS[piece] || {}).name || 'قطعة') + ' في الأوضة خلاص. تحب أنقلها؟', examples: ['حرّك ' + ((SYMS[piece] || {}).name || 'القطعة') + ' يمين', 'شيل ' + ((SYMS[piece] || {}).name || 'القطعة')]};
+    if(!SYMS[piece] || AI_NO_SYM[piece]) return {ok: false, msg: 'القطعة دي مش من حاجات الأوضة اللي بعرف أحطها.', examples: examples};
+    if(FIX_KINDS[piece] && aiAllowedKinds(room).indexOf(piece) < 0) return {ok: false, msg: 'القطعة دي مش من قطع «' + ((room && room.name) || 'المكان') + '».', examples: examples};
+    if(FIX_KINDS[piece] && localFindPiece(j, piece)) return {ok: false, msg: 'في ' + ((SYMS[piece] || {}).name || 'قطعة') + ' في الأوضة خلاص. تحب أنقلها؟', examples: ['حرّك ' + ((SYMS[piece] || {}).name || 'القطعة') + ' يمين', 'شيل ' + ((SYMS[piece] || {}).name || 'القطعة')]};
     var wall = null, nearDoor = false, corner = false;
     Object.keys(LOCAL_WALL_WORDS).forEach(function(w){ if(!wall && t.indexOf(w) > -1) wall = LOCAL_WALL_WORDS[w]; });
     if(/الحيطه اللي فيها الباب|حيطه الباب|عند الباب|علي الباب/.test(t)){ wall = null; nearDoor = true; }
@@ -6326,7 +6336,9 @@ function localPlan(q){
     if(!spot) spot = localSpotOnWall(j, room, piece, 'right', false);
     if(!spot) return {ok: false, msg: 'الأوضة مليانة، مش لاقي مكان فاضي لـ' + ((SYMS[piece] || {}).name || 'القطعة') + '.', examples: examples};
     var where = corner ? 'في الركن' : (nearDoor ? 'جنب الباب' : (wall ? 'على الحيطة ' + LOCAL_WALL_NAME[wall] : 'على أقرب حيطة'));
-    return {ok: true, say: 'هحط ' + ((SYMS[piece] || {}).name || 'قطعة') + ' ' + where, actions: [{op: 'add', kind: piece, x: spot.x, y: spot.y}]};
+    var opKind = FIX_KINDS[piece] ? 'add' : 'sym';
+    return {ok: true, say: 'هحط ' + ((SYMS[piece] || {}).name || 'قطعة') + ' ' + where,
+      actions: [{op: opKind, room: room.id, scope: '', name: '', kind: piece, group: '', id: '', layout: '', w: 0, d: 0, x: spot.x, y: spot.y}]};
   }
 
   return {ok: false, msg: 'مش فاهم الأمر ده.', examples: examples};
