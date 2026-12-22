@@ -504,8 +504,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.14.0';
-var BUILD = 't';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.15.0';
+var BUILD = 'u';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -1175,7 +1175,7 @@ function groupsFor(trade){
   return SYM_GROUPS.filter(function(x){ return g[x]; });
 }
 
-var TRADES = ['سباكة','كهرباء','تكييف','نجارة','نقاشة','دهانات','سيراميك','محارة','مقاولات','صيانة','عام'];
+var TRADES = ['سباكة','كهرباء','تكييف','نجارة','نقاشة','دهانات','سيراميك','محارة','مقاولات','صيانة','ألوميتال','عام'];
 
 
 /* ================= التنقل ================= */
@@ -6951,6 +6951,12 @@ var TRADE_ITEMS = {
     {k:'silicone', label:'سيلكون ولواصق', unit:'عدد', price:null, calc:function(a){ return {v:Math.max(2, Math.ceil(a.per/6)), f:'محيط ' + m1(a.per) + ' ÷ 6'}; }},
     {k:'trips', label:'نقل', unit:'رحلة', price:null, calc:function(a){ return {v:1, f:'رحلة واحدة للحد الأدنى'}; }}
   ],
+  'ألوميتال': [
+    {k:'alum', label:'قطاعات ألومنيوم', unit:'متر', price:null, calc:function(a){ return {v:a.per*1.6, f:'محيط ' + m1(a.per) + ' × 1.6 (قطاع لكل متر محيط)'}; }},
+    {k:'glass', label:'زجاج', unit:'م²', price:null, calc:function(a){ return {v:a.wall*0.18, f:'جدران ' + m1(a.wall) + ' × 0.18 (نسبة الفتحات المزججة)'}; }},
+    {k:'locks', label:'كوالين ومفصلات', unit:'عدد', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.per/4)), f:'محيط ' + m1(a.per) + ' ÷ 4 (طقم لكل 4 م)'}; }},
+    {k:'screen', label:'سلك وسيليكون', unit:'عدد', price:null, calc:function(a){ return {v:Math.max(2, Math.ceil(a.per/6)), f:'محيط ' + m1(a.per) + ' ÷ 6 (طقم لكل 6 م)'}; }}
+  ],
   'نجارة': [
     {k:'wood', label:'ألواح خشب', unit:'لوح', price:null, calc:function(a){ return {v:Math.ceil(a.floor/3), f:'أرضية ' + m1(a.floor) + ' ÷ 3 م² لكل لوح'}; }},
     {k:'nails', label:'مسامير', unit:'كجم', price:null, calc:function(a){ return {v:Math.ceil(a.floor/10), f:'أرضية ' + m1(a.floor) + ' ÷ 10'}; }},
@@ -6962,7 +6968,7 @@ var GENERIC_ITEMS = [
   {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }},
   {k:'trips', label:'نقل', unit:'رحلة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/25)), f:'أرضية ' + m1(a.floor) + ' ÷ 25 م² لكل رحلة'}; }}
 ];
-var TRADE_MAP = {'سباك':'سباكة','سباكة':'سباكة','كهربائي':'كهرباء','كهرباء':'كهرباء','نقاش':'نقاشة','نقاشة':'نقاشة','دهان':'دهانات','دهانات':'دهانات','سيراميك':'سيراميك','محارة':'محارة','نجار':'نجارة','نجارة':'نجارة','تكييف':'تكييف','مقاول':'مقاولات','مقاولات':'مقاولات','صيانة':'صيانة','عام':'عام'};
+var TRADE_MAP = {'سباك':'سباكة','سباكة':'سباكة','كهربائي':'كهرباء','كهرباء':'كهرباء','نقاش':'نقاشة','نقاشة':'نقاشة','دهان':'دهانات','دهانات':'دهانات','سيراميك':'سيراميك','محارة':'محارة','نجار':'نجارة','نجارة':'نجارة','تكييف':'تكييف','مقاول':'مقاولات','مقاولات':'مقاولات','صيانة':'صيانة','ألوميتال':'ألوميتال','ألمنيوم':'ألوميتال','ألومنيوم':'ألوميتال','الوميتال':'ألوميتال','الومنيوم':'ألوميتال','عام':'عام'};
 function tradeItems(trade){
   var key = TRADE_MAP[trade] || trade;
   return TRADE_ITEMS[key] || GENERIC_ITEMS;
@@ -6974,7 +6980,8 @@ var WASTE_DEF = {
   pipe:10, conduit:10, copper:10, insul:10, drainp:10,   /* مواسير سباكة وكهربا */
   wire:10,                                    /* سلك */
   wood:15,                                    /* ألواح خشب */
-  alum:10,                                    /* ألوميتال */
+  alum:10, glass:10,                          /* ألوميتال: قطاعات وزجاج */
+  locks:5, screen:5,                          /* كوالين ومفصلات وسلك */
   cement:5, sand:5, putty:5, mesh:5,           /* محارة وأسمنت ورمل */
   brick:5, steel:5,                           /* طوب وحديد */
   trips:0                                     /* نقل: رحلة كاملة مالهاش هالك */
