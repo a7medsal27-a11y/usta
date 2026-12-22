@@ -1,10 +1,10 @@
 /* أسطى — service worker: يخلي التطبيق يفتح من غير نت */
-var CACHE = 'usta-v1.16.0';
+var CACHE = 'usta-v1.17.0';
 
 /* كل الملفات الأساسية + ملفات الـ3D والموديلات، عشان تشتغل من غير نت من أول مرة */
 var BASE = [
   './', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './bg-paper.jpg',
-  './view3d.js', './three.module.min.js', './three.core.js', './LICENSE-threejs.txt'
+  './view3d.js', './alu3d.js', './three.module.min.js', './three.core.js', './LICENSE-threejs.txt'
 ];
 var MODELS = [
   './models/Bathroom_Bathtub.glb', './models/Bathroom_Mirror1.glb', './models/Bathroom_Shower1.glb',

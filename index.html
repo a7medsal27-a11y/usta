@@ -395,6 +395,36 @@ audio{width:100%;margin-top:8px}
   .report .divider{margin:8px 0}
 }
 
+/* ===== ورشة الألوميتال ===== */
+.alutypes .chip{cursor:pointer;font-family:inherit}
+.alutypes .chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.aluleaves{margin-top:10px;display:grid;gap:8px}
+.aluleaf{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft)}
+.aluleafhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:14px}
+.alubadge{font-size:11.5px;color:var(--muted);background:#f4f1e8;border-radius:8px;padding:2px 7px;font-weight:700}
+.alubadge.on{background:#e7f3f1;color:var(--brand-2)}
+.aluwarn{background:#fff8e6;border:1px solid #f2e2b8;color:#7a5a10;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.7;margin-top:10px}
+.aluok{background:#e9f6f0;border:1px solid #bfe3d2;color:#0b5f45;border-radius:12px;padding:10px 12px;font-size:13.5px;margin-top:10px}
+.alurow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.alurow:last-of-type{border-bottom:0}
+.alulbl{display:flex;align-items:center;gap:8px;font-size:14.5px;min-width:0}
+.aluinp{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.aluinp input{width:76px;padding:8px 8px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:15px;background:#fff;text-align:center;margin:0}
+.alucut{display:grid;gap:6px}
+.alucutrow{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fbfdfc}
+.alucuthead{display:flex;align-items:baseline;gap:8px;font-size:14.5px}
+.alucutlen{margin-inline-start:auto;font-weight:800;color:var(--brand-2);direction:ltr}
+.alucutqty{background:var(--soft);color:var(--brand-2);border-radius:8px;padding:1px 7px;font-size:13px;font-weight:800}
+.alutotal{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding-top:10px;border-top:2px solid var(--line);font-size:16px}
+.alutotal b{color:var(--brand-2);font-size:18px}
+.aluart{background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;margin-top:8px}
+.alusvg{width:100%;height:auto;display:block}
+.alu3dhost{height:300px;border-radius:14px;overflow:hidden;background:#efe8db;position:relative}
+@media print{
+  .aluart{border:0;padding:0;break-inside:avoid;page-break-inside:avoid;max-width:82mm;margin:8px auto}
+  .alusvg{width:100%;max-height:150mm}
+}
+
 /* ===== تصميم 2: هوية البرد الجديدة ===== */
 :root{
   --brand:#0d5c52; --brand-2:#0a4a42; --brand-ink:#083c36;
@@ -504,7 +534,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.16.0';
+var APP_VERSION = '1.17.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1048,6 +1078,7 @@ var ICON = {
   share:'<svg class="icons" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg>',
   ruler:'<svg class="icons" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15.5L15.5 3 21 8.5 8.5 21z"/><path d="M7 11l2 2M10 8l2 2M13 5l2 2"/></svg>',
   box:'<svg class="icons" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L12 4l8.5 4.5v7L12 20l-8.5-4.5z"/><path d="M3.5 8.5L12 13l8.5-4.5M12 13v7"/></svg>',
+  win:'<svg class="icons" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M12 4v16M3 12h18"/></svg>',
   chat:'<svg class="icons" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10H9l-4.5 3.5v-3.5H4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg>',
   home:'<svg class="icons" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6 10.5V20h12v-9.5"/><path d="M10 20v-5h4v5"/></svg>',
   user:'<svg class="icons" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.5 20c1.4-3.4 4-5 7.5-5s6.1 1.6 7.5 5"/></svg>',
@@ -1320,6 +1351,7 @@ function render(){
   var h = location.hash || '#/';
   var parts = h.replace(/^#\/?/,'').split('/');
   if(parts[0] !== 'view3d') leave3D();
+  if(parts[0] !== 'alu') leaveAlu3D();
   var app = document.getElementById('app'), nav = document.getElementById('nav');
   if(!LOCK.ok){
     app.innerHTML = viewLock();
@@ -1341,6 +1373,7 @@ function render(){
   else if(parts[0]==='land' && parts[1]){ app.innerHTML = viewLand(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='view3d' && parts[1]){ app.innerHTML = view3D(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='cost' && parts[1]){ app.innerHTML = viewCost(parts[1]); nav.innerHTML=''; }
+  else if(parts[0]==='alu' && parts[1]){ app.innerHTML = viewAlu(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='level' && parts[1]){ app.innerHTML = viewLevel(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='voice' && parts[1]){ app.innerHTML = viewVoice(parts[1], parts[2]||''); nav.innerHTML=''; }
   else if(parts[0]==='report' && parts[1]){ app.innerHTML = viewReport(parts[1]); nav.innerHTML=''; }
@@ -1768,6 +1801,7 @@ function tabMeas(j){
   html += '<div class="card"><h2>أدوات المشروع</h2><div class="wrap">' +
       '<button class="btn sm sec" onclick="go(\'#/plan/' + j.id + '\')">' + ICON.plan + ' المخطط</button>' +
       '<button class="btn sm sec" onclick="go(\'#/cost/' + j.id + '\')">' + ICON.box + ' الخامات</button>' +
+      '<button class="btn sm sec" onclick="go(\'#/alu/' + j.id + '\')">' + ICON.win + ' ورشة الألوميتال</button>' +
       '<button class="btn sm sec" onclick="go(\'#/level/' + j.id + '\')">' + ICON.ruler + ' ميزان وميول</button>' +
       '<button class="btn sm sec" onclick="go(\'#/report/' + j.id + '\')">' + ICON.doc + ' التقرير</button>' +
       '<button class="btn sm sec" onclick="go(\'#/edit/' + j.id + '\')">' + ICON.pen + ' تعديل البيانات</button>' +
@@ -6936,7 +6970,9 @@ function jobAreas(j){
   var floor = unionFloorArea(j.rooms), per = 0;
   (j.rooms||[]).forEach(function(r){ per += 2*(num(r.w)+num(r.d)); });
   var wa = wallAreaOf(j.rooms);
-  return {floor:floor, wall:wa.wall, per:per, ceil:floor, paint:wa.wall+floor, wallSum:wa.sum, shared:wa.shared};
+  var out = {floor:floor, wall:wa.wall, per:per, ceil:floor, paint:wa.wall+floor, wallSum:wa.sum, shared:wa.shared};
+  out.alu = (typeof aluTotals === 'function') ? aluTotals(j) : null;
+  return out;
 }
 
 var TRADE_ITEMS = {
@@ -6990,10 +7026,19 @@ var TRADE_ITEMS = {
     {k:'trips', label:'نقل', unit:'رحلة', price:null, calc:function(a){ return {v:1, f:'رحلة واحدة للحد الأدنى'}; }}
   ],
   'ألوميتال': [
-    {k:'alum', label:'قطاعات ألومنيوم', unit:'متر', price:null, calc:function(a){ return {v:a.per*1.6, f:'محيط ' + m1(a.per) + ' × 1.6 (قطاع لكل متر محيط)'}; }},
-    {k:'glass', label:'زجاج', unit:'م²', price:null, calc:function(a){ return {v:a.wall*0.18, f:'جدران ' + m1(a.wall) + ' × 0.18 (نسبة الفتحات المزججة)'}; }},
-    {k:'locks', label:'كوالين ومفصلات', unit:'عدد', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.per/4)), f:'محيط ' + m1(a.per) + ' ÷ 4 (طقم لكل 4 م)'}; }},
-    {k:'screen', label:'سلك وسيليكون', unit:'عدد', price:null, calc:function(a){ return {v:Math.max(2, Math.ceil(a.per/6)), f:'محيط ' + m1(a.per) + ' ÷ 6 (طقم لكل 6 م)'}; }}
+    /* لو فيه وحدة متسجلة في ورشة الألوميتال، الأرقام بتيجي من التقطيع مش من المساحة */
+    {k:'alum', label:'قطاعات ألومنيوم', unit:'متر', price:null, calc:function(a){
+      if(a.alu) return {v:a.alu.m, f:'من تقطيع ' + a.alu.typeName + ': ' + a.alu.pieces + ' قطعة = ' + m2(a.alu.m) + ' م'};
+      return {v:a.per*1.6, f:'محيط ' + m1(a.per) + ' × 1.6 (قطاع لكل متر محيط)'}; }},
+    {k:'glass', label:'زجاج', unit:'م²', price:null, calc:function(a){
+      if(a.alu) return {v:a.alu.glass, f:'مساحة الزجاج من الدرف = ' + m2(a.alu.glass) + ' م²'};
+      return {v:a.wall*0.18, f:'جدران ' + m1(a.wall) + ' × 0.18 (نسبة الفتحات المزججة)'}; }},
+    {k:'locks', label:'كوالين ومفصلات', unit:'عدد', price:null, calc:function(a){
+      if(a.alu) return {v:a.alu.access, f:'كوالين ' + a.alu.locks + ' + مفصلات ' + a.alu.hinges};
+      return {v:Math.max(4, Math.ceil(a.per/4)), f:'محيط ' + m1(a.per) + ' ÷ 4 (طقم لكل 4 م)'}; }},
+    {k:'screen', label:'سلك وسيليكون', unit:'عدد', price:null, calc:function(a){
+      if(a.alu) return {v:a.alu.silicone, f:'سيلكون ' + a.alu.silicone + ' أنبوب (' + m2(a.alu.sealM) + ' م جلد ÷ 12)'};
+      return {v:Math.max(2, Math.ceil(a.per/6)), f:'محيط ' + m1(a.per) + ' ÷ 6 (طقم لكل 6 م)'}; }}
   ],
   'نجارة': [
     {k:'wood', label:'ألواح خشب', unit:'لوح', price:null, calc:function(a){ return {v:Math.ceil(a.floor/3), f:'أرضية ' + m1(a.floor) + ' ÷ 3 م² لكل لوح'}; }},
@@ -7950,6 +7995,505 @@ function voiceShare(jobId, noteId){
   else { window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); }
 }
 
+
+/* ================= ورشة الألوميتال: تقطيع ورسمة =================
+   الشغل بالمقاسات زي الورشة: الفتحة، عدد الدرف، مقاس كل درفة،
+   والقيم اللي بيشتغل بيها (عرض القطاع، زيادة القص، التداخل، الوزرة، الجلد).
+   كل رقم هنا محسوب من المقاسات ومكتوب تحته الحساب. */
+var ALU_TYPES = [
+  {k:'win-slide',  name:'شباك سحاب', n:2, def:{pw:5, cut:0, ov:3, hz:5, gl:0.5}},
+  {k:'door-slide', name:'باب سحاب',  n:2, def:{pw:5, cut:0, ov:3, hz:8, gl:0.5}},
+  {k:'door-hinge', name:'باب مفصلي', n:2, def:{pw:5, cut:0, ov:0, hz:8, gl:0.5}},
+  {k:'fixed',      name:'ثابت',      n:1, def:{pw:5, cut:0, ov:0, hz:0, gl:0.5}}
+];
+function aluType(k){
+  for(var i=0;i<ALU_TYPES.length;i++) if(ALU_TYPES[i].k===k) return ALU_TYPES[i];
+  return ALU_TYPES[0];
+}
+function aluSliding(k){ return k==='win-slide' || k==='door-slide'; }
+function aluHinged(k){ return k==='door-hinge'; }
+function aluFixed(k){ return k==='fixed'; }
+/* القيم الافتراضية بتتفتكر لكل نوع لوحده بعد ما يغيّرها */
+function aluDefOf(typeK, key){
+  var t = aluType(typeK), d = num(t.def[key]);
+  var db = (DB && DB.aluDef && DB.aluDef[typeK]) || null;
+  if(db && hasNum(db[key])) return {v: num(db[key]), custom: true};
+  return {v: d, custom: false};
+}
+function aluDefVal(typeK, key){ return aluDefOf(typeK, key).v; }
+function aluSetDef(typeK, key, val){
+  if(!DB.aluDef) DB.aluDef = {};
+  if(!DB.aluDef[typeK]) DB.aluDef[typeK] = {};
+  var t = aluType(typeK), d = num(t.def[key]);
+  if(val == null || !hasNum(val) || num(val) === d) delete DB.aluDef[typeK][key];
+  else DB.aluDef[typeK][key] = Math.max(0, Math.min(60, num(val)));
+  if(!Object.keys(DB.aluDef[typeK]).length) delete DB.aluDef[typeK];
+  saveNow();
+}
+function aluResetDefs(id){
+  var j = job(id); if(!j) return;
+  var a = aluOf(j);
+  if(DB.aluDef) delete DB.aluDef[a.type];
+  aluRefresh(j);
+  saveNow(); render();
+  toast('رجعت للمقاسات الافتراضية');
+}
+/* الوحدة المتخزنة في المشروع */
+function aluOf(j){
+  if(!j) return null;
+  if(!j.alu || typeof j.alu !== 'object'){
+    j.alu = {type:'win-slide', w:180, h:200, n:2, leaves:[]};
+  }
+  var a = j.alu;
+  if(!a.type || !aluType(a.type)) a.type = 'win-slide';
+  if(!hasNum(a.w)) a.w = 180;
+  if(!hasNum(a.h)) a.h = 200;
+  a.n = Math.max(1, Math.round(num(a.n) || aluType(a.type).n));
+  if(!(a.leaves instanceof Array)) a.leaves = [];
+  return a;
+}
+/* المقاسات اللي الدرف بتتوزع عليها */
+function aluAutoWidth(a, D, CW){
+  var n = a.n;
+  if(aluSliding(a.type)) return (CW + (n-1)*D.ov)/n;
+  if(aluFixed(a.type)) return (CW - (n-1)*D.pw)/n;
+  return CW/n;
+}
+/* الدرف: بتتظبط لوحدها طالما هو ماغيّرهاش بإيده */
+function aluLeaves(a, D, CW, CH){
+  var out = [], autoW = aluAutoWidth(a, D, CW);
+  for(var i=0;i<a.n;i++){
+    var lv = a.leaves[i] || {};
+    var aw = lv.aw !== false, ah = lv.ah !== false;
+    out.push({
+      w: aw ? autoW : num(lv.w),
+      h: ah ? CH : num(lv.h),
+      aw: aw, ah: ah
+    });
+  }
+  a.leaves = out;
+  return out;
+}
+function aluRefresh(j){
+  var a = aluOf(j);
+  if(!(a.leaves instanceof Array)) a.leaves = [];
+  while(a.leaves.length < a.n) a.leaves.push({aw:true, ah:true});
+  if(a.leaves.length > a.n) a.leaves = a.leaves.slice(0, a.n);
+}
+function aluNum(v){
+  var x = Math.round(num(v)*10)/10;
+  if(Math.abs(x - Math.round(x)) < 0.001) return String(Math.round(x));
+  return x.toFixed(1);
+}
+function aluM2(v){ return (Math.round(num(v)*100)/100).toFixed(2); }
+function aluTypeName(k){ return aluType(k).name; }
+
+/* ================= الحساب: التقطيع والزجاج والإجمالي ================= */
+function aluCalc(j){
+  var a = aluOf(j);
+  var D = {pw: aluDefVal(a.type,'pw'), cut: aluDefVal(a.type,'cut'),
+           ov: aluDefVal(a.type,'ov'), hz: aluDefVal(a.type,'hz'),
+           gl: aluDefVal(a.type,'gl')};
+  var W = num(a.w), H = num(a.h), n = Math.max(1, Math.round(num(a.n) || 1));
+  a.n = n;
+  var CW = W - 2*D.pw, CH = H - 2*D.pw;
+  var sliding = aluSliding(a.type), hinged = aluHinged(a.type), fixed = aluFixed(a.type);
+  var leaves = aluLeaves(a, D, CW, CH);
+
+  var sumW = leaves.reduce(function(s,l){ return s + num(l.w); }, 0);
+  var need = sliding ? (CW + (n-1)*D.ov) : (fixed ? (CW - (n-1)*D.pw) : CW);
+  var diff = Math.round((sumW - need)*10)/10;
+  var ok = W > 0 && H > 0 && CW > 0 && CH > 0 && Math.abs(diff) <= 0.5;
+  var badH = leaves.filter(function(l){ return Math.abs(num(l.h) - CH) > 0.5; });
+
+  /* التقطيع: كل قطعة بطولها وعددها والحساب بتاعها */
+  var rows = [];
+  function add(name, len, qty, expr, kind){
+    if(!(len > 0) || !(qty > 0)) return;
+    rows.push({name:name, len:Math.round(len*10)/10, qty:qty, expr:expr, kind:kind||'frame'});
+  }
+  var cut = D.cut, cutTxt = cut ? (' + زيادة القص ' + aluNum(cut)) : '';
+  add('إطار علوي', W + cut, 1, 'عرض الفتحة ' + aluNum(W) + cutTxt);
+  add('إطار سفلي', W + cut, 1, 'عرض الفتحة ' + aluNum(W) + cutTxt);
+  add('جانبي (إطار)', CH + cut, 2, 'الارتفاع ' + aluNum(H) + ' − ٢ × عرض القطاع ' + aluNum(D.pw) + ' = ' + aluNum(CH) + cutTxt);
+  if(fixed){
+    add('وسط (مباعد)', CH + cut, n-1, 'الارتفاع الصافي ' + aluNum(CH) + ' — واحد بين كل لوحين' + cutTxt);
+  } else {
+    leaves.forEach(function(l, i){
+      var nm = hinged ? 'ضلفة رأسية' : 'شراعة رأسية';
+      add(nm, num(l.h) + cut, 2, 'ارتفاع الدرفة ' + aluNum(l.h) + cutTxt);
+      add(hinged ? 'ضلفة علوية' : 'شراعة علوية', num(l.w) + cut, 1, 'عرض الدرفة ' + aluNum(l.w) + cutTxt);
+      add('وزنرة', num(l.w) + cut, 1, 'عرض الدرفة ' + aluNum(l.w) + ' — ارتفاعها ' + aluNum(D.hz) + ' من غير زيادة' + cutTxt);
+      if(hinged) add('وسط (قفل)', num(l.w) + cut, 1, 'عرض الدرفة ' + aluNum(l.w) + ' — بيقسم الضلفة' + cutTxt);
+    });
+  }
+  /* دمج القطع اللي بنفس الاسم والطول */
+  var merged = [];
+  rows.forEach(function(r){
+    for(var i=0;i<merged.length;i++){
+      if(merged[i].name === r.name && Math.abs(merged[i].len - r.len) < 0.05){
+        merged[i].qty += r.qty; return;
+      }
+    }
+    merged.push(r);
+  });
+  var aluM = merged.reduce(function(s,r){ return s + r.len*r.qty; }, 0)/100;
+  var pieces = merged.reduce(function(s,r){ return s + r.qty; }, 0);
+
+  /* الزجاج والجلد */
+  var glassM2 = 0, sealM = 0, glassRows = [];
+  leaves.forEach(function(l, i){
+    var gw, gh, panes = 1;
+    if(fixed){ gw = num(l.w) - 2*D.pw - 2*D.gl; gh = CH - 2*D.pw - 2*D.gl; }
+    else if(hinged){ gw = num(l.w) - 2*D.pw - 2*D.gl; gh = num(l.h) - 2*D.pw - D.hz; panes = 2; }
+    else { gw = num(l.w) - 2*D.pw - 2*D.gl; gh = num(l.h) - D.pw - D.hz; }
+    if(!(gw > 0) || !(gh > 0)) return;
+    glassM2 += gw*gh/10000;
+    sealM += 2*(gw + gh)/100;
+    glassRows.push({i:i, w:gw, h:gh, panes:panes, area:gw*gh/10000});
+  });
+  var locks = sliding ? Math.max(0, n-1) : (hinged ? n : 0);
+  var hinges = hinged ? 3*n : 0;
+  var tubes = sealM > 0 ? Math.ceil(sealM/12 - 1e-9) : 0;
+
+  var warn = [];
+  if(!(W > 0) || !(H > 0)) warn.push('اكتب عرض وارتفاع الفتحة الأول.');
+  else if(!ok) warn.push('مجموع عرض الدرف ' + aluNum(sumW) + ' سم، والمطلوب ' + aluNum(need) + ' سم — ' + (diff > 0 ? ('زيادة ' + aluNum(diff)) : ('ناقص ' + aluNum(-diff))) + ' سم.');
+  if(badH.length) warn.push('ارتفاع ' + (badH.length > 1 ? 'الدرف' : 'درفة') + ' مش زي الصافي ' + aluNum(CH) + ' سم — التقطيع هيمشي على اللي انت كتبته.');
+
+  return {
+    type:a.type, typeName:aluTypeName(a.type), W:W, H:H, n:n, CW:CW, CH:CH, D:D,
+    leaves:leaves, sumW:sumW, need:need, diff:diff, ok:ok,
+    rows:merged, aluM:aluM, pieces:pieces,
+    glassM2:glassM2, glassRows:glassRows, sealM:sealM, tubes:tubes,
+    locks:locks, hinges:hinges, warn:warn,
+    sliding:sliding, hinged:hinged, fixed:fixed
+  };
+}
+/* الإجمالي اللي بيدخل في الخامات (لو المشروع ألوميتال) */
+function aluTotals(j){
+  if(!j || !j.alu) return null;
+  var a = j.alu;
+  if(!(num(a.w) > 0) || !(num(a.h) > 0)) return null;
+  var m = aluCalc(j);
+  if(!(m.aluM > 0)) return null;
+  return {m:m.aluM, glass:m.glassM2, locks:m.locks, hinges:m.hinges,
+          access:m.locks + m.hinges, silicone:m.tubes, sealM:m.sealM,
+          pieces:m.pieces, ok:m.ok, warn:m.warn, typeName:m.typeName};
+}
+
+/* ================= الرسمة: منظر أمامي بالمقاسات ================= */
+function aluSvg(m, o){
+  o = o || {};
+  if(!(m.W > 0) || !(m.H > 0)) return '<div class="muted small">اكتب مقاسات الفتحة عشان الرسمة تظهر.</div>';
+  var W = m.W, H = m.H, D = m.D;
+  var padL = 16, padT = 16, padR = 16, padB = 30;
+  var vw = W + padL + padR, vh = H + padT + padB;
+  var x0 = padL, y0 = padT;
+  var pw = D.pw, ov = D.ov, hz = D.hz;
+  var frame = o.frame || '#0f6b46', sash = o.sash || '#3f4a52', glass = o.glass || '#e6f3f5';
+  var ink = o.ink || '#12211f', dim = o.dim || '#6b7c78';
+  var st = Math.max(0.35, W/420);
+  var fs = Math.max(4.6, W/26);
+  var out = [];
+  out.push('<svg class="alusvg" viewBox="0 0 ' + (vw).toFixed(1) + ' ' + (vh).toFixed(1) + '" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,Tahoma,sans-serif" direction="rtl">');
+  /* الحيطة حوالين الفتحة */
+  out.push('<rect x="' + (x0-6) + '" y="' + (y0-6) + '" width="' + (W+12) + '" height="' + (H+12) + '" fill="#f7f4ec" stroke="#d8d0c0" stroke-width="' + st + '" stroke-dasharray="' + (st*4) + ' ' + (st*3) + '"/>');
+  out.push('<rect x="' + x0 + '" y="' + y0 + '" width="' + W + '" height="' + H + '" fill="#ffffff" stroke="#c9c2b2" stroke-width="' + st + '"/>');
+  /* الإطار */
+  out.push('<rect x="' + x0 + '" y="' + y0 + '" width="' + W + '" height="' + H + '" fill="none" stroke="' + frame + '" stroke-width="' + (pw) + '"/>');
+  /* الدرف */
+  var start = 0;
+  m.leaves.forEach(function(l, i){
+    var lw = num(l.w), lh = Math.min(num(l.h), H - 2*pw);
+    var lx = x0 + pw + start, ly = y0 + H - pw - lh;
+    out.push('<rect x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" width="' + lw.toFixed(1) + '" height="' + lh.toFixed(1) + '" fill="' + glass + '" stroke="' + sash + '" stroke-width="' + (pw*0.62) + '"/>');
+    /* الوزرة */
+    if(hz > 0) out.push('<rect x="' + lx.toFixed(1) + '" y="' + (y0 + H - pw - hz).toFixed(1) + '" width="' + lw.toFixed(1) + '" height="' + hz.toFixed(1) + '" fill="#e9eef0" stroke="' + sash + '" stroke-width="' + (st*0.8) + '"/>');
+    /* وسط القفل في المفصلي */
+    if(m.hinged){
+      var my = (y0 + H - pw) - (hz + lh - pw)/2;
+      out.push('<line x1="' + lx.toFixed(1) + '" y1="' + my.toFixed(1) + '" x2="' + (lx+lw).toFixed(1) + '" y2="' + my.toFixed(1) + '" stroke="' + sash + '" stroke-width="' + (pw*0.62) + '"/>');
+    }
+    /* مقاس الدرفة */
+    out.push('<text x="' + (lx + lw/2).toFixed(1) + '" y="' + (y0 + pw + fs*1.1).toFixed(1) + '" font-size="' + fs.toFixed(1) + '" fill="' + ink + '" text-anchor="middle" font-weight="700">' + aluNum(l.w) + '</text>');
+    start += (m.fixed ? lw + pw : lw) - (m.sliding ? ov : 0);
+  });
+  /* اتجاه الفتح للمفصلي */
+  if(m.hinged){
+    var yb = y0 + H - pw, yt = y0 + pw;
+    [0, m.leaves.length-1].forEach(function(i){
+      var l = m.leaves[i]; if(!l) return;
+      var hx = (i === 0) ? (x0 + pw) : (x0 + W - pw);
+      var dir = (i === 0) ? 1 : -1;
+      out.push('<circle cx="' + hx + '" cy="' + (yb - 2) + '" r="' + (fs*0.22).toFixed(1) + '" fill="' + frame + '"/>');
+      out.push('<line x1="' + hx + '" y1="' + (yb - 2) + '" x2="' + (hx + dir*Math.min(num(l.w)*0.7, 60)) + '" y2="' + (yb - 2 - Math.min(num(l.w)*0.7, 60)).toFixed(1) + '" stroke="' + frame + '" stroke-width="' + (st*0.9) + '" stroke-dasharray="' + (st*3) + ' ' + (st*2) + '"/>');
+      out.push('<text x="' + (hx + dir*8) + '" y="' + (yb - 8 - Math.min(num(l.w)*0.7, 60)).toFixed(1) + '" font-size="' + (fs*0.8).toFixed(1) + '" fill="' + frame + '" text-anchor="' + (dir > 0 ? 'start' : 'end') + '">يفتح</text>');
+    });
+  }
+  /* السحاب */
+  if(m.sliding){
+    var ay = y0 + pw + fs*2.6;
+    m.leaves.forEach(function(l, i){
+      var dir = (i % 2 === 0) ? 1 : -1;
+      var cx = x0 + pw + (num(l.w)/2) + (i ? num(m.leaves[0].w) - ov : 0);
+      out.push('<path d="M' + (cx - dir*fs*1.4).toFixed(1) + ' ' + ay.toFixed(1) + ' h' + (dir*fs*2.8).toFixed(1) + '" stroke="' + frame + '" stroke-width="' + (st*0.9) + '"/>');
+      out.push('<path d="M' + cx.toFixed(1) + ' ' + (ay - fs*0.5).toFixed(1) + ' l' + (dir*fs*0.8).toFixed(1) + ' ' + (fs*0.5).toFixed(1) + ' l' + (-dir*fs*0.8).toFixed(1) + ' ' + (fs*0.5).toFixed(1) + ' z" fill="' + frame + '"/>');
+    });
+  }
+  /* مقاس العرض الكلي */
+  var dy = y0 + H + padB*0.62;
+  out.push('<line x1="' + x0 + '" y1="' + dy + '" x2="' + (x0+W) + '" y2="' + dy + '" stroke="' + dim + '" stroke-width="' + (st*0.7) + '"/>');
+  out.push('<line x1="' + x0 + '" y1="' + (dy-fs*0.7) + '" x2="' + x0 + '" y2="' + (dy+fs*0.7) + '" stroke="' + dim + '" stroke-width="' + (st*0.7) + '"/>');
+  out.push('<line x1="' + (x0+W) + '" y1="' + (dy-fs*0.7) + '" x2="' + (x0+W) + '" y2="' + (dy+fs*0.7) + '" stroke="' + dim + '" stroke-width="' + (st*0.7) + '"/>');
+  out.push('<text x="' + (x0+W/2) + '" y="' + (dy - fs*0.5) + '" font-size="' + (fs*0.9).toFixed(1) + '" fill="' + dim + '" text-anchor="middle">العرض ' + aluNum(W) + ' سم</text>');
+  /* مقاس الارتفاع الكلي */
+  var dx = x0 + W + 8;
+  out.push('<line x1="' + dx + '" y1="' + y0 + '" x2="' + dx + '" y2="' + (y0+H) + '" stroke="' + dim + '" stroke-width="' + (st*0.7) + '"/>');
+  out.push('<line x1="' + (dx-fs*0.6) + '" y1="' + y0 + '" x2="' + (dx+fs*0.6) + '" y2="' + y0 + '" stroke="' + dim + '" stroke-width="' + (st*0.7) + '"/>');
+  out.push('<line x1="' + (dx-fs*0.6) + '" y1="' + (y0+H) + '" x2="' + (dx+fs*0.6) + '" y2="' + (y0+H) + '" stroke="' + dim + '" stroke-width="' + (st*0.7) + '"/>');
+  out.push('<text x="' + dx + '" y="' + (y0+H/2) + '" font-size="' + (fs*0.9).toFixed(1) + '" fill="' + dim + '" text-anchor="middle" transform="rotate(-90 ' + dx + ' ' + (y0+H/2) + ')">الارتفاع ' + aluNum(H) + ' سم</text>');
+  out.push('</svg>');
+  return '<div class="aluart">' + out.join('') + '</div>';
+}
+
+/* ================= الشاشة ================= */
+function aluSetType(id, t){
+  var j = job(id); if(!j) return;
+  var a = aluOf(j);
+  a.type = t;
+  a.n = aluType(t).n;
+  a.leaves = [];
+  aluRefresh(j);
+  saveNow(); render();
+}
+function aluSetNum(id, key, v){
+  var j = job(id); if(!j) return;
+  var a = aluOf(j);
+  if(key === 'n'){
+    var n = Math.max(1, Math.min(8, Math.round(num(v) || 1)));
+    a.n = n;
+    while(a.leaves.length < n) a.leaves.push({aw:true, ah:true});
+    a.leaves = a.leaves.slice(0, n);
+  } else {
+    a[key] = Math.max(0, num(v));
+  }
+  aluRefresh(j); saveNow(); render();
+}
+function aluLeaf(id, i, key, v){
+  var j = job(id); if(!j) return;
+  var a = aluOf(j);
+  aluRefresh(j);
+  var lv = a.leaves[i]; if(!lv) return;
+  if(key === 'w'){ lv.w = Math.max(0, num(v)); lv.aw = false; }
+  else { lv.h = Math.max(0, num(v)); lv.ah = false; }
+  saveNow(); render();
+}
+function aluSpread(id){
+  var j = job(id); if(!j) return;
+  var a = aluOf(j);
+  a.leaves.forEach(function(l){ l.aw = true; l.ah = true; });
+  aluRefresh(j); saveNow(); render();
+  toast('الدرف اتوزعت بالتساوي');
+}
+function aluSetDefField(id, key, v){
+  var j = job(id); if(!j) return;
+  var a = aluOf(j);
+  aluSetDef(a.type, key, v);
+  render();
+}
+function aluOpenCost(id){ go('#/cost/' + id); }
+
+function viewAlu(id){
+  var j = job(id);
+  if(!j) return topbar('ورشة الألوميتال', '', true) + '<div class="empty">المشروع مش موجود.</div>';
+  normJob(j);
+  var a = aluOf(j);
+  aluRefresh(j);
+  var m = aluCalc(j);
+  var trade = j.trade || (DB.profile && DB.profile.trade) || '';
+  var html = topbar('ورشة الألوميتال', (j.title || '') + (j.clientName ? ' · ' + j.clientName : ''), true);
+
+  /* النوع */
+  html += '<div class="card"><h2>١. النوع</h2><div class="wrap alutypes">' +
+    ALU_TYPES.map(function(t){
+      return '<button class="chip' + (a.type === t.k ? ' green on' : '') + '" onclick="aluSetType(\'' + j.id + '\',\'' + t.k + '\')">' + t.name + '</button>';
+    }).join('') + '</div>' +
+    '<div class="muted small" style="margin-top:8px">' + (m.sliding ? 'السحاب بيتقفل بالتداخل بين الدرف.' : m.hinged ? 'المفصلي بيتقفل على الحيطة، وكل ضلفة ليها كالون ومفصلات.' : 'الثابت زجاج جوه إطار، من غير درف.') + '</div></div>';
+
+  /* الفتحة */
+  html += '<div class="card"><h2>٢. الفتحة والدرف</h2>' +
+    '<div class="two">' +
+      '<div><label>العرض الكلي (سم)</label><input type="number" inputmode="decimal" min="0" step="1" value="' + aluNum(a.w) + '" onchange="aluSetNum(\'' + j.id + '\',\'w\',this.value)"></div>' +
+      '<div><label>الارتفاع الكلي (سم)</label><input type="number" inputmode="decimal" min="0" step="1" value="' + aluNum(a.h) + '" onchange="aluSetNum(\'' + j.id + '\',\'h\',this.value)"></div>' +
+    '</div>' +
+    '<label style="margin-top:10px">عدد الدرف</label>' +
+    '<input type="number" inputmode="numeric" min="1" max="8" step="1" value="' + a.n + '" onchange="aluSetNum(\'' + j.id + '\',\'n\',this.value)">' +
+    '<div class="aluleaves">' +
+      m.leaves.map(function(l, i){
+        return '<div class="aluleaf">' +
+          '<div class="aluleafhead"><b>درفة ' + (i+1) + '</b>' +
+            (l.aw && l.ah ? '<span class="alubadge">تلقائي</span>' : '<span class="alubadge on">مقاسك</span>') + '</div>' +
+          '<div class="two">' +
+            '<div><label>عرض (سم)</label><input type="number" inputmode="decimal" min="0" step="0.5" value="' + aluNum(l.w) + '" onchange="aluLeaf(\'' + j.id + '\',' + i + ',\'w\',this.value)"></div>' +
+            '<div><label>ارتفاع (سم)</label><input type="number" inputmode="decimal" min="0" step="0.5" value="' + aluNum(l.h) + '" onchange="aluLeaf(\'' + j.id + '\',' + i + ',\'h\',this.value)"></div>' +
+          '</div>' +
+        '</div>';
+      }).join('') +
+    '</div>';
+
+  /* المطابقة */
+  if(m.warn.length){
+    html += '<div class="aluwarn">' + m.warn.map(function(w){ return '<div>' + w + '</div>'; }).join('') +
+      '<button class="btn sm sec" style="margin-top:8px" onclick="aluSpread(\'' + j.id + '\')">وزّع الدرف بالتساوي</button></div>';
+  } else {
+    html += '<div class="aluok">الدرف مطابقة للفتحة: مجموع عرضها ' + aluNum(m.sumW) + ' سم = الصافي ' + aluNum(m.CW) + ' سم' + (m.sliding && m.n > 1 ? (' + تداخل ' + aluNum((m.n-1)*m.D.ov) + ' سم') : '') + '.</div>';
+  }
+  html += '<div class="muted small" style="margin-top:6px">الصافي = العرض ' + aluNum(m.W) + ' − ٢ × عرض القطاع ' + aluNum(m.D.pw) + ' = <b>' + aluNum(m.CW) + '</b> سم عرض، <b>' + aluNum(m.CH) + '</b> سم ارتفاع.</div>';
+  html += '</div>';
+
+  /* المقاسات بتاعته */
+  html += '<div class="card"><h2>٣. المقاسات اللي بتشتغل بيها</h2>' +
+    '<div class="muted small" style="margin-bottom:8px">دي أرقامك إنت. غيّر أي واحد وهيتحفظ للنوع ده لوحده، وبعدها مكتوب عليه «مقاسك» مش «افتراضي».</div>';
+  var fields = [['pw','عرض القطاع','سم'],['cut','زيادة القص','سم']];
+  if(m.sliding) fields.push(['ov','التداخل بين الدرف','سم']);
+  fields.push(['hz','ارتفاع الوزرة','سم']);
+  fields.push(['gl','سمك الجلد','سم']);
+  html += fields.map(function(f){
+    var d = aluDefOf(a.type, f[0]);
+    return '<div class="alurow"><div class="alulbl"><b>' + f[1] + '</b><span class="alubadge' + (d.custom ? ' on' : '') + '">' + (d.custom ? 'مقاسك' : 'افتراضي') + '</span></div>' +
+      '<div class="aluinp"><input type="number" inputmode="decimal" min="0" step="0.1" value="' + aluNum(d.v) + '" onchange="aluSetDefField(\'' + j.id + '\',\'' + f[0] + '\',this.value)"><span class="muted small">' + f[2] + '</span></div></div>';
+  }).join('') +
+  '<button class="btn ghost sm" style="margin-top:10px" onclick="aluResetDefs(\'' + j.id + '\')">رجّع الافتراضي</button></div>';
+
+  /* التقطيع */
+  html += '<div class="card"><h2>٤. التقطيع</h2>' +
+    '<div class="muted small" style="margin-bottom:8px">كل قطعة بطولها بالسنتمتر وعددها، وتحتها الحساب عشان تراجعه.</div>';
+  if(!m.rows.length){
+    html += '<div class="muted small">اكتب مقاسات صحيحة عشان التقطيع يطلع.</div>';
+  } else {
+    html += '<div class="alucut">' + m.rows.map(function(r){
+        return '<div class="alucutrow">' +
+          '<div class="alucuthead"><b>' + r.name + '</b>' +
+            '<span class="alucutlen">' + aluNum(r.len) + ' سم</span>' +
+            '<span class="alucutqty">× ' + r.qty + '</span></div>' +
+          '<div class="muted small">' + r.expr + '</div>' +
+        '</div>';
+      }).join('') + '</div>' +
+      '<div class="alutotal"><span>إجمالي القطاعات</span><b>' + aluM2(m.aluM) + ' م</b></div>' +
+      '<div class="muted small">' + m.pieces + ' قطعة · مجموع أطوالها ' + aluNum(m.aluM*100) + ' سم ÷ 100 = ' + aluM2(m.aluM) + ' م</div>';
+  }
+  html += '</div>';
+
+  /* الرسمة */
+  html += '<div class="card"><h2>٥. الرسمة</h2>' +
+    '<div class="muted small" style="margin-bottom:6px">منظر أمامي بمقاساتك: العرض والارتفاع الكلي، وعرض كل درفة، واتجاه الفتح.</div>' +
+    aluSvg(m) + '</div>';
+
+  /* 3D */
+  html += '<div class="card"><h2>٦. بالـ3D</h2>' +
+    '<div class="muted small" style="margin-bottom:8px">الوحدة واقفة في فتحة الحيطة بمقاساتها. اسحب بإيدك تلف حواليها.</div>' +
+    '<div id="alu3dhost" class="alu3dhost"><div id="alu3dload" class="v3dload">بيحمّل الوحدة…</div></div></div>';
+
+  /* الإجمالي */
+  html += '<div class="card"><h2>٧. الإجمالي</h2>' +
+    '<div class="calc">' +
+      '<div>قطاعات ألومنيوم: <b>' + aluM2(m.aluM) + ' م</b></div>' +
+      '<div>زجاج: <b>' + aluM2(m.glassM2) + ' م²</b>' + (m.glassRows.length ? ' <span class="muted small">(' + m.glassRows.map(function(g){ return aluNum(g.w) + '×' + aluNum(g.h); }).join(' · ') + ' سم)</span>' : '') + '</div>' +
+      '<div>كوالين: <b>' + m.locks + '</b> · مفصلات: <b>' + m.hinges + '</b></div>' +
+      '<div>سيلكون: <b>' + m.tubes + '</b> أنبوب <span class="muted small">(' + aluM2(m.sealM) + ' م جلد ÷ ١٢ م للأنبوب)</span></div>' +
+    '</div>' +
+    '<div class="muted small" style="margin-top:8px">' + (trade === 'ألوميتال'
+      ? 'الأرقام دي بتمشي في الخامات بدل حساب المساحة، والهالك زي ما هو.'
+      : 'الأرقام دي بتمشي في الخامات لما نوع الشغل يبقى «ألوميتال» — دلوقتي نوع الشغل «' + esc(trade || 'مش محدد') + '».') + '</div>' +
+    '<div class="two" style="margin-top:10px">' +
+      '<button class="btn sec" onclick="aluOpenCost(\'' + j.id + '\')">' + ICON.box + ' الخامات</button>' +
+      '<button class="btn sec" onclick="go(\'#/report/' + j.id + '\')">' + ICON.doc + ' التقرير</button>' +
+    '</div></div><div style="height:24px"></div>';
+
+  afterRender = function(){ mountAlu3D(j.id); };
+  return html;
+}
+
+/* ================= 3D ================= */
+var ALU3D = null, ALU3D_LOADING = false, ALU3D_PENDING = [];
+function ensureAlu3D(cb){
+  if(ALU3D) return cb(ALU3D);
+  ALU3D_PENDING.push(cb);
+  if(ALU3D_LOADING) return;
+  ALU3D_LOADING = true;
+  import('./alu3d.js?v=' + APP_VERSION + BUILD).then(function(mo){
+    ALU3D = mo; ALU3D_LOADING = false;
+    var q = ALU3D_PENDING.slice(); ALU3D_PENDING = [];
+    q.forEach(function(f){ try{ f(mo); }catch(e){ console.warn(e); } });
+  }).catch(function(){
+    ALU3D_LOADING = false; ALU3D_PENDING = [];
+    var h = document.getElementById('alu3dhost');
+    if(h) h.innerHTML = '<div class="empty" style="padding:24px;text-align:center">محرك الـ3D مش اتحمل.<br><span class="muted small">اتأكد إن فيه نت وجرّب تاني.</span></div>';
+  });
+}
+function leaveAlu3D(){
+  if(window.__alu3dresize){
+    window.removeEventListener('resize', window.__alu3dresize);
+    window.removeEventListener('orientationchange', window.__alu3dresize);
+    window.__alu3dresize = null;
+  }
+  if(ALU3D && ALU3D.unmount){ try{ ALU3D.unmount(); }catch(e){} }
+}
+function mountAlu3D(id){
+  var host = document.getElementById('alu3dhost');
+  if(!host) return;
+  var j = job(id); if(!j) return;
+  var m = aluCalc(j);
+  if(!(m.W > 0) || !(m.H > 0)){
+    host.innerHTML = '<div class="empty" style="padding:24px;text-align:center">اكتب مقاسات الفتحة عشان الـ3D يظهر.</div>';
+    return;
+  }
+  ensureAlu3D(function(M){
+    var h2 = document.getElementById('alu3dhost');
+    if(!h2) return;
+    var ld = document.getElementById('alu3dload'); if(ld && ld.parentNode) ld.parentNode.removeChild(ld);
+    try{ M.mount(h2, {
+      type: m.type,
+      W: m.W/100, H: m.H/100,
+      pw: m.D.pw/100, ov: m.D.ov/100, hz: Math.max(2, m.D.hz)/100, depth: 0.08,
+      leaves: m.leaves.map(function(l){ return {w: num(l.w)/100, h: num(l.h)/100}; })
+    });
+    }catch(e){
+      h2.innerHTML = '<div class="empty" style="padding:24px;text-align:center">الـ3D مش اشتغل على الجهاز ده.<br><span class="muted small">الرسمة والتقطيع تحت شغالين عادي.</span></div>';
+      return;
+    }
+    window.__alu3dresize = function(){
+      var h3 = document.getElementById('alu3dhost');
+      if(h3 && M.resize) M.resize(h3.clientWidth, h3.clientHeight);
+    };
+    window.addEventListener('resize', window.__alu3dresize);
+    window.addEventListener('orientationchange', window.__alu3dresize);
+  });
+}
+
+/* ================= ورشة الألوميتال في التقرير ================= */
+function aluReportHtml(j){
+  if(!j || !j.alu) return '';
+  var m = aluCalc(j);
+  if(!(m.aluM > 0)) return '';
+  var h = '<div class="divider"></div><h3>ورشة الألوميتال — ' + esc(m.typeName) + '</h3>' +
+    '<div class="row"><span class="k">الفتحة</span><span class="ltr">' + aluNum(m.W) + ' × ' + aluNum(m.H) + ' سم</span></div>' +
+    '<div class="row"><span class="k">عدد الدرف</span><span>' + m.n + '</span></div>' +
+    '<div class="row"><span class="k">مقاس الدرف</span><span class="ltr">' + m.leaves.map(function(l){ return aluNum(l.w) + '×' + aluNum(l.h); }).join(' · ') + '</span></div>' +
+    (m.warn.length ? '<div class="k" style="color:#9a5200">' + m.warn.map(function(w){ return esc(w); }).join(' ') + '</div>' : '');
+  h += '<table><thead><tr><th>القطعة</th><th>الطول (سم)</th><th>العدد</th></tr></thead><tbody>' +
+    m.rows.map(function(r){
+      return '<tr><td>' + esc(r.name) + '<div class="k">' + esc(r.expr) + '</div></td><td class="ltr">' + aluNum(r.len) + '</td><td>' + r.qty + '</td></tr>';
+    }).join('') + '</tbody></table>' +
+    '<div class="row" style="margin-top:8px"><span class="k">إجمالي القطاعات</span><b>' + aluM2(m.aluM) + ' م</b></div>' +
+    '<div class="row"><span class="k">زجاج</span><b>' + aluM2(m.glassM2) + ' م²</b></div>' +
+    '<div class="row"><span class="k">كوالين / مفصلات / سيلكون</span><b>' + m.locks + ' / ' + m.hinges + ' / ' + m.tubes + '</b></div>' +
+    aluSvg(m, {pad:true}) +
+    '<div class="k" style="margin-top:4px">الرسمة: منظر أمامي بمقاسات الدرف واتجاه الفتح — تتسلّم للورشة مع التقطيع.</div>';
+  return h;
+}
+
 /* ================= تقرير المشروع + PDF ================= */
 function reportData(j){
   normJob(j);
@@ -8019,6 +8563,7 @@ function viewReport(jobId){
       '<div class="rep-total"><span>الإجمالي</span><b>أرضية ' + d.totalArea + ' · حوائط ' + d.totalWall + ' · سقف ' + d.totalCeil + ' م²</b></div>' +
       (d.sharedWall > 0.01 ? '<div class="k" style="margin-top:4px">الحوائط المشتركة بين الأوض: ' + m2(d.sharedWall) + ' م² — محسوبة مرة واحدة. مجموع حوائط الأوض لوحده ' + m2(d.wallSum) + ' م².</div>' : '');
   }
+  html += (typeof aluReportHtml === 'function' ? aluReportHtml(j) : '');
   html += '<div class="divider"></div><h3>صور الشغل (قبل / بعد)</h3>' +
     '<div id="repphotos" class="repphotos"><div class="k">بيحمّل الصور…</div></div>';
   html += '<div class="divider"></div><h3>الخامات المطلوبة بعد الهالك</h3>';
