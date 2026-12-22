@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.27.0';
+var APP_VERSION = '1.27.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -8693,13 +8693,11 @@ var WS_TRADES = [
    sub:'المساحة وعدد الأوجه ونوع الدهان: بستلات الدهان، السيلر، شكاير المعجون، والصنفرة.',
    inputs:[
      {k:'area',  label:'مساحة الدهان', unit:'م²', def:0, from:'paint'},
-     {k:'coats', label:'عدد الأوجه (مع البطانة)', unit:'وجه', def:3},
+     {k:'coats', label:'عدد الأوجه', unit:'وجه', def:2},
      {k:'kind',  label:'نوع الدهان', type:'select', def:'plastic',
       opts:[['plastic','بلاستيك'],['oil','زيتي']]},
      {k:'sealer',label:'سيلر قبل الدهان', type:'select', def:'yes',
       opts:[['yes','أيوه'],['no','لأ']]},
-     {k:'finish',label:'نوع التشطيب', type:'select', def:'normal',
-      opts:[['normal','عادي — سكنتين'],['lux','سوبر لوكس — ٣ سكن']]}
    ],
    rates:[
      {k:'coverPlastic', label:'تغطية لتر البلاستيك', unit:'م²/لتر', def:10},
@@ -8707,8 +8705,7 @@ var WS_TRADES = [
      {k:'coverSealer',  label:'تغطية لتر السيلر',    unit:'م²/لتر', def:13},
      {k:'wastePct',     label:'هالك الدهان',         unit:'%', def:10},
      {k:'tinL',         label:'البستلة كام لتر',     unit:'لتر', def:9},
-     {k:'puttyPerM2',   label:'معجون لكل م²',unit:'كجم',
-      def: function(st){ return (st && st.finish === 'lux') ? 2 : 1.5; }},
+     {k:'puttyPerCoat', label:'معجون لكل م² لكل وجه',unit:'كجم', def:0.75},
      {k:'puttyBag',     label:'شيكارة المعجون',      unit:'كجم', def:15},
      {k:'sandPerM2',    label:'ورقة صنفرة لكل',      unit:'م²', def:25}
    ],
@@ -9137,11 +9134,10 @@ function wsPaintCalc(st, R){
     totals.push({k:'sealer', label:'سيلر (بستلة ' + wsN(tin) + ' لتر)', qty: sT, unit:'بستلة', expr: 'سيلر من ورشة الدهانات: ' + sT + ' بستلة'});
   }
 
-  var lux = st.finish === 'lux';
-  var puttyKg = area * R('puttyPerM2');
+  var puttyKg = area * coats * R('puttyPerCoat');
   var puttyBags = wsCeil(puttyKg / R('puttyBag'));
-  rows.push({name:'معجون (' + (lux ? '٣ سكن — سوبر لوكس' : 'سكنتين — عادي') + ')', qty: puttyBags, unit:'شيكارة',
-    expr: wsN(area) + ' م² × ' + wsN(R('puttyPerM2')) + ' كجم لكل م²' + (lux ? ' (٣ سكن)' : ' (سكنتين)') +
+  rows.push({name:'معجون (' + coats + ' أوجه)', qty: puttyBags, unit:'شيكارة',
+    expr: wsN(area) + ' م² × ' + coats + ' أوجه × ' + wsN(R('puttyPerCoat')) + ' كجم لكل وجه' +
       ' = ' + wsN(Math.round(puttyKg)) + ' كجم ÷ ' + wsN(R('puttyBag')) + ' كجم للشيكارة = <b>' + puttyBags + ' شيكارة</b>'});
   totals.push({k:'putty', label:'معجون (شيكارة ' + wsN(R('puttyBag')) + ' كجم)', qty: puttyBags, unit:'شيكارة', expr: 'معجون من ورشة الدهانات: ' + puttyBags + ' شيكارة'});
 
@@ -9154,8 +9150,8 @@ function wsPaintCalc(st, R){
     expr: wsN(area) + ' م² — سعر المتر إنت اللي تكتبه (عادي أو سوبر لوكس)'});
   totals.push({k:'labor', label:'مصنعية دهانات (بالمتر)', qty: Math.round(area*100)/100, unit:'م²', expr: 'مصنعية ' + wsN(area) + ' م² من ورشة الدهانات'});
 
-  var note = 'المحارة الجديدة بتستنى ٢١–٢٨ يوم قبل السيلر. السيلر وجه واحد، وبعده معجون وصنفرة، وبعدين الوجهين. ' +
-    (lux ? 'سوبر لوكس = سيلر + معجون ٣ سكن + صنفرة + بطانة + وشين.' : 'عادي = سيلر + معجون سكنتين + صنفرة + وشين.');
+  var note = 'المحارة الجديدة بتستنى ٢١–٢٨ يوم قبل السيلر. السيلر وجه واحد، وبعده معجون وصنفرة، وبعدين الأوجه. ' +
+    'المعجون = المساحة × عدد الأوجه × معدل الوجه (٠٫٧٥ كجم افتراضي، وبيوصل ١ كجم على محارة خشنة و٠٫٥ على سطح ناعم).';
   return {rows: rows, totals: totals, warn: warn, note: note};
 }
 
