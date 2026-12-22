@@ -472,8 +472,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.9.4';
-var BUILD = 'e';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.9.5';
+var BUILD = 'f';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -5139,11 +5139,13 @@ var AI_PLAN_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['op', 'room', 'kind', 'id', 'layout', 'x', 'y'],
+        required: ['op', 'room', 'scope', 'kind', 'group', 'id', 'layout', 'x', 'y'],
         properties: {
-          op: {type: 'string', enum: ['add', 'move', 'rotate', 'remove', 'layout']},
+          op: {type: 'string', enum: ['add', 'sym', 'group', 'move', 'rotate', 'remove', 'layout']},
           room: {type: 'string'},
+          scope: {type: 'string', enum: ['', 'all']},
           kind: {type: 'string'},
+          group: {type: 'string'},
           id: {type: 'string'},
           layout: {type: 'string'},
           x: {type: 'number'},
@@ -5224,7 +5226,57 @@ function aiExamples(){
   if(aiLayoutsFor(r).length) out.push('ظبط ' + ((r && r.name) || 'الأوضة'));
   return out.slice(0, 3);
 }
-var AI_OPS = {move:1, rotate:1, remove:1, add:1, layout:1};
+
+/* مجموعات الرموز اللي المساعد يقدر يضيفها كمجموعة واحدة (أدوات/تركيبات/عفش/مطبخ) */
+var AI_NO_SYM = {door: 1, window: 1, dooropen: 1, windowopen: 1, note: 1, dim: 1};
+function aiGroupKinds(j, g){
+  if(SYM_GROUPS.indexOf(g) < 0) return [];
+  var trade = (j && j.trade) || 'عام';
+  return symsFor(trade, g).filter(function(k){ return !AI_NO_SYM[k] && !FIX_KINDS[k]; });
+}
+function aiSymSize(kind){ var d = SYMS[kind] || {w: 0.5, h: 0.5}; return {w: num(d.w) || 0.5, h: num(d.h) || 0.5}; }
+function aiNearDoor(j, room, x, y){
+  var dp = (j.symbols || []).filter(function(s){ return DOOR_KINDS2[s.kind] && roomOfPoint(num(s.x), num(s.y)) === room; });
+  for(var i = 0; i < dp.length; i++){ if(Math.hypot(num(dp[i].x) - x, num(dp[i].y) - y) < 1.0) return true; }
+  return false;
+}
+function aiBlocked(j, room, kind, x, y){
+  var rad = Math.max(aiSymSize(kind).w, aiSymSize(kind).h) / 2;
+  var hit = false;
+  (j.symbols || []).forEach(function(s){
+    if(roomOfPoint(num(s.x), num(s.y)) !== room) return;
+    if(DOOR_KINDS2[s.kind] || s.kind === 'window') return;
+    var sz = aiSymSize(s.kind), r2 = Math.max(sz.w, sz.h) / 2;
+    if(Math.hypot(num(s.x) - x, num(s.y) - y) < rad + r2 + 0.06) hit = true;
+  });
+  return hit;
+}
+/* مكان فاضي على حوائط المكان لرمز معين */
+function aiFreeSpot(j, room, kind){
+  var b = {x0: num(room.x), y0: num(room.y), x1: num(room.x) + num(room.w), y1: num(room.y) + num(room.d)};
+  var rad = Math.max(aiSymSize(kind).w, aiSymSize(kind).h) / 2 + 0.08;
+  var walls = [
+    {axis: 'h', fixed: b.y0 + rad, from: b.x0 + rad, to: b.x1 - rad},
+    {axis: 'h', fixed: b.y1 - rad, from: b.x0 + rad, to: b.x1 - rad},
+    {axis: 'v', fixed: b.x0 + rad, from: b.y0 + rad, to: b.y1 - rad},
+    {axis: 'v', fixed: b.x1 - rad, from: b.y0 + rad, to: b.y1 - rad}
+  ];
+  for(var w = 0; w < walls.length; w++){
+    var wi = walls[w];
+    if(wi.to <= wi.from) continue;
+    for(var q = wi.from; q <= wi.to + 0.001; q += 0.15){
+      var x = (wi.axis === 'h') ? q : wi.fixed;
+      var y = (wi.axis === 'h') ? wi.fixed : q;
+      if(aiNearDoor(j, room, x, y)) continue;
+      if(aiBlocked(j, room, kind, x, y)) continue;
+      return {x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100};
+    }
+  }
+  var cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  if(!aiNearDoor(j, room, cx, cy) && !aiBlocked(j, room, kind, cx, cy)) return {x: Math.round(cx * 100) / 100, y: Math.round(cy * 100) / 100};
+  return null;
+}
+var AI_OPS = {move:1, rotate:1, remove:1, add:1, layout:1, sym:1, group:1};
 var AI_BUSY = false, AI_UNDO = null, AI_PENDING = null, AI_LASTQ = '';
 
 function aiKeyOf(p){ try{ return (localStorage.getItem(AI_KEY_NAMES[p] || '') || '').trim(); }catch(e){ return ''; } }
@@ -5308,7 +5360,7 @@ function aiPrompt(j, room, q){
     var lays = aiLayoutsFor(r).map(function(L){ return L.id + ' (' + L.name + ')'; }).join(', ');
     lines.push('- id=' + r.id + ' اسم="' + (r.name || '') + '" مقاس ' + num(r.w).toFixed(2) + 'x' + num(r.d).toFixed(2) + ' م' +
       (r === open ? ' ← المكان المفتوح دلوقتي' : '') +
-      '\n  القطع المسموحة في المكان ده: ' + (kinds || 'مفيش') +
+      '\n  التركيبات المسموحة في المكان ده: ' + (kinds || 'مفيش') +
       (lays ? ('\n  تخطيطات جاهزة للمكان ده: ' + lays) : ''));
   });
   var rows = [], doors = [];
@@ -5321,19 +5373,28 @@ function aiPrompt(j, room, q){
     rows.push('- id=' + s.id + ' نوع=' + s.kind + ' (' + (d.name || s.kind) + ') في ' + where +
       ' مقاس ' + num(d.w).toFixed(2) + 'x' + num(d.h).toFixed(2) + ' عند (' + num(s.x).toFixed(2) + ',' + num(s.y).toFixed(2) + ')');
   });
+  var gLines = [];
+  SYM_GROUPS.forEach(function(g){
+    var ks = aiGroupKinds(j, g);
+    if(!ks.length) return;
+    gLines.push('- ' + g + ': ' + ks.map(function(k){ return k + ' (' + ((SYMS[k] || {}).name || k) + ')'; }).join(', '));
+  });
   return 'انت مساعد تصميم جوّه تطبيق صنايعي مصري، وبترد بـJSON بس.\n' +
     'الأماكن اللي في المخطط:\n' + lines.join('\n') + '\n' +
-    'القطع الموجودة دلوقتي:\n' + (rows.join('\n') || 'مفيش') + '\n' +
+    'التركيبات الموجودة دلوقتي:\n' + (rows.join('\n') || 'مفيش') + '\n' +
     'الأبواب: ' + (doors.join(' ') || 'مفيش') + '\n' +
+    'مجموعات الرموز اللي تقدر تضيفها كمجموعة واحدة (group):\n' + (gLines.join('\n') || 'مفيش') + '\n' +
     'أمر المستخدم: "' + q + '"\n' +
-    'رجّع JSON بالشكل ده بالحرف: {"say":"جملة قصيرة بالمصري أقل من 60 حرف","actions":[{"op":"add","room":"","kind":"","id":"","layout":"","x":0,"y":0}]}\n' +
+    'رجّع JSON بالشكل ده بالحرف: {"say":"جملة قصيرة بالمصري أقل من 60 حرف","actions":[{"op":"add","room":"","scope":"","kind":"","group":"","id":"","layout":"","x":0,"y":0}]}\n' +
     'قواعد:\n' +
-    '1) op واحد من add/move/rotate/remove/layout بس، وباقي الحقول سيبها "" أو 0 لو مش مستخدمة.\n' +
-    '2) room = id المكان من قايمة الأماكن. لو المستخدم مكتبش مكان، سيب room فاضي "" (يعني المكان المفتوح). لو الأمر فيه أكتر من مكان، اعمل action لكل مكان — كل الأماكن اللي هو طلبها، مش مكان واحد.\n' +
-    '3) add: kind لازم يكون من «القطع المسموحة في المكان ده» بالحرف. move/rotate/remove: id من «القطع الموجودة» بالحرف. layout: layout من «تخطيطات جاهزة» للمكان ده.\n' +
-    '4) x,y بالمتر من ركن المكان اللي في room، وجوّه مقاس المكان، وسيب متر فاضي حوالين الباب.\n' +
-    '5) الشكل فوق والكلام ده شكل الرد بس. ممنوع تنسخ منهم أي قطعة أو مكان أو رقم، وممنوع تفترض قطعة أو مقاس من عندك. كل حاجة لازم تكون من كلام المستخدم أو من بيانات المخطط فوق.\n' +
-    '6) لو الأمر مش عن ترتيب القطع اللي فوق (سؤال، سعر، عميل، ميعاد، طلب يضيف أوض جديدة، تغيير مقاسات، كلام مش مفهوم) ارجع {"say":"","actions":[]} ومتخترعش أي حاجة.\n' +
+    '1) op واحد من add/sym/group/move/rotate/remove/layout بس، وباقي الحقول سيبها "" أو 0 لو مش مستخدمة.\n' +
+    '2) room = id المكان من قايمة الأماكن. لو كلامه مكتبش مكان، سيب room فاضي "" (يعني المكان المفتوح).\n' +
+    '3) scope = "all" لو قال «جميع الغرف» أو «كل الأوض» أو «في كل أوضة» أو «الشقة كلها» أو زيهم، وإلا "". ولو الأمر فيه أكتر من مكان مسمى، اعمل action لكل مكان.\n' +
+    '4) كلمة «الأدوات» في كلامه = op="group" و group="أدوات". «التركيبات» = group="تركيبات". «العفش» أو «الأثاث» = group="عفش". «المطبخ» = group="مطبخ". لو طلب المجموعة في مكان واحد، املأ room وسيب scope فاضي. لو في كل الأماكن، املأ scope="all" وسيب room فاضي. وفي الحالتين سيب x و y صفر — التطبيق هو اللي بيحدد أماكن الرموز، مش انت.\n' +
+    '5) add: kind لازم من «التركيبات المسموحة في المكان ده» بالحرف. sym: kind واحد من مجموعات الرموز. move/rotate/remove: id من «التركيبات الموجودة» بالحرف. layout: من «تخطيطات جاهزة» للمكان ده.\n' +
+    '6) x,y بالمتر من ركن المكان اللي في room، وجوّه مقاس المكان، وسيب متر فاضي حوالين الباب.\n' +
+    '7) الشكل والكلام ده شكل الرد بس. ممنوع تنسخ منهم أي قطعة أو مكان أو رقم، وممنوع تفترض قطعة أو مقاس من عندك. كل حاجة لازم تكون من كلام المستخدم أو من بيانات المخطط فوق.\n' +
+    '8) لو الأمر مش عن ترتيب أو إضافة حاجات في المخطط اللي فوق (سؤال، سعر، عميل، ميعاد، طلب يضيف أوض جديدة، تغيير مقاسات، كلام مش مفهوم) ارجع {"say":"","actions":[]} ومتخترعش أي حاجة.\n' +
     'متردش بأي كلام بره الـJSON.';
 }
 
@@ -5522,12 +5583,40 @@ function aiScopeSheet(){
 }
 
 /* الحاجات المسموح للمساعد يعملها: قطع التركيبات جوه الأماكن اللي في المخطط */
+/* اسم القطعة أو المجموعة ممكن يرجع بالعربي — بنحوّله لاسم الكود */
+function aiKindNorm(k){
+  var raw = String(k || '').trim();
+  if(!raw) return '';
+  if(SYMS[raw]) return raw;
+  var t = aiNorm(raw).replace(/^ال/, '');
+  var found = '';
+  Object.keys(SYMS).forEach(function(key){
+    if(found) return;
+    var nm = aiNorm(SYMS[key].name || '').replace(/^ال/, '');
+    if(nm === t || (nm && (nm.indexOf(t) > -1 || t.indexOf(nm) > -1))) found = key;
+  });
+  return found || raw;
+}
+function aiGroupNorm(g){
+  var t = aiNorm(g || '').replace(/^ال/, '');
+  if(!t) return '';
+  if(/^ادوات|^اداه|^أدوات/.test(t)) return 'أدوات';
+  if(/^تركيب/.test(t)) return 'تركيبات';
+  if(/^عفش|^اثاث/.test(t)) return 'عفش';
+  if(/^مطبخ/.test(t)) return 'مطبخ';
+  if(/^انشائي/.test(t)) return 'إنشائي';
+  return String(g || '').trim();
+}
+
 function aiNormAction(a){
   if(!a || typeof a !== 'object') return null;
+  var sc = String(a.scope || '').trim().toLowerCase();
   return {
     op: String(a.op || '').trim().toLowerCase(),
     room: String(a.room || '').trim(),
-    kind: String(a.kind || '').trim(),
+    scope: (sc === 'all' ? 'all' : ''),
+    kind: aiKindNorm(a.kind),
+    group: aiGroupNorm(a.group),
     id: String(a.id || '').trim(),
     layout: String(a.layout || '').trim(),
     x: num(a.x),
@@ -5540,6 +5629,15 @@ function aiActionOk(a){
   var r = aiTargetRoom(a);
   if(!r) return false;
   if(a.op === 'layout') return aiLayoutsFor(r).some(function(L){ return L.id === a.layout; });
+  if(a.op === 'group'){
+    if(!aiGroupKinds(V3D_JOB, a.group).length) return false;
+    return a.scope === 'all' ? aiRooms().length > 0 : true;
+  }
+  if(a.op === 'sym'){
+    if(!SYMS[a.kind] || AI_NO_SYM[a.kind] || FIX_KINDS[a.kind]) return false;
+    if(a.scope === 'all') return aiRooms().length > 0;
+    return isFinite(a.x) && isFinite(a.y);
+  }
   if(a.op === 'add'){
     if(!FIX_KINDS[a.kind]) return false;
     if(aiAllowedKinds(r).indexOf(a.kind) < 0) return false;
@@ -5771,11 +5869,31 @@ function localBestLayout(room){
   return best;
 }
 
+function localGroupWord(t){
+  if(/الادوات|ادوات/.test(t)) return 'أدوات';
+  if(/التركيبات|تركيبات/.test(t)) return 'تركيبات';
+  if(/العفش|عفش|الاثاث|اثاث/.test(t)) return 'عفش';
+  if(/المطبخ|مطبخ/.test(t) && !/حوض|بوتاجاز|تلاجه|تلاجة/.test(t)) return 'مطبخ';
+  return '';
+}
+
 function localPlan(q){
   var t = aiNorm(q);
   var j = V3D_JOB, room = localRoom();
   var examples = aiExamples();
   if(!room) return {ok: false, msg: 'افتح أوضة في التصميم الأول.', examples: examples};
+
+  /* مجموعة رموز: «حطي جميع الأدوات في جميع الغرف» */
+  var gWord = localGroupWord(t);
+  if(gWord){
+    var isRemoveG = /(شيل|امسح|احذف|ازال|طلع)/.test(t);
+    var isAddG = /(حط|حطي|ضيف|زود|ركب|عبي|املا|امل|نزل|وزع)/.test(t);
+    if(isAddG && !isRemoveG){
+      var allRooms = /(كل|جميع)/.test(t) && /(اوض|غرف|مكان|اماكن|شقه|بيت|دور)/.test(t);
+      return {ok: true, say: 'هضيف ' + gWord + (allRooms ? ' في كل الأماكن' : ''),
+        actions: [{op: 'group', room: allRooms ? '' : room.id, scope: allRooms ? 'all' : '', kind: '', group: gWord, id: '', layout: '', x: 0, y: 0}]};
+    }
+  }
 
   /* مقاس الأوضة — مش من هنا */
   if(/(كبر|كب\S*ر|صغر|صغ\S*ر|وسع|وس\S*ع)/.test(t) && /(اوضه|اوده|غرفه|حيط|حيطه|مكان)/.test(t)){
@@ -5972,6 +6090,12 @@ function aiName(id){
 function aiLine(a){
   var r = aiTargetRoom(a), open = aiOpenRoom();
   var inRoom = (r && r !== open) ? (' في «' + (r.name || '') + '»') : '';
+  if(a.op === 'group'){
+    var gk = aiGroupKinds(V3D_JOB, a.group).map(function(k){ return (SYMS[k] || {}).name || k; });
+    var where = (a.scope === 'all') ? ('كل الأماكن (' + aiRooms().length + ')') : ('«' + ((r && r.name) || '') + '»');
+    return 'أضيف ' + (gk.join('، ') || a.group) + ' في ' + where;
+  }
+  if(a.op === 'sym'){ var sd = SYMS[a.kind] || {}; return 'أضيف ' + (sd.name || String(a.kind || '')) + inRoom; }
   if(a.op === 'add'){ var d = SYMS[a.kind] || {}; return 'أضيف ' + (d.name || String(a.kind || '')) + inRoom; }
   if(a.op === 'move') return 'أنقل ' + aiName(a.id) + ' لمكان تاني';
   if(a.op === 'rotate') return 'ألفّ ' + aiName(a.id);
@@ -6024,6 +6148,15 @@ function aiApply(){
     if(!isFinite(x) || !isFinite(y)) return null;
     return {x: Math.min(Math.max(x, x0 + 0.15), x1 - 0.15), y: Math.min(Math.max(y, y0 + 0.15), y1 - 0.15)};
   }
+  function scopeRooms(a){
+    if(a.scope === 'all') return (j.rooms || []).slice();
+    var r = aiTargetRoom(a);
+    return r ? [r] : [];
+  }
+  function put(kind, room, pt){
+    j.symbols.push({id: uid(), kind: kind, x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100, r: 0, k: 1});
+    did++;
+  }
 
   /* التخطيط الأول لو موجود */
   p.actions.forEach(function(a){
@@ -6039,16 +6172,46 @@ function aiApply(){
     var room = aiTargetRoom(a);
     if(!room) return;
     var s = null, i;
-    if(a.op === 'add'){
-      if(!FIX_KINDS[a.kind] || aiAllowedKinds(room).indexOf(a.kind) < 0){ notes.push('القطعة المطلوبة مش من قطع «' + (room.name || 'المكان') + '».'); return; }
-      var pt = clampPt(room, num(a.x), num(a.y));
-      if(!pt) return;
-      if(nearDoor(room, pt.x, pt.y)){ notes.push('مش هحط ' + ((SYMS[a.kind] || {}).name || 'قطعة') + ' قصاد الباب.'); return; }
-      var ns = {id: uid(), kind: a.kind, x: pt.x, y: pt.y, r: 0, k: 1};
-      if(FIX_WALL[a.kind]){ var sn0 = snapToWall(room, a.kind, pt.x, pt.y); ns.x = sn0.x; ns.y = sn0.y; }
-      ns.x = Math.round(ns.x * 100) / 100; ns.y = Math.round(ns.y * 100) / 100;
-      j.symbols.push(ns); did++; return;
+
+    /* مجموعة رموز كاملة (أدوات/تركيبات/عفش/مطبخ) في مكان أو في كل الأماكن */
+    if(a.op === 'group'){
+      var kinds = aiGroupKinds(j, a.group);
+      if(!kinds.length){ notes.push('مفيش رموز في مجموعة «' + a.group + '» للتخصص ده.'); return; }
+      scopeRooms(a).forEach(function(rm){
+        kinds.forEach(function(k){
+          var pt = aiFreeSpot(j, rm, k);
+          if(!pt){ notes.push('مفيش مكان فاضي في «' + (rm.name || '') + '» لـ' + ((SYMS[k] || {}).name || k) + '.'); return; }
+          put(k, rm, pt);
+        });
+      });
+      return;
     }
+
+    /* رمز واحد من مجموعات الرموز */
+    if(a.op === 'sym'){
+      if(!SYMS[a.kind] || AI_NO_SYM[a.kind] || FIX_KINDS[a.kind]){ notes.push('الرمز المطلوب مش مسموح.'); return; }
+      scopeRooms(a).forEach(function(rm){
+        var pt = (a.scope === 'all') ? aiFreeSpot(j, rm, a.kind) : clampPt(rm, num(a.x), num(a.y));
+        if(!pt || nearDoor(rm, pt.x, pt.y)){ notes.push('مش هينفع أحط ' + ((SYMS[a.kind] || {}).name || a.kind) + ' في «' + (rm.name || '') + '».'); return; }
+        put(a.kind, rm, pt);
+      });
+      return;
+    }
+
+    if(a.op === 'add'){
+      if(!FIX_KINDS[a.kind]){ notes.push('القطعة المطلوبة مش مسموحة.'); return; }
+      var rooms = scopeRooms(a);
+      rooms.forEach(function(rm){
+        if(aiAllowedKinds(rm).indexOf(a.kind) < 0){ notes.push('القطعة المطلوبة مش من قطع «' + (rm.name || 'المكان') + '».'); return; }
+        var pt = (a.scope === 'all') ? aiFreeSpot(j, rm, a.kind) : clampPt(rm, num(a.x), num(a.y));
+        if(!pt) { notes.push('مفيش مكان فاضي لـ' + ((SYMS[a.kind] || {}).name || 'قطعة') + ' في «' + (rm.name || '') + '».'); return; }
+        if(nearDoor(rm, pt.x, pt.y)){ notes.push('مش هحط ' + ((SYMS[a.kind] || {}).name || 'قطعة') + ' قصاد الباب.'); return; }
+        if(FIX_WALL[a.kind]){ var sn0 = snapToWall(rm, a.kind, pt.x, pt.y); pt = {x: sn0.x, y: sn0.y}; }
+        put(a.kind, rm, pt);
+      });
+      return;
+    }
+
     for(i = 0; i < (j.symbols || []).length; i++){ if(j.symbols[i].id === a.id){ s = j.symbols[i]; break; } }
     if(!s || !FIX_KINDS[s.kind]){ notes.push('مش لاقي القطعة اللي المساعد قصده.'); return; }
     var sroom = roomOfPoint(num(s.x), num(s.y)) || room;
