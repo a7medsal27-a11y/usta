@@ -421,6 +421,31 @@ audio{width:100%;margin-top:8px}
 .aluart{background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;margin-top:8px}
 .alusvg{width:100%;height:auto;display:block}
 .alu3dhost{height:300px;border-radius:14px;overflow:hidden;background:#efe8db;position:relative}
+/* ===== ورش المهن ===== */
+.wsnav{display:grid;gap:8px}
+.wstrade{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;
+  padding:11px 12px;background:#fff;font-family:inherit;text-align:right;cursor:pointer;width:100%}
+.wstrade:active{background:var(--soft)}
+.wstrade .wsname{font-weight:800;font-size:15px;color:var(--ink)}
+.wstrade .wsst{margin-inline-start:auto;font-size:11.5px;font-weight:700;color:var(--muted);
+  background:#f4f1e8;border-radius:8px;padding:2px 8px;white-space:nowrap}
+.wstrade .wsst.on{background:#e7f3f1;color:var(--brand-2)}
+.wsempty{background:#f7f5ee;border:1px dashed var(--line);border-radius:12px;padding:12px;
+  font-size:13.5px;line-height:1.8;color:#4e5d59}
+.wsempty b{color:var(--ink)}
+.wsqty{margin-inline-start:auto;font-weight:800;color:var(--brand-2);font-size:14px;white-space:nowrap}
+.wslist{display:grid;gap:8px}
+.wsunit{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft);display:grid;gap:8px}
+.wsunit label{font-size:12.5px;margin-bottom:3px}
+.wsunit input,.wsunit select{margin:0}
+.wsdel{width:34px;height:34px;flex:0 0 auto;border:1px solid var(--line);background:#fff;color:var(--danger);
+  border-radius:10px;font-size:18px;font-weight:800;font-family:inherit;line-height:1;cursor:pointer}
+.three{display:flex;gap:8px}
+.three>div{flex:1;min-width:0}
+.wssel{padding:9px 8px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:14px;
+  background:#fff;color:var(--ink);font-family:inherit;margin:0;min-width:150px;max-width:62%}
+.wsnamein{flex:1;min-width:0;margin:0}
+
 @media print{
   .aluart{border:0;padding:0;break-inside:avoid;page-break-inside:avoid;max-width:82mm;margin:8px auto}
   .alusvg{width:100%;max-height:150mm}
@@ -535,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.17.1';
+var APP_VERSION = '1.18.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1375,6 +1400,8 @@ function render(){
   else if(parts[0]==='view3d' && parts[1]){ app.innerHTML = view3D(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='cost' && parts[1]){ app.innerHTML = viewCost(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='alu' && parts[1]){ app.innerHTML = viewAlu(parts[1]); nav.innerHTML=''; }
+  else if(parts[0]==='ws' && parts[1] && parts[2]){ app.innerHTML = viewWs(parts[1], parts[2]); nav.innerHTML=''; }
+  else if(parts[0]==='ws' && parts[1]){ app.innerHTML = viewWsList(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='level' && parts[1]){ app.innerHTML = viewLevel(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='voice' && parts[1]){ app.innerHTML = viewVoice(parts[1], parts[2]||''); nav.innerHTML=''; }
   else if(parts[0]==='report' && parts[1]){ app.innerHTML = viewReport(parts[1]); nav.innerHTML=''; }
@@ -1803,6 +1830,7 @@ function tabMeas(j){
       '<button class="btn sm sec" onclick="go(\'#/plan/' + j.id + '\')">' + ICON.plan + ' المخطط</button>' +
       '<button class="btn sm sec" onclick="go(\'#/cost/' + j.id + '\')">' + ICON.box + ' الخامات</button>' +
       '<button class="btn sm sec" onclick="go(\'#/alu/' + j.id + '\')">' + ICON.win + ' ورشة الألوميتال</button>' +
+      '<button class="btn sm sec" onclick="go(\'#/ws/' + j.id + '\')">' + ICON.box + ' ورش المهن</button>' +
       '<button class="btn sm sec" onclick="go(\'#/level/' + j.id + '\')">' + ICON.ruler + ' ميزان وميول</button>' +
       '<button class="btn sm sec" onclick="go(\'#/report/' + j.id + '\')">' + ICON.doc + ' التقرير</button>' +
       '<button class="btn sm sec" onclick="go(\'#/edit/' + j.id + '\')">' + ICON.pen + ' تعديل البيانات</button>' +
@@ -6973,6 +7001,7 @@ function jobAreas(j){
   var wa = wallAreaOf(j.rooms);
   var out = {floor:floor, wall:wa.wall, per:per, ceil:floor, paint:wa.wall+floor, wallSum:wa.sum, shared:wa.shared};
   out.alu = (typeof aluTotals === 'function') ? aluTotals(j) : null;
+  out.ws = (typeof wsFeed === 'function') ? wsFeed(j) : null;
   return out;
 }
 
@@ -7119,6 +7148,8 @@ function costLines(j){
   var rates = jobRates(j);
   return items.map(function(it){
     var r = it.calc(a);
+    /* لو فيه ورشة للمهنة دي وفيها أرقام، بند الخامات بياخد رقمها هي — نسخة واحدة بس */
+    if(a.ws && a.ws.lines && a.ws.lines[it.k]) r = {v: a.ws.lines[it.k].v, f: a.ws.lines[it.k].f};
     /* مفيش سعر من عندنا: سعره هو، ولو مكتوب قبل كده في نفس التخصص بنستخدمه */
     var price = hasNum(rates[it.k]) ? num(rates[it.k]) : priceRemembered(trade, it.k);
     var qty = Math.round(r.v*100)/100;
@@ -8496,6 +8527,454 @@ function aluReportHtml(j){
   return h;
 }
 
+/* ================= ورش المهن =================
+   كل مهنة ليها ورشتها: مدخلاتها هي، ومخرجاتها هي، وحساب مكتوب بالعربي تحت كل رقم.
+   الأرقام اللي الورشة بتشتغل بيها (المعدلات) بتتفتكر لكل مهنة لوحدها، ومكتوب عليها
+   «افتراضي» لحد ما يغيّرها، وبعدها «مقاسك». الأرقام بتصب في بنود الخامات نفسها
+   (صافي + هالك + اللي بتشتريه)، ومفيش نسخة تانية من الحساب. */
+var WS_TRADES = [
+  {k:'plumb', trade:'سباكة', name:'ورشة السباكة', ready:false,
+   sub:'نقاط المياه والصرف: حمامات ومطابخ وغسالات وسخانات، وكل نقطة ليها مواسيرها.',
+   inputs:[
+     {k:'bath',    label:'حمام كامل',      unit:'حمام',  def:1},
+     {k:'kitchen', label:'مطبخ',           unit:'مطبخ',  def:1},
+     {k:'washer',  label:'غسالة',          unit:'غسالة', def:1},
+     {k:'heater',  label:'سخان',           unit:'سخان',  def:1},
+     {k:'shower',  label:'حمام صغير / دش', unit:'حمام',  def:0}
+   ],
+   rates:[]},
+
+  {k:'elec', trade:'كهرباء', name:'ورشة الكهربا', ready:false,
+   sub:'البوينتات بأنواعها: دواير، سلك بمقاسه، مواسير، علب، وقواطع.',
+   inputs:[
+     {k:'sock',   label:'بريزة عادية',     unit:'بريزة', def:0},
+     {k:'acsock', label:'بريزة تكييف',     unit:'بريزة', def:0},
+     {k:'hsock',  label:'بريزة سخان',      unit:'بريزة', def:0},
+     {k:'switch', label:'مفتاح',           unit:'مفتاح', def:0},
+     {k:'lamp',   label:'لمبة / نقطة نور', unit:'نقطة',  def:0},
+     {k:'data',   label:'داتا / تليفون',   unit:'نقطة',  def:0}
+   ],
+   rates:[]},
+
+  {k:'cer', trade:'سيراميك', name:'ورشة السيراميك', ready:false,
+   sub:'المساحة ومقاس البلاطة وطريقة التركيب: عدد البلاطات والكراتين والأسمنت والرمل والترويبة.',
+   inputs:[
+     {k:'area', label:'مساحة الأرضية', unit:'م²', def:0, from:'floor'},
+     {k:'tile', label:'مقاس البلاطة', type:'select', def:'60x60',
+      opts:[['30x30','٣٠×٣٠'],['40x40','٤٠×٤٠'],['50x50','٥٠×٥٠'],['60x60','٦٠×٦٠'],['60x120','٦٠×١٢٠'],['80x80','٨٠×٨٠']]},
+     {k:'lay',  label:'طريقة التركيب', type:'select', def:'straight',
+      opts:[['straight','مستقيم'],['diag','مائل ٤٥°'],['herring','ريشة']]}
+   ],
+   rates:[]},
+
+  {k:'plast', trade:'محارة', name:'ورشة المحارة', ready:false,
+   sub:'مساحة الحوائط والسقف وسمك المحارة: مونة وأسمنت ورمل وشبك.',
+   inputs:[
+     {k:'wall',  label:'مساحة الحوائط', unit:'م²', def:0, from:'wall'},
+     {k:'ceil',  label:'مساحة السقف',   unit:'م²', def:0, from:'ceil'},
+     {k:'thick', label:'سمك المحارة',   unit:'سم', def:1.5},
+     {k:'mix',   label:'الخلطة', type:'select', def:'1:4',
+      opts:[['1:3','١ : ٣'],['1:4','١ : ٤'],['1:5','١ : ٥']]}
+   ],
+   rates:[]},
+
+  {k:'paint', trade:'دهانات', name:'ورشة الدهانات', ready:false,
+   sub:'المساحة وعدد الأوجه ونوع الدهان: لتر ومعجون وسيلر وصنفرة.',
+   inputs:[
+     {k:'area',  label:'مساحة الدهان', unit:'م²', def:0, from:'paint'},
+     {k:'coats', label:'عدد الأوجه',   unit:'وجه', def:2},
+     {k:'kind',  label:'نوع الدهان', type:'select', def:'plastic',
+      opts:[['plastic','بلاستيك'],['oil','زيتي']]},
+     {k:'sealer',label:'سيلر قبل الدهان', type:'select', def:'yes',
+      opts:[['yes','أيوه'],['no','لأ']]}
+   ],
+   rates:[]},
+
+  {k:'carp', trade:'نجارة', name:'ورشة النجارة', ready:false,
+   sub:'الوحدات بمقاساتها: ألواح، تقطيع، مفصلات، مسامير، وغراء.',
+   inputs:[
+     {k:'units', label:'الوحدات', type:'list', kind:'units',
+      def:[{type:'wardrobe', w:180, h:240, d:60, n:1}]}
+   ],
+   rates:[]},
+
+  {k:'ac', trade:'تكييف', name:'ورشة التكييف', ready:false,
+   sub:'مساحة الأوضة وحمل الحرارة: قدرة BTU، نحاس، صرف، وحوامل.',
+   inputs:[
+     {k:'area',   label:'مساحة الأوضة',  unit:'م²', def:0, from:'floor'},
+     {k:'height', label:'ارتفاع السقف',  unit:'م',  def:2.8},
+     {k:'people', label:'عدد الأفراد',   unit:'فرد', def:2},
+     {k:'sun',    label:'التعرّض للشمس', type:'select', def:'normal',
+      opts:[['normal','عادي'],['sunny','شمس مباشرة'],['top','دور أخير / سطح']]},
+     {k:'units',  label:'عدد الوحدات',   unit:'وحدة', def:1}
+   ],
+   rates:[]},
+
+  {k:'contr', trade:'مقاولات', name:'ورشة المقاولات', ready:false,
+   sub:'مساحة البناء ونوع الطوب: طوب، أسمنت، رمل، حديد، ونقل.',
+   inputs:[
+     {k:'area',  label:'مساحة البناء', unit:'م²', def:0, from:'floor'},
+     {k:'wall',  label:'مساحة الحوائط', unit:'م²', def:0, from:'wall'},
+     {k:'brick', label:'نوع الطوب', type:'select', def:'red',
+      opts:[['red','طوب أحمر ٢٥×١٢×٦'],['block','طوب أسمنتي / سيبوركس ٦٠×٢٠×٢٠'],['fired','طوب طفلي']]},
+     {k:'floors',label:'عدد الأدوار', unit:'دور', def:1}
+   ],
+   rates:[]},
+
+  {k:'maint', trade:'صيانة', name:'ورشة الصيانة', ready:false,
+   sub:'بنود الشغل والأيام والعمال: يوميات وعمالة وخامات بسيطة.',
+   inputs:[
+     {k:'items', label:'بنود الشغل', type:'list', kind:'items',
+      def:[{name:'', days:1, workers:1}]}
+   ],
+   rates:[]}
+];
+
+function wsTrade(k){
+  for(var i=0;i<WS_TRADES.length;i++) if(WS_TRADES[i].k === k) return WS_TRADES[i];
+  return null;
+}
+function wsKeyOfTrade(trade){
+  var t = TRADE_MAP[trade] || trade;
+  for(var i=0;i<WS_TRADES.length;i++) if(WS_TRADES[i].trade === t) return WS_TRADES[i].k;
+  return null;
+}
+function wsN(v){
+  var x = Math.round(num(v)*100)/100;
+  if(Math.abs(x - Math.round(x)) < 1e-9) return String(Math.round(x));
+  return String(x);
+}
+/* مساحات المشروع من غير ما نلف على ورشة (عشان ما يحصلش دوران) */
+function wsBaseAreas(j){
+  var rooms = (j && j.rooms) || [];
+  var floor = unionFloorArea(rooms);
+  var wa = wallAreaOf(rooms);
+  return {floor: floor, wall: wa.wall, ceil: floor, paint: wa.wall + floor};
+}
+
+/* الحالة المتخزنة لكل مهنة في المشروع */
+function wsOf(j, k){
+  var T = wsTrade(k);
+  if(!j || !T) return null;
+  if(!j.ws || typeof j.ws !== 'object') j.ws = {};
+  var st = j.ws[k];
+  if(!st || typeof st !== 'object') st = j.ws[k] = {};
+  if(!st.__init || typeof st.__init !== 'object') st.__init = {};
+  var A = null;
+  T.inputs.forEach(function(f){
+    if(st.__init[f.k]) return;
+    if(f.type === 'list'){
+      st[f.k] = (f.def || []).map(function(u){ return JSON.parse(JSON.stringify(u)); });
+    } else if(f.type === 'select'){
+      st[f.k] = f.def;
+    } else if(f.from){
+      if(!A) A = wsBaseAreas(j);
+      var v = num(A[f.from]);
+      st[f.k] = v > 0 ? Math.round(v*100)/100 : 0;
+    } else {
+      st[f.k] = num(f.def);
+    }
+    st.__init[f.k] = 1;
+  });
+  return st;
+}
+/* هل الورشة فيها أي رقم كتبه؟ */
+function wsHasData(j, k){
+  var st = (j && j.ws) ? j.ws[k] : null;
+  if(!st) return false;
+  var T = wsTrade(k);
+  for(var i=0;i<T.inputs.length;i++){
+    var f = T.inputs[i];
+    if(f.type === 'list'){
+      if((st[f.k]||[]).some(function(u){ return Object.keys(u).some(function(x){ return x !== 'name' ? num(u[x]) > 0 : String(u[x]||'').trim() !== ''; }); })) return true;
+    } else if(f.type === 'select'){
+      if(st[f.k] && st[f.k] !== f.def) return true;
+    } else if(num(st[f.k]) > 0) return true;
+  }
+  return false;
+}
+
+/* المعدلات: افتراضي لكل مهنة، وبتتفتكر لو غيّرها */
+function wsRateDef(k, key){
+  var T = wsTrade(k), row = null;
+  (T ? T.rates : []).forEach(function(r){ if(r.k === key) row = r; });
+  if(!row) return {v:0, custom:false};
+  var db = (DB && DB.wsDef && DB.wsDef[k]) || null;
+  if(db && hasNum(db[key])) return {v: num(db[key]), custom: true};
+  return {v: num(row.def), custom: false};
+}
+function wsRate(k, key){ return wsRateDef(k, key).v; }
+function wsSetRate(k, key, val){
+  var T = wsTrade(k), row = null;
+  (T ? T.rates : []).forEach(function(r){ if(r.k === key) row = r; });
+  if(!row) return;
+  if(!DB.wsDef) DB.wsDef = {};
+  if(!DB.wsDef[k]) DB.wsDef[k] = {};
+  if(val == null || !hasNum(val) || num(val) === num(row.def)) delete DB.wsDef[k][key];
+  else DB.wsDef[k][key] = Math.max(num(row.min || 0), Math.min(num(row.max || 9999), num(val)));
+  if(!Object.keys(DB.wsDef[k]).length) delete DB.wsDef[k];
+  saveNow();
+}
+function wsResetRates(j, k){
+  if(DB.wsDef) delete DB.wsDef[k];
+  saveNow(); render();
+  toast('رجعت للأرقام الافتراضية');
+}
+
+/* الحساب: كل مهنة بتحسب لوحدها، وبترجع صفوف + إجماليات بتروح للخامات */
+function wsCalc(j, k){
+  var T = wsTrade(k);
+  if(!j || !T || !T.ready || typeof T.calc !== 'function') return null;
+  var st = wsOf(j, k);
+  var R = function(key){ return wsRate(k, key); };
+  try{ return T.calc(st, R, wsBaseAreas(j), j); }
+  catch(e){ console.warn('ws calc', k, e); return null; }
+}
+/* الأرقام اللي بتصب في بنود الخامات */
+function wsFeed(j){
+  if(!j || !j.ws) return null;
+  var keys = Object.keys(j.ws), out = null;
+  for(var i=0;i<keys.length;i++){
+    var k = keys[i], T = wsTrade(k);
+    if(!T || !T.ready) continue;
+    var r = wsCalc(j, k);
+    if(!r || !r.totals || !r.totals.length) continue;
+    out = out || {trade: T.trade, lines: {}};
+    r.totals.forEach(function(t){
+      if(!t || !t.k) return;
+      out.lines[t.k] = {v: num(t.qty), f: t.expr || (t.label + ' من ' + T.name)};
+    });
+  }
+  return out;
+}
+
+/* ================= تغيير المدخلات ================= */
+function wsSet(id, k, f, v){
+  var j = job(id); if(!j) return;
+  var st = wsOf(j, k);
+  st[f] = Math.max(0, num(v));
+  st.__init[f] = 1;
+  saveNow(); render();
+}
+function wsSetSel(id, k, f, v){
+  var j = job(id); if(!j) return;
+  var st = wsOf(j, k);
+  st[f] = String(v || '');
+  st.__init[f] = 1;
+  saveNow(); render();
+}
+function wsListAdd(id, k, f){
+  var j = job(id); if(!j) return;
+  var st = wsOf(j, k);
+  var T = wsTrade(k), field = null;
+  T.inputs.forEach(function(x){ if(x.k === f) field = x; });
+  if(!field) return;
+  if(!(st[f] instanceof Array)) st[f] = [];
+  if(field.kind === 'units') st[f].push({type:'wardrobe', w:120, h:100, d:60, n:1});
+  else st[f].push({name:'', days:1, workers:1});
+  saveNow(); render();
+}
+function wsListDel(id, k, f, i){
+  var j = job(id); if(!j) return;
+  var st = wsOf(j, k);
+  if(!(st[f] instanceof Array)) return;
+  st[f].splice(i, 1);
+  if(!st[f].length) st[f].push(f === 'units' ? {type:'wardrobe', w:120, h:100, d:60, n:1} : {name:'', days:1, workers:1});
+  saveNow(); render();
+}
+function wsListSet(id, k, f, i, key, v){
+  var j = job(id); if(!j) return;
+  var st = wsOf(j, k);
+  if(!(st[f] instanceof Array) || !st[f][i]) return;
+  if(key === 'type' || key === 'name') st[f][i][key] = String(v || '');
+  else st[f][i][key] = Math.max(0, num(v));
+  saveNow(); render();
+}
+
+/* ================= الرسم ================= */
+var WS_UNIT_TYPES = [['wardrobe','دولاب'],['kitchen','مطبخ'],['bed','سرير'],['desk','مكتب']];
+function wsUnitName(t){
+  for(var i=0;i<WS_UNIT_TYPES.length;i++) if(WS_UNIT_TYPES[i][0] === t) return WS_UNIT_TYPES[i][1];
+  return 'وحدة';
+}
+function wsInputRow(id, k, f, st){
+  if(f.type === 'select'){
+    return '<div class="alurow"><div class="alulbl"><b>' + esc(f.label) + '</b></div>' +
+      '<div class="aluinp"><select class="wssel" onchange="wsSetSel(\'' + id + '\',\'' + k + '\',\'' + f.k + '\',this.value)">' +
+        f.opts.map(function(o){ return '<option value="' + o[0] + '"' + (st[f.k] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+      '</select></div></div>';
+  }
+  return '<div class="alurow"><div class="alulbl"><b>' + esc(f.label) + '</b>' +
+      (f.from && num(st[f.k]) > 0 ? '<span class="alubadge">من القياس</span>' : '') + '</div>' +
+    '<div class="aluinp"><input type="number" inputmode="decimal" min="0" step="' + (f.step || 1) + '" value="' + wsN(st[f.k]) + '" onchange="wsSet(\'' + id + '\',\'' + k + '\',\'' + f.k + '\',this.value)"><span class="muted small">' + esc(f.unit || '') + '</span></div></div>';
+}
+function wsUnitsHtml(id, k, st){
+  var list = st.units instanceof Array ? st.units : [];
+  var h = '<div class="wslist">' + list.map(function(u, i){
+    return '<div class="wsunit">' +
+      '<div class="row"><select class="wssel" onchange="wsListSet(\'' + id + '\',\'' + k + '\',\'units\',' + i + ',\'type\',this.value)">' +
+        WS_UNIT_TYPES.map(function(t){ return '<option value="' + t[0] + '"' + (u.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') +
+      '</select>' +
+      '<button class="wsdel" onclick="wsListDel(\'' + id + '\',\'' + k + '\',\'units\',' + i + ')" aria-label="شيل">×</button></div>' +
+      '<div class="three">' +
+        '<div><label>عرض (سم)</label><input type="number" inputmode="decimal" min="0" value="' + wsN(u.w) + '" onchange="wsListSet(\'' + id + '\',\'' + k + '\',\'units\',' + i + ',\'w\',this.value)"></div>' +
+        '<div><label>ارتفاع (سم)</label><input type="number" inputmode="decimal" min="0" value="' + wsN(u.h) + '" onchange="wsListSet(\'' + id + '\',\'' + k + '\',\'units\',' + i + ',\'h\',this.value)"></div>' +
+        '<div><label>عمق (سم)</label><input type="number" inputmode="decimal" min="0" value="' + wsN(u.d) + '" onchange="wsListSet(\'' + id + '\',\'' + k + '\',\'units\',' + i + ',\'d\',this.value)"></div>' +
+      '</div>' +
+      '<div class="two"><div><label>العدد</label><input type="number" inputmode="numeric" min="1" value="' + wsN(u.n) + '" onchange="wsListSet(\'' + id + '\',\'' + k + '\',\'units\',' + i + ',\'n\',this.value)"></div><div></div></div>' +
+    '</div>';
+  }).join('') + '</div>' +
+  '<button class="btn ghost sm" style="margin-top:10px" onclick="wsListAdd(\'' + id + '\',\'' + k + '\',\'units\')">+ وحدة كمان</button>';
+  return h;
+}
+function wsItemsHtml(id, k, st){
+  var list = st.items instanceof Array ? st.items : [];
+  var h = '<div class="wslist">' + list.map(function(u, i){
+    return '<div class="wsunit">' +
+      '<div class="row"><input class="wsnamein" type="text" placeholder="اسم البند (مثال: ترقيع سيراميك)" value="' + esc(u.name || '') + '" onchange="wsListSet(\'' + id + '\',\'' + k + '\',\'items\',' + i + ',\'name\',this.value)">' +
+      '<button class="wsdel" onclick="wsListDel(\'' + id + '\',\'' + k + '\',\'items\',' + i + ')" aria-label="شيل">×</button></div>' +
+      '<div class="two">' +
+        '<div><label>عدد الأيام</label><input type="number" inputmode="decimal" min="0" value="' + wsN(u.days) + '" onchange="wsListSet(\'' + id + '\',\'' + k + '\',\'items\',' + i + ',\'days\',this.value)"></div>' +
+        '<div><label>عدد العمال</label><input type="number" inputmode="numeric" min="0" value="' + wsN(u.workers) + '" onchange="wsListSet(\'' + id + '\',\'' + k + '\',\'items\',' + i + ',\'workers\',this.value)"></div>' +
+      '</div>' +
+    '</div>';
+  }).join('') + '</div>' +
+  '<button class="btn ghost sm" style="margin-top:10px" onclick="wsListAdd(\'' + id + '\',\'' + k + '\',\'items\')">+ بند كمان</button>';
+  return h;
+}
+function wsInputsHtml(id, k, T, st){
+  var lists = T.inputs.filter(function(f){ return f.type === 'list'; });
+  var plain = T.inputs.filter(function(f){ return f.type !== 'list'; });
+  var h = '';
+  if(plain.length) h += plain.map(function(f){ return wsInputRow(id, k, f, st); }).join('');
+  lists.forEach(function(f){
+    h += '<div style="margin-top:10px"><div class="alulbl" style="margin-bottom:6px"><b>' + esc(f.label) + '</b></div>' +
+      (f.kind === 'units' ? wsUnitsHtml(id, k, st) : wsItemsHtml(id, k, st)) + '</div>';
+  });
+  return h;
+}
+function wsRatesHtml(id, k, T){
+  return T.rates.map(function(r){
+    var d = wsRateDef(k, r.k);
+    return '<div class="alurow"><div class="alulbl"><b>' + esc(r.label) + '</b>' +
+        '<span class="alubadge' + (d.custom ? ' on' : '') + '">' + (d.custom ? 'رقمك' : 'افتراضي') + '</span></div>' +
+      '<div class="aluinp"><input type="number" inputmode="decimal" min="0" step="' + (r.step || 0.1) + '" value="' + wsN(d.v) + '" onchange="wsSetRateAndRender(\'' + id + '\',\'' + k + '\',\'' + r.k + '\',this.value)"><span class="muted small">' + esc(r.unit || '') + '</span></div></div>';
+  }).join('') +
+  '<button class="btn ghost sm" style="margin-top:10px" onclick="wsResetRates(\'' + id + '\',\'' + k + '\')">رجّع الافتراضي</button>';
+}
+function wsSetRateAndRender(id, k, key, v){
+  wsSetRate(k, key, v);
+  render();
+}
+function wsRowsHtml(res){
+  return '<div class="alucut">' + res.rows.map(function(r){
+    return '<div class="alucutrow">' +
+      '<div class="alucuthead"><b>' + esc(r.name) + '</b>' +
+        '<span class="wsqty">' + wsN(r.qty) + ' ' + esc(r.unit || '') + '</span>' +
+        (r.qty2 != null ? '<span class="alucutqty">× ' + wsN(r.qty2) + '</span>' : '') + '</div>' +
+      (r.expr ? '<div class="muted small">' + esc(r.expr) + '</div>' : '') +
+    '</div>';
+  }).join('') + '</div>';
+}
+function wsEmptyHtml(){
+  return '<div class="wsempty"><b>الحساب لسه بيتظبط على طريقة الشغل الحقيقية.</b><br>' +
+    'الورشة دي بتتبني على دراسة المهنة: كل نقطة بتاخد كام متر، والأقطار، والهالك، والأرقام اللي الورش بتشتغل بيها فعلاً. ' +
+    'المدخلات اللي بتكتبها بتتحفظ في المشروع، وأول ما الأرقام تتحط بيطلع هنا التقطيع والحساب مكتوب بالعربي تحته.</div>';
+}
+function wsTotalsHtml(res){
+  return '<div class="calc">' + res.totals.map(function(t){
+    return '<div>' + esc(t.label) + ': <b>' + wsN(t.qty) + ' ' + esc(t.unit || '') + '</b></div>';
+  }).join('') + '</div>' +
+  (res.note ? '<div class="muted small" style="margin-top:8px">' + esc(res.note) + '</div>' : '');
+}
+
+function viewWs(jobId, k){
+  var j = job(jobId);
+  var T = wsTrade(k);
+  if(!j) return topbar('ورشة', '', true) + '<div class="empty">المشروع مش موجود.</div>';
+  if(!T) return topbar('ورشة', '', true) + '<div class="empty">الورشة مش موجودة.</div>';
+  normJob(j);
+  var st = wsOf(j, k);
+  var res = wsCalc(j, k);
+  var trade = j.trade || (DB.profile && DB.profile.trade) || '';
+  var n = 0;
+  var html = topbar(T.name, (j.title || '') + (j.clientName ? ' · ' + j.clientName : ''), true);
+
+  html += '<div class="card"><div class="muted small">' + esc(T.sub) + '</div></div>';
+
+  html += '<div class="card"><h2>' + (++n) + '. المدخلات</h2>' +
+    '<div class="muted small" style="margin-bottom:8px">دي أرقامك إنت. اللي جاي من القياس مكتوب عليه «من القياس»، وتقدر تعدّله.</div>' +
+    wsInputsHtml(jobId, k, T, st) + '</div>';
+
+  if(T.rates.length){
+    html += '<div class="card"><h2>' + (++n) + '. الأرقام اللي بتشتغل بيها</h2>' +
+      '<div class="muted small" style="margin-bottom:8px">دي أرقام الورشة. غيّر أي واحد وهيتحفظ للمهنة دي لوحدها، وبعدها مكتوب عليه «رقمك» مش «افتراضي».</div>' +
+      wsRatesHtml(jobId, k, T) + '</div>';
+  }
+
+  html += '<div class="card"><h2>' + (++n) + '. الحساب</h2>' +
+    (res && res.rows && res.rows.length
+      ? '<div class="muted small" style="margin-bottom:8px">كل بند وكميته، وتحته الحساب عشان تراجعه.</div>' + wsRowsHtml(res)
+      : wsEmptyHtml()) + '</div>';
+
+  if(res && res.totals && res.totals.length){
+    html += '<div class="card"><h2>' + (++n) + '. الإجمالي</h2>' + wsTotalsHtml(res) +
+      '<div class="muted small" style="margin-top:8px">' + (trade === T.trade
+        ? 'الأرقام دي بتمشي في الخامات بدل التقدير، والهالك والتقريب زي ما هما.'
+        : 'الأرقام دي بتمشي في الخامات لما نوع الشغل يبقى «' + esc(T.trade) + '» — دلوقتي نوع الشغل «' + esc(trade || 'مش محدد') + '».') + '</div></div>';
+  }
+
+  html += '<div class="card"><div class="two">' +
+      '<button class="btn sec" onclick="go(\'#/cost/' + j.id + '\')">' + ICON.box + ' الخامات</button>' +
+      '<button class="btn sec" onclick="go(\'#/report/' + j.id + '\')">' + ICON.doc + ' التقرير</button>' +
+    '</div>' +
+    '<button class="btn ghost sm" style="margin-top:10px" onclick="go(\'#/ws/' + j.id + '\')">كل الورش</button></div>' +
+    '<div style="height:24px"></div>';
+  return html;
+}
+
+function viewWsList(jobId){
+  var j = job(jobId);
+  if(!j) return topbar('الورش', '', true) + '<div class="empty">المشروع مش موجود.</div>';
+  normJob(j);
+  var cur = wsKeyOfTrade(j.trade || '');
+  var html = topbar('ورش المهن', j.title || '', true);
+  html += '<div class="card"><h2>كل مهنة ورشتها</h2>' +
+    '<div class="muted small" style="margin-bottom:10px">كل مهنة ليها مدخلاتها وحسابها لوحدها، مش نفس الشاشة باسم مختلف. الأرقام بتصب في خامات المشروع والتقرير.</div>' +
+    '<div class="wsnav">' +
+      '<button class="wstrade" onclick="go(\'#/alu/' + j.id + '\')"><span class="wsname">ورشة الألوميتال</span><span class="wsst on">جاهزة</span></button>' +
+      WS_TRADES.map(function(T){
+        return '<button class="wstrade" onclick="go(\'#/ws/' + j.id + '/' + T.k + '\')">' +
+          '<span class="wsname">' + esc(T.name) + '</span>' +
+          '<span class="wsst' + (T.ready ? ' on' : '') + '">' + (T.ready ? 'جاهزة' : (wsHasData(j, T.k) ? 'مدخلات محفوظة' : 'لسه')) + '</span></button>';
+      }).join('') +
+    '</div>' +
+    (cur ? '<div class="muted small" style="margin-top:10px">نوع شغل المشروع «' + esc(j.trade) + '» — ورشته ' + esc(wsTrade(cur).name) + '.</div>' : '') +
+  '</div><div style="height:24px"></div>';
+  return html;
+}
+
+/* ================= الورشة في التقرير ================= */
+function wsReportHtml(j){
+  if(!j || !j.ws) return '';
+  var out = '';
+  WS_TRADES.forEach(function(T){
+    if(!T.ready) return;
+    var res = wsCalc(j, T.k);
+    if(!res || !res.rows || !res.rows.length) return;
+    out += '<div class="divider"></div><h3>' + esc(T.name) + '</h3>' +
+      '<table><thead><tr><th>البند</th><th>الكمية</th></tr></thead><tbody>' +
+        res.rows.map(function(r){
+          return '<tr><td>' + esc(r.name) + (r.expr ? '<div class="k">' + esc(r.expr) + '</div>' : '') + '</td><td class="ltr"><b>' + wsN(r.qty) + ' ' + esc(r.unit || '') + '</b></td></tr>';
+        }).join('') +
+      '</tbody></table>' +
+      res.totals.map(function(t){
+        return '<div class="row"><span class="k">' + esc(t.label) + '</span><b>' + wsN(t.qty) + ' ' + esc(t.unit || '') + '</b></div>';
+      }).join('');
+  });
+  return out;
+}
+
 /* ================= تقرير المشروع + PDF ================= */
 function reportData(j){
   normJob(j);
@@ -8566,6 +9045,7 @@ function viewReport(jobId){
       (d.sharedWall > 0.01 ? '<div class="k" style="margin-top:4px">الحوائط المشتركة بين الأوض: ' + m2(d.sharedWall) + ' م² — محسوبة مرة واحدة. مجموع حوائط الأوض لوحده ' + m2(d.wallSum) + ' م².</div>' : '');
   }
   html += (typeof aluReportHtml === 'function' ? aluReportHtml(j) : '');
+  html += (typeof wsReportHtml === 'function' ? wsReportHtml(j) : '');
   html += '<div class="divider"></div><h3>صور الشغل (قبل / بعد)</h3>' +
     '<div id="repphotos" class="repphotos"><div class="k">بيحمّل الصور…</div></div>';
   html += '<div class="divider"></div><h3>الخامات المطلوبة بعد الهالك</h3>';
