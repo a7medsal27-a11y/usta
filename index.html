@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.23.0';
+var APP_VERSION = '1.24.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7094,9 +7094,14 @@ var TRADE_ITEMS = {
       return {v:Math.max(2, Math.ceil(a.per/6)), f:'محيط ' + m1(a.per) + ' ÷ 6 (طقم لكل 6 م)'}; }}
   ],
   'نجارة': [
-    {k:'wood', label:'ألواح خشب', unit:'لوح', price:null, calc:function(a){ return {v:Math.ceil(a.floor/3), f:'أرضية ' + m1(a.floor) + ' ÷ 3 م² لكل لوح'}; }},
+    /* من ورشة النجارة: مساحة الألواح المفرودة × ١٫١٢ ÷ ٢٫٩٧٦٨ م² للوح */
+    {k:'wood', label:'ألواح خشب ٢٤٤×١٢٢', unit:'لوح', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor*2.2/2.9768)), f:'أرضية ' + m1(a.floor) + ' × ٢٫٢ م² ألواح لكل م² ÷ ٢٫٩٧٦٨'}; }},
+    {k:'edge', label:'شريط حافة', unit:'م', price:null, calc:function(a){ return {v:a.floor*4, f:'أرضية ' + m1(a.floor) + ' × ٤ م لكل م²'}; }},
+    {k:'hinges', label:'مفصلات', unit:'مفصلة', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.floor/2)), f:'أرضية ' + m1(a.floor) + ' ÷ ٢ م² لكل باب × ٢ مفصلة'}; }},
+    {k:'hardware', label:'خردوات ومجاري', unit:'قطعة', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.floor*0.8)), f:'أرضية ' + m1(a.floor) + ' × ٠٫٨ قطعة لكل م²'}; }},
     {k:'nails', label:'مسامير', unit:'كجم', price:null, calc:function(a){ return {v:Math.ceil(a.floor/10), f:'أرضية ' + m1(a.floor) + ' ÷ 10'}; }},
-    {k:'glue', label:'غراء', unit:'كجم', price:null, calc:function(a){ return {v:Math.ceil(a.floor/15), f:'أرضية ' + m1(a.floor) + ' ÷ 15'}; }}
+    {k:'glue', label:'غراء خشب', unit:'كجم', price:null, calc:function(a){ return {v:Math.ceil(a.floor/15), f:'أرضية ' + m1(a.floor) + ' ÷ 15'}; }},
+    {k:'labor', label:'مصنعية نجارة (بالمتر)', unit:'م²', price:null, calc:function(a){ return {v:a.floor, f:'أرضية ' + m1(a.floor) + ' م²'}; }}
   ]
 };
 var GENERIC_ITEMS = [
@@ -7121,6 +7126,7 @@ var WASTE_DEF = {
   tiles:0, glue:5, grout:5,                              /* الكرتونة جواها الهالك — الترويبة والغراء ٥٪ */
   mesh:5,                                                /* شبك */
   paint:5, sealer:5, putty:5, sandp:5, tape:0,           /* دهانات: البستلة والصنفرة */
+  edge:5, hinges:5, hardware:5,                          /* شريط حافة ومفصلات وخردوات */
   wire:10,                                    /* سلك */
   wood:15,                                    /* ألواح خشب */
   alum:10, glass:10,                          /* ألوميتال: قطاعات وزجاج */
@@ -8694,13 +8700,26 @@ var WS_TRADES = [
    ],
    calc: wsPaintCalc},
 
-  {k:'carp', trade:'نجارة', name:'ورشة النجارة', ready:false,
-   sub:'الوحدات بمقاساتها: ألواح، تقطيع، مفصلات، مسامير، وغراء.',
+  {k:'carp', trade:'نجارة', name:'ورشة النجارة', ready:true,
+   sub:'الوحدات بمقاساتها: ألواح، شريط حافة، خردوات ومفصلات، مسامير وغراء.',
    inputs:[
      {k:'units', label:'الوحدات', type:'list', kind:'units',
       def:[{type:'wardrobe', w:180, h:240, d:60, n:1}]}
    ],
-   rates:[]},
+   rates:[
+     {k:'kitFactor', label:'ألواح المطبخ لكل متر طولي', unit:'م²', def:3.4},
+     {k:'waste',     label:'هالك الألواح', unit:'%', def:12},
+     {k:'boardM2',   label:'مساحة اللوح', unit:'م²', def:2.9768},
+     {k:'shelves',   label:'أرفف الدولاب', unit:'رف', def:4},
+     {k:'doors',     label:'أبواب الدولاب', unit:'باب', def:2},
+     {k:'hingePerDoor', label:'مفصلة لكل باب', unit:'مفصلة', def:2},
+     {k:'edgePerM2', label:'شريط حافة لكل م²', unit:'م', def:4},
+     {k:'hardPerM2', label:'خردوات لكل م² (غير المطبخ)', unit:'قطعة', def:2},
+     {k:'hardPerM',  label:'خردوات لكل متر طولي (مطبخ)', unit:'قطعة', def:6},
+     {k:'nailsPerM2',label:'مسامير لكل م²', unit:'كجم', def:0.1},
+     {k:'gluePerM2', label:'غراء لكل م²', unit:'كجم', def:0.05}
+   ],
+   calc: wsCarpCalc},
 
   {k:'ac', trade:'تكييف', name:'ورشة التكييف', ready:false,
    sub:'مساحة الأوضة وحمل الحرارة: قدرة BTU، نحاس، صرف، وحوامل.',
@@ -9090,6 +9109,92 @@ function wsPaintCalc(st, R){
   totals.push({k:'labor', label:'مصنعية دهانات (بالمتر)', qty: Math.round(area*100)/100, unit:'م²', expr: 'مصنعية ' + wsN(area) + ' م² من ورشة الدهانات'});
 
   var note = 'المحارة الجديدة بتستنى ٢١–٢٨ يوم قبل السيلر. السيلر وجه واحد، وبعده معجون وصنفرة، وبعدين الوجهين.';
+  return {rows: rows, totals: totals, warn: warn, note: note};
+}
+
+/* ---------- نجارة: ألواح وخردوات ---------- */
+function wsCarpPanels(u, R){
+  var w = num(u.w)/100, h = num(u.h)/100, d = num(u.d)/100;
+  var m2 = 0, why = '';
+  if(u.type === 'kitchen'){
+    m2 = w * R('kitFactor');
+    why = 'طول ' + wsN(num(u.w)/100) + ' م × ' + wsN(R('kitFactor')) + ' م² لكل متر طولي';
+  } else if(u.type === 'wardrobe'){
+    var sides = 2*(h*d), topbot = 2*(w*d), back = w*h, sh = num(R('shelves'))*(w*d), dr = w*h;
+    m2 = sides + topbot + back + sh + dr;
+    why = 'أجناب ' + wsN(sides) + ' + قاع وعلو ' + wsN(topbot) + ' + ظهر ' + wsN(back) + ' + ' + wsN(R('shelves')) + ' رف ' + wsN(sh) + ' + ضلف ' + wsN(dr) + ' = ' + wsN(m2) + ' م²';
+  } else if(u.type === 'bed'){
+    m2 = w*d + w*0.9 + 2*(d*h);
+    why = 'قاعدة ' + wsN(w*d) + ' + ظهر ' + wsN(w*0.9) + ' + جنبين ' + wsN(2*d*h) + ' = ' + wsN(m2) + ' م²';
+  } else {
+    m2 = w*d + 2*(d*h) + 0.5*(w*h);
+    why = 'سطح ' + wsN(w*d) + ' + جنبين ' + wsN(2*d*h) + ' + ظهر ' + wsN(0.5*w*h) + ' = ' + wsN(m2) + ' م²';
+  }
+  return {m2: m2, why: why};
+}
+function wsCarpDoors(u, R){
+  if(u.type === 'kitchen') return num(u.w)/100 * 2;
+  if(u.type === 'wardrobe') return num(R('doors'));
+  if(u.type === 'desk') return 1;
+  return 0;
+}
+function wsCarpCalc(st, R){
+  var list = (st.units instanceof Array) ? st.units : [];
+  var rows = [], totals = [], warn = [];
+  if(!list.length) return {rows: [], totals: [], warn: ['ضيف وحدة الأول — الألواح والخردوات كلهم منها.']};
+  var totalM2 = 0, doors = 0, kitsM = 0, bad = [];
+  list.forEach(function(u, i){
+    var n = Math.max(1, Math.round(num(u.n) || 1));
+    var w = num(u.w), h = num(u.h), d = num(u.d);
+    if(!(w > 0) || !(h > 0)){ bad.push('الوحدة ' + (i+1)); return; }
+    var pp = wsCarpPanels(u, R);
+    var one = pp.m2, all = pp.m2 * n;
+    totalM2 += all;
+    doors += wsCarpDoors(u, R) * n;
+    if(u.type === 'kitchen') kitsM += (w/100) * n;
+    rows.push({name: wsUnitName(u.type) + ' ' + wsN(w) + '×' + wsN(h) + '×' + wsN(d) + ' سم' + (n > 1 ? ' × ' + n : ''),
+      qty: Math.round(all*100)/100, unit:'م²',
+      expr: pp.why + (n > 1 ? ' × ' + n + ' = ' + wsN(all) + ' م²' : '')});
+  });
+  if(bad.length) warn.push('مقاسات ناقصة في: ' + bad.join('، ') + ' — لازم العرض والارتفاع والعمق.');
+  if(!(totalM2 > 0)) return {rows: [], totals: [], warn: warn.length ? warn : ['اكتب مقاسات الوحدات.']};
+
+  var waste = R('waste');
+  var withWaste = totalM2 * (1 + waste/100);
+  var boards = wsCeil(withWaste / R('boardM2'));
+  rows.push({name:'ألواح', qty: boards, unit:'لوح',
+    expr: 'إجمالي ' + wsN(Math.round(totalM2*100)/100) + ' م² + هالك ' + wsN(waste) + '٪ = ' + wsN(Math.round(withWaste*100)/100) + ' م² ÷ ' + wsN(R('boardM2')) + ' م² للوح = <b>' + boards + ' لوح</b>'});
+  totals.push({k:'wood', label:'ألواح (٢٤٤×١٢٢)', qty: boards, unit:'لوح', expr: 'ألواح من ورشة النجارة: ' + boards + ' لوح'});
+
+  var edge = totalM2 * R('edgePerM2');
+  rows.push({name:'شريط حافة', qty: Math.round(edge*100)/100, unit:'م',
+    expr: wsN(Math.round(totalM2*100)/100) + ' م² × ' + wsN(R('edgePerM2')) + ' م لكل م² = <b>' + wsN(edge) + ' م</b>'});
+  totals.push({k:'edge', label:'شريط حافة', qty: Math.round(edge*100)/100, unit:'م', expr: 'شريط حافة من ورشة النجارة: ' + wsN(edge) + ' م'});
+
+  var hinges = wsCeil(doors * R('hingePerDoor'));
+  rows.push({name:'مفصلات', qty: hinges, unit:'مفصلة',
+    expr: wsN(Math.round(doors*10)/10) + ' باب × ' + wsN(R('hingePerDoor')) + ' مفصلة لكل باب = <b>' + hinges + ' مفصلة</b>'});
+  totals.push({k:'hinges', label:'مفصلات', qty: hinges, unit:'مفصلة', expr: 'مفصلات من ورشة النجارة: ' + hinges});
+
+  var hard = wsCeil(kitsM * R('hardPerM') + (totalM2 - kitsM * R('kitFactor')) * R('hardPerM2'));
+  rows.push({name:'خردوات (مجاري، أوكر، مقابض)', qty: hard, unit:'قطعة',
+    expr: (kitsM > 0 ? 'مطبخ ' + wsN(kitsM) + ' م × ' + wsN(R('hardPerM')) + ' قطعة' : '') +
+      (Math.abs(totalM2 - kitsM*R('kitFactor')) > 0.01 ? (kitsM > 0 ? ' + ' : '') + 'باقي الوحدات ' + wsN(Math.round((totalM2 - kitsM*R('kitFactor'))*100)/100) + ' م² × ' + wsN(R('hardPerM2')) : '') +
+      ' = <b>' + hard + ' قطعة</b>'});
+  totals.push({k:'hardware', label:'خردوات ومجاري', qty: hard, unit:'قطعة', expr: 'خردوات من ورشة النجارة: ' + hard});
+
+  var nails = Math.round(totalM2 * R('nailsPerM2') * 100)/100;
+  var glue = Math.round(totalM2 * R('gluePerM2') * 100)/100;
+  rows.push({name:'مسامير', qty: nails, unit:'كجم', expr: wsN(Math.round(totalM2*100)/100) + ' م² × ' + wsN(R('nailsPerM2')) + ' كجم = ' + wsN(nails) + ' كجم'});
+  totals.push({k:'nails', label:'مسامير', qty: nails, unit:'كجم', expr: 'مسامير من ورشة النجارة: ' + wsN(nails) + ' كجم'});
+  rows.push({name:'غراء', qty: glue, unit:'كجم', expr: wsN(Math.round(totalM2*100)/100) + ' م² × ' + wsN(R('gluePerM2')) + ' كجم = ' + wsN(glue) + ' كجم'});
+  totals.push({k:'glue', label:'غراء خشب', qty: glue, unit:'كجم', expr: 'غراء من ورشة النجارة: ' + wsN(glue) + ' كجم'});
+
+  rows.push({name:'المصنعية', qty: Math.round(totalM2*100)/100, unit:'م²',
+    expr: 'إجمالي ' + wsN(Math.round(totalM2*100)/100) + ' م² — سعر المتر إنت اللي تكتبه'});
+  totals.push({k:'labor', label:'مصنعية نجارة (بالمتر)', qty: Math.round(totalM2*100)/100, unit:'م²', expr: 'مصنعية ' + wsN(totalM2) + ' م² من ورشة النجارة'});
+
+  var note = 'المقاسات من الموقع مش من الرسم. اللوح ٢٤٤×١٢٢ = ٢٫٩٧٦٨ م²، والتخانة الشائعة ١٨ مم.';
   return {rows: rows, totals: totals, warn: warn, note: note};
 }
 
