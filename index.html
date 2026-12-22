@@ -15,6 +15,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
+.wastebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.wastebar .wnet{font-size:12.5px;color:#6b7c78}
+.wastebar .wwaste{font-size:12.5px;color:#6b7c78;background:#f4f1e8;border-radius:8px;padding:3px 8px;display:inline-flex;align-items:center;gap:3px}
+.wastebar .wwaste input.waste{width:44px;border:0;background:transparent;font:inherit;font-weight:800;color:#0f6b46;text-align:center;padding:0}
+.wastebar .wbuy{font-size:13.5px;background:#0f6b46;color:#fff;border-radius:8px;padding:4px 10px}
+.wastebar .wbuy b{font-size:15px}
 :root{
   --bg:#f2f5f4; --card:#ffffff; --ink:#12211f; --muted:#6b7c78;
   --brand:#0f766e; --brand-2:#0b5f59; --brand-ink:#083f3a;
@@ -498,8 +504,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.13.0';
-var BUILD = 's';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.14.0';
+var BUILD = 't';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -6912,7 +6918,7 @@ var TRADE_ITEMS = {
     {k:'sand', label:'صنفرة', unit:'عدد', price:null, calc:function(a){ return {v:Math.ceil(a.wall/25), f:'جدران ' + m1(a.wall) + ' ÷ 25 م² لكل ورقة'}; }}
   ],
   'سيراميك': [
-    {k:'tiles', label:'بلاط', unit:'م²', price:null, calc:function(a){ return {v:a.floor*1.1, f:'أرضية ' + m1(a.floor) + ' × 1.1 (هالك 10%)'}; }},
+    {k:'tiles', label:'بلاط', unit:'م²', price:null, calc:function(a){ return {v:a.floor, f:'أرضية ' + m1(a.floor) + ' م² صافي'}; }},
     {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*0.2), f:'أرضية ' + m1(a.floor) + ' × 0.2 شيكارة/م²'}; }},
     {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }}
   ],
@@ -6961,6 +6967,45 @@ function tradeItems(trade){
   var key = TRADE_MAP[trade] || trade;
   return TRADE_ITEMS[key] || GENERIC_ITEMS;
 }
+/* ================= الهالك: نسبة زيادة على كل بند على قد اللي بيتبهدل منه ================= */
+var WASTE_DEF = {
+  tiles:10,                                   /* سيراميك وبلاط */
+  paint:5,                                    /* دهانات */
+  pipe:10, conduit:10, copper:10, insul:10, drainp:10,   /* مواسير سباكة وكهربا */
+  wire:10,                                    /* سلك */
+  wood:15,                                    /* ألواح خشب */
+  alum:10,                                    /* ألوميتال */
+  cement:5, sand:5, putty:5, mesh:5,           /* محارة وأسمنت ورمل */
+  brick:5, steel:5,                           /* طوب وحديد */
+  trips:0                                     /* نقل: رحلة كاملة مالهاش هالك */
+};
+function wasteDefault(k){ return hasNum(WASTE_DEF[k]) ? num(WASTE_DEF[k]) : 5; }
+function wasteKey(trade, k){ return (trade || '') + '|' + k; }
+function wasteOf(trade, k){
+  var key = wasteKey(trade, k);
+  if(DB && DB.waste && hasNum(DB.waste[key])) return {pct: num(DB.waste[key]), custom: true};
+  return {pct: wasteDefault(k), custom: false};
+}
+function wasteRemember(trade, k, v){
+  if(!DB.waste) DB.waste = {};
+  var key = wasteKey(trade, k), d = wasteDefault(k);
+  if(v == null || !hasNum(v) || num(v) === d) delete DB.waste[key];
+  else DB.waste[key] = Math.max(0, Math.min(60, Math.round(num(v))));
+}
+/* الكمية اللي هتشتريها: الصافي + الهالك، ومقرّبة لفوق على وحدة بتتباع */
+function buyQty(net, pct){
+  net = num(net); pct = num(pct);
+  if(!(net > 0)) return 0;
+  var v = net * (1 + pct / 100);
+  return Math.max(1, Math.ceil(v - 1e-9));
+}
+function setWaste(id, key, val){
+  var j = job(id); if(!j) return;
+  var trade = j.trade || (DB.profile && DB.profile.trade) || 'سباكة';
+  wasteRemember(trade, key, val);
+  saveNow(); render();
+}
+
 function jobRates(j){
   if(!j.rates) j.rates = {};
   return j.rates;
@@ -6986,7 +7031,9 @@ function costLines(j){
     /* مفيش سعر من عندنا: سعره هو، ولو مكتوب قبل كده في نفس التخصص بنستخدمه */
     var price = hasNum(rates[it.k]) ? num(rates[it.k]) : priceRemembered(trade, it.k);
     var qty = Math.round(r.v*100)/100;
-    return {k:it.k, label:it.label, unit:it.unit, qty:qty, expr:r.f, price:price, total:(price == null ? null : Math.round(qty*price*100)/100)};
+    var w = wasteOf(trade, it.k);
+    var buy = buyQty(qty, w.pct);
+    return {k:it.k, label:it.label, unit:it.unit, qty:qty, waste:w.pct, wasteCustom:w.custom, buy:buy, expr:r.f, price:price, total:(price == null ? null : Math.round(buy*price*100)/100)};
   });
 }
 function jobCost(j){
@@ -7017,14 +7064,20 @@ function viewCost(id){
     '</div></div>';
 
   html += '<div class="card"><h2>الخامات</h2>' +
+    '<div class="muted small" style="margin-bottom:8px">الصافي من المقاسات، والهالك نسبة زيادة، واللي بتشتريه هو الرقم الكبير. دوس على النسبة تكتب نسبتك.</div>' +
     lines.map(function(l){
       return '<div class="costline">' +
         '<div class="row"><div style="flex:1"><b>' + l.label + '</b>' +
           '<div class="muted small">' + l.expr + '</div></div>' +
           '<div class="money">' + money(l.total) + '</div></div>' +
+        '<div class="wastebar">' +
+          '<span class="wnet">صافي <b>' + (Math.round(l.qty*100)/100) + '</b> ' + l.unit + '</span>' +
+          '<span class="wwaste">هالك <input class="waste" type="number" inputmode="decimal" min="0" max="60" step="1" value="' + l.waste + '" onchange="setWaste(\'' + j.id + '\',\'' + l.k + '\',this.value)">٪</span>' +
+          '<span class="wbuy">تشتري <b>' + l.buy + '</b> ' + l.unit + '</span>' +
+        '</div>' +
+        '<div class="muted small" style="margin-top:4px">' + (l.wasteCustom ? ('نسبتك — بتتحفظ لكل مشاريع ' + trade) : 'هالك افتراضي') + '</div>' +
         '<div class="row" style="margin-top:6px;gap:8px">' +
-          '<span class="chip">' + (Math.round(l.qty*100)/100) + ' ' + l.unit + '</span>' +
-          '<span class="muted small">× سعر الوحدة</span>' +
+          '<span class="muted small">سعر الوحدة</span>' +
           '<input class="rate" type="number" inputmode="decimal" min="0" step="1" value="' + (l.price == null ? '' : l.price) + '" placeholder="السعر" onchange="setRate(\'' + j.id + '\',\'' + l.k + '\',this.value)">' +
         '</div>' +
       '</div>';
@@ -7036,7 +7089,7 @@ function viewCost(id){
   '</div>';
 
   html += '<div class="card"><h2>قبل ما تشتري</h2>' +
-    '<div class="muted small">الكميات دي حساب هندسي مش فاتورة. زوّد 5–10% احتياطي، وراجع المقاس على الأرض قبل ما تحاسب.</div>' +
+    '<div class="muted small">الكميات اللي فوق محسوبة بالهالك ومقرّبة لفوق على وحدة بتتباع. راجع المقاس على الأرض قبل ما تحاسب.</div>' +
     '<button class="btn sec" style="margin-top:12px" onclick="shareCost(\'' + j.id + '\')">' + ICON.share + ' ابعت التكلفة في واتساب</button>' +
   '</div><div style="height:20px"></div>';
   return html;
@@ -7054,7 +7107,7 @@ function shareCost(id){
   var lines = costLines(j);
   var total = lines.reduce(function(s,l){ return s + l.total; }, 0);
   var txt = ['*' + (DB.profile.name || 'أسطى') + '* — خامات ' + j.title];
-  lines.forEach(function(l){ txt.push('• ' + l.label + ': ' + l.qty + ' ' + l.unit + (l.total == null ? '' : (' = ' + money(l.total)))); });
+  lines.forEach(function(l){ txt.push('• ' + l.label + ': ' + l.buy + ' ' + l.unit + ' (صافي ' + (Math.round(l.qty*100)/100) + ' + هالك ' + l.waste + '٪)' + (l.total == null ? '' : (' = ' + money(l.total)))); });
   if(jobCostAny(j)) txt.push('الإجمالي: ' + money(total));
   else txt.push('الكميات بس — الأسعار لسه.');
   var t = txt.join('\n');
@@ -7920,12 +7973,12 @@ function viewReport(jobId){
   }
   html += '<div class="divider"></div><h3>صور الشغل (قبل / بعد)</h3>' +
     '<div id="repphotos" class="repphotos"><div class="k">بيحمّل الصور…</div></div>';
-  html += '<div class="divider"></div><h3>الخامات</h3>';
+  html += '<div class="divider"></div><h3>الخامات المطلوبة بعد الهالك</h3>';
   if(!d.lines.length) html += '<div class="k">مفيش خامات محسوبة.</div>';
   else {
     html += '<table><thead><tr><th>البند</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>' +
       d.lines.map(function(l){
-        return '<tr><td>' + esc(l.label) + '</td><td class="ltr">' + m2(l.qty) + ' ' + esc(l.unit) + '</td><td>' + money(l.price) + '</td><td>' + money(l.total) + '</td></tr>';
+        return '<tr><td>' + esc(l.label) + '</td><td class="ltr"><b>' + l.buy + ' ' + esc(l.unit) + '</b><div class="k">صافي ' + m2(l.qty) + ' + هالك ' + l.waste + '٪</div></td><td>' + money(l.price) + '</td><td>' + money(l.total) + '</td></tr>';
       }).join('') + '</tbody></table>' +
       (d.lines.some(function(l){ return l.total != null; })
         ? '<div class="row" style="margin-top:8px"><span class="k">إجمالي اللي سعّرته</span><b>' + money(d.cost) + '</b></div>'
