@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.18.1';
+var APP_VERSION = '1.19.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7007,9 +7007,15 @@ function jobAreas(j){
 
 var TRADE_ITEMS = {
   'سباكة': [
-    {k:'pipe', label:'مواسير', unit:'متر', price:null, calc:function(a){ return {v:a.per*1.2, f:'محيط ' + m1(a.per) + ' × 1.2 (تمديد وصواعد)'}; }},
-    {k:'fit', label:'أكواع ووصلات', unit:'عدد', price:null, calc:function(a){ var m=a.per*1.2; return {v:Math.ceil(m/3), f:'طول المواسير ' + m1(m) + ' ÷ 3'}; }},
-    {k:'cement', label:'أسمنت (تكسير وردم)', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*0.15), f:'أرضية ' + m1(a.floor) + ' × 0.15 شيكارة/م²'}; }}
+    /* من ورشة السباكة: النقاط × الأمتار لكل مقاس، مقرّبة للعود ٤ م */
+    {k:'ppr20', label:'مواسير PPR ٢٠ — فرعي (عود ٤ م)', unit:'عود', price:null, calc:function(a){ return {v:Math.ceil(a.per*1.2/4), f:'محيط ' + m1(a.per) + ' م × 1.2 ÷ 4 م للعود'}; }},
+    {k:'ppr25', label:'مواسير PPR ٢٥ — رئيسي (عود ٤ م)', unit:'عود', price:null, calc:function(a){ return {v:Math.ceil(a.per*0.45/4), f:'محيط ' + m1(a.per) + ' × 0.45 ÷ 4'}; }},
+    {k:'ppr32', label:'صاعد PPR ٣٢ (عود ٤ م)', unit:'عود', price:null, calc:function(a){ return {v:2, f:'صاعدين لكل شقة — ٥ م ÷ ٤ م للعود'}; }},
+    {k:'drain110', label:'صرف ١١٠ مم — قاعدة الحمام (عود ٤ م)', unit:'عود', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/6/4)), f:'أرضية ' + m1(a.floor) + ' ÷ ٦ م² للحمام ÷ 4'}; }},
+    {k:'drain50', label:'صرف ٥٠ مم (عود ٤ م)', unit:'عود', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.per*0.3/4)), f:'محيط ' + m1(a.per) + ' × 0.3 ÷ 4'}; }},
+    {k:'fit', label:'أكواع وتيهات', unit:'قطعة', price:null, calc:function(a){ return {v:Math.ceil(a.per*0.5), f:'محيط ' + m1(a.per) + ' × 0.5 قطعة لكل متر'}; }},
+    {k:'solder', label:'لحام وتيفلون وسيلكون', unit:'طقم', price:null, calc:function(a){ return {v:Math.max(2, Math.ceil(a.per/15)), f:'محيط ' + m1(a.per) + ' ÷ 15 نقطة لكل طقم'}; }},
+    {k:'labor', label:'مصنعية سباكة (بالنقطة)', unit:'نقطة', price:null, calc:function(a){ return {v:Math.max(4, Math.round(a.floor/5)), f:'أرضية ' + m1(a.floor) + ' ÷ 5 (نقطة لكل ٥ م²)'}; }}
   ],
   'كهرباء': [
     {k:'wire', label:'سلك', unit:'متر', price:null, calc:function(a){ return {v:a.per*1.5, f:'محيط ' + m1(a.per) + ' × 1.5'}; }},
@@ -7091,6 +7097,8 @@ var WASTE_DEF = {
   tiles:10,                                   /* سيراميك وبلاط */
   paint:5,                                    /* دهانات */
   pipe:10, conduit:10, copper:10, insul:10, drainp:10,   /* مواسير سباكة وكهربا */
+  ppr20:0, ppr25:0, ppr32:0, drain110:0, drain50:0,      /* مواسير بتتقص بالعود — التقريب هو الزيادة */
+  fit:5, solder:0, labor:0,                              /* وصلات، لحام، مصنعية */
   wire:10,                                    /* سلك */
   wood:15,                                    /* ألواح خشب */
   alum:10, glass:10,                          /* ألوميتال: قطاعات وزجاج */
@@ -8533,16 +8541,36 @@ function aluReportHtml(j){
    «افتراضي» لحد ما يغيّرها، وبعدها «مقاسك». الأرقام بتصب في بنود الخامات نفسها
    (صافي + هالك + اللي بتشتريه)، ومفيش نسخة تانية من الحساب. */
 var WS_TRADES = [
-  {k:'plumb', trade:'سباكة', name:'ورشة السباكة', ready:false,
-   sub:'نقاط المياه والصرف: حمامات ومطابخ وغسالات وسخانات، وكل نقطة ليها مواسيرها.',
+  {k:'plumb', trade:'سباكة', name:'ورشة السباكة', ready:true,
+   sub:'نقاط المياه والصرف: حمامات ومطابخ وغسالات، وكل نقطة ليها مواسيرها بمقاسها.',
    inputs:[
      {k:'bath',    label:'حمام كامل',      unit:'حمام',  def:1},
      {k:'kitchen', label:'مطبخ',           unit:'مطبخ',  def:1},
      {k:'washer',  label:'غسالة',          unit:'غسالة', def:1},
-     {k:'heater',  label:'سخان',           unit:'سخان',  def:1},
-     {k:'shower',  label:'حمام صغير / دش', unit:'حمام',  def:0}
+     {k:'heater',  label:'سخان كهربا/غاز', unit:'سخان',  def:1},
+     {k:'central', label:'سخان مركزي', type:'select', def:'no',
+      opts:[['no','لأ'],['yes','أيوه — يتشال نقطتين لكل حمام']]},
+     {k:'run',     label:'مسافة الصاعد للحمام البعيد', unit:'م', def:0}
    ],
-   rates:[]},
+   rates:[
+     {k:'feedBath',    label:'نقاط تغذية لكل حمام',        unit:'نقطة', def:9},
+     {k:'feedKitchen', label:'نقاط تغذية لكل مطبخ',        unit:'نقطة', def:4},
+     {k:'feedWasher',  label:'نقاط تغذية لكل غسالة',       unit:'نقطة', def:1},
+     {k:'drainBath',   label:'نقاط صرف لكل حمام',          unit:'نقطة', def:5},
+     {k:'drainKitchen',label:'نقاط صرف لكل مطبخ',          unit:'نقطة', def:2},
+     {k:'drainWasher', label:'نقاط صرف لكل غسالة',         unit:'نقطة', def:1},
+     {k:'mPoint20',    label:'متر PPR ٢٠ لكل نقطة تغذية',  unit:'م', def:3},
+     {k:'m25Bath',     label:'متر PPR ٢٥ لكل حمام',        unit:'م', def:10},
+     {k:'m25Kitchen',  label:'متر PPR ٢٥ لكل مطبخ',        unit:'م', def:7},
+     {k:'m32Riser',    label:'متر صاعد ٣٢ (ثابت)',         unit:'م', def:5},
+     {k:'m110Bath',    label:'متر صرف ١١٠ لكل حمام',       unit:'م', def:4},
+     {k:'m50Bath',     label:'متر صرف ٥٠ لكل حمام',        unit:'م', def:6.5},
+     {k:'m50Kitchen',  label:'متر صرف ٥٠ لكل مطبخ',        unit:'م', def:7},
+     {k:'rodLen',      label:'طول العود',                  unit:'م', def:4},
+     {k:'fitPoint',    label:'أكواع وتيهات لكل نقطة',      unit:'قطعة', def:3},
+     {k:'kitPoints',   label:'عدد النقاط لكل طقم لحام',    unit:'نقطة', def:10}
+   ],
+   calc: wsPlumbCalc},
 
   {k:'elec', trade:'كهرباء', name:'ورشة الكهربا', ready:false,
    sub:'البوينتات بأنواعها: دواير، سلك بمقاسه، مواسير، علب، وقواطع.',
@@ -8629,6 +8657,95 @@ var WS_TRADES = [
    ],
    rates:[]}
 ];
+
+/* ---------- سباكة: النقاط والأعواد ---------- */
+function wsCeil(v){ return Math.ceil(num(v) - 1e-9); }
+function wsRod(m, len){
+  var L = num(len) || 4, mm = Math.max(0, num(m));
+  var rods = wsCeil(mm / L);
+  return {rods: rods, m: mm, len: L, left: Math.round((rods*L - mm)*100)/100};
+}
+function wsRodRow(name, unitKey, key, m, R, why){
+  var g = wsRod(m, R('rodLen'));
+  var expr = why + ' = ' + wsN(g.m) + ' م ÷ ' + wsN(g.len) + ' م للعود = ' + wsN(g.m/g.len) +
+    ' → <b>' + g.rods + ' عود</b>' + (g.left > 0.001 ? ' (فاضل ' + wsN(g.left) + ' م)' : '');
+  return {row: {name: name, qty: g.rods, unit: 'عود', expr: expr},
+          total: {k: key, label: name, qty: g.rods, unit: 'عود',
+                  expr: name + ': ' + wsN(g.m) + ' م ÷ ' + wsN(g.len) + ' = ' + g.rods + ' عود'}};
+}
+function wsPlumbCalc(st, R){
+  var baths = Math.max(0, Math.round(num(st.bath)));
+  var kits  = Math.max(0, Math.round(num(st.kitchen)));
+  var wash  = Math.max(0, Math.round(num(st.washer)));
+  var heat  = Math.max(0, Math.round(num(st.heater)));
+  var central = st.central === 'yes';
+  var run = Math.max(0, num(st.run));
+  var warn = [], rows = [], totals = [];
+
+  if(!(baths + kits + wash > 0)){
+    return {rows: [], totals: [], warn: ['اكتب عدد الحمامات والمطابخ والغسالات الأول — النقاط كلها بتتحسب منهم.']};
+  }
+  if(central && heat > 0) warn.push('اخترت سخان مركزي وفيه ' + heat + ' سخان في نفس الوقت. لو السخان مركزي فعلاً خلي عدد السخانات صفر، والشقة هتاخد نقطتين أقل لكل حمام.');
+  if(!central && baths > 0 && heat < baths) warn.push('عدد السخانات ' + heat + ' وعدد الحمامات ' + baths + ' — كل حمام فيه سخان؟ زوّد العدد أو علّم على السخان المركزي.');
+
+  /* النقاط */
+  var perBath = Math.max(0, R('feedBath') - (central ? 2 : 0));
+  var feed = baths*perBath + kits*R('feedKitchen') + wash*R('feedWasher');
+  var drain = baths*R('drainBath') + kits*R('drainKitchen') + wash*R('drainWasher');
+  var parts = [];
+  if(baths) parts.push(baths + ' حمام × ' + wsN(perBath) + (central ? ' (٩ − ٢ للسخان المركزي)' : ''));
+  if(kits) parts.push(kits + ' مطبخ × ' + wsN(R('feedKitchen')));
+  if(wash) parts.push(wash + ' غسالة × ' + wsN(R('feedWasher')));
+  rows.push({name:'نقاط التغذية', qty: feed, unit:'نقطة', expr: parts.join(' + ') + ' = ' + wsN(feed) + ' نقطة'});
+  var dparts = [];
+  if(baths) dparts.push(baths + ' حمام × ' + wsN(R('drainBath')));
+  if(kits) dparts.push(kits + ' مطبخ × ' + wsN(R('drainKitchen')));
+  if(wash) dparts.push(wash + ' غسالة × ' + wsN(R('drainWasher')));
+  rows.push({name:'نقاط الصرف', qty: drain, unit:'نقطة', expr: dparts.join(' + ') + ' = ' + wsN(drain) + ' نقطة'});
+
+  /* المواسير */
+  var m20 = feed * R('mPoint20');
+  var g20 = wsRodRow('PPR ٢٠ (فرعي)', 'ppr20', 'ppr20', m20, R, 'التغذية ' + wsN(feed) + ' نقطة × ' + wsN(R('mPoint20')) + ' م');
+  rows.push(g20.row); totals.push(g20.total);
+
+  var m25 = baths*R('m25Bath') + kits*R('m25Kitchen') + run;
+  var why25 = (baths ? baths + ' حمام × ' + wsN(R('m25Bath')) : '') + (kits ? ' + ' + kits + ' مطبخ × ' + wsN(R('m25Kitchen')) : '') +
+              (run > 0 ? ' + مسافة الصاعد ' + wsN(run) + ' م' : '');
+  var g25 = wsRodRow('PPR ٢٥ (رئيسي)', 'ppr25', 'ppr25', m25, R, why25.replace(/^ \+ /,''));
+  rows.push(g25.row); totals.push(g25.total);
+
+  var g32 = wsRodRow('PPR ٣٢ (صاعد)', 'ppr32', 'ppr32', R('m32Riser'), R, 'صاعد ثابت ' + wsN(R('m32Riser')) + ' م');
+  rows.push(g32.row); totals.push(g32.total);
+
+  var m110 = baths * R('m110Bath');
+  var g110 = wsRodRow('صرف ١١٠ مم', 'drain110', 'drain110', m110, R, baths + ' حمام × ' + wsN(R('m110Bath')) + ' م لقاعدة الحمام');
+  rows.push(g110.row); totals.push(g110.total);
+
+  var m50 = baths*R('m50Bath') + kits*R('m50Kitchen');
+  var g50 = wsRodRow('صرف ٥٠ مم', 'drain50', 'drain50', m50, R,
+    (baths ? baths + ' حمام × ' + wsN(R('m50Bath')) : '') + (kits ? ' + ' + kits + ' مطبخ × ' + wsN(R('m50Kitchen')) : ''));
+  rows.push(g50.row); totals.push(g50.total);
+
+  /* الأكواع واللحام */
+  var points = feed + drain;
+  var fits = wsCeil(points * R('fitPoint'));
+  rows.push({name:'أكواع وتيهات', qty: fits, unit:'قطعة',
+    expr: '(' + wsN(feed) + ' تغذية + ' + wsN(drain) + ' صرف) = ' + wsN(points) + ' نقطة × ' + wsN(R('fitPoint')) + ' قطعة لكل نقطة = <b>' + fits + ' قطعة</b>'});
+  totals.push({k:'fit', label:'أكواع وتيهات', qty: fits, unit:'قطعة', expr: 'أكواع وتيهات من ورشة السباكة: ' + fits + ' قطعة'});
+
+  var kitsN = wsCeil(points / (R('kitPoints') || 10));
+  rows.push({name:'لحام وتيفلون وسيلكون', qty: kitsN, unit:'طقم',
+    expr: wsN(points) + ' نقطة ÷ ' + wsN(R('kitPoints')) + ' نقطة لكل طقم = <b>' + kitsN + ' طقم</b>'});
+  totals.push({k:'solder', label:'لحام وتيفلون وسيلكون', qty: kitsN, unit:'طقم', expr: 'من ورشة السباكة: ' + kitsN + ' طقم'});
+
+  /* المصنعية */
+  rows.push({name:'المصنعية بالنقطة', qty: points, unit:'نقطة',
+    expr: wsN(feed) + ' تغذية + ' + wsN(drain) + ' صرف = <b>' + wsN(points) + ' نقطة</b> — سعر النقطة إنت اللي تكتبه'});
+  totals.push({k:'labor', label:'مصنعية سباكة (بالنقطة)', qty: points, unit:'نقطة', expr: 'مصنعية ' + wsN(points) + ' نقطة من ورشة السباكة'});
+
+  var note = 'اختبار الضغط قبل الردم: ٦–٨ بار لمدة ٢٤ ساعة — أي تسريب بعد التغطية تكسير. ميل الصرف ١–٢٪ (١–٢ سم لكل متر).';
+  return {rows: rows, totals: totals, warn: warn, note: note};
+}
 
 function wsTrade(k){
   for(var i=0;i<WS_TRADES.length;i++) if(WS_TRADES[i].k === k) return WS_TRADES[i];
@@ -8726,7 +8843,7 @@ function wsFeed(j){
   var keys = Object.keys(j.ws), out = null;
   for(var i=0;i<keys.length;i++){
     var k = keys[i], T = wsTrade(k);
-    if(!T || !T.ready) continue;
+    if(!T || !T.ready || !wsHasData(j, k)) continue;
     var r = wsCalc(j, k);
     if(!r || !r.totals || !r.totals.length) continue;
     out = out || {trade: T.trade, lines: {}};
@@ -8856,6 +8973,13 @@ function wsRatesHtml(id, k, T){
   }).join('') +
   '<button class="btn ghost sm" style="margin-top:10px" onclick="wsResetRates(\'' + id + '\',\'' + k + '\')">رجّع الافتراضي</button>';
 }
+function wsAdopt(id, k){
+  var j = job(id); if(!j) return;
+  var st = wsOf(j, k);
+  st.__touched = 1;
+  saveNow(); render();
+  toast('الأرقام اعتمدت — بقت في خامات المشروع');
+}
 function wsSetRateAndRender(id, k, key, v){
   wsSetRate(k, key, v);
   render();
@@ -8910,6 +9034,15 @@ function viewWs(jobId, k){
     (res && res.rows && res.rows.length
       ? '<div class="muted small" style="margin-bottom:8px">كل بند وكميته، وتحته الحساب عشان تراجعه.</div>' + wsRowsHtml(res)
       : wsEmptyHtml()) + '</div>';
+
+  if(res && res.warn && res.warn.length){
+    html += '<div class="aluwarn">' + res.warn.map(function(w){ return '<div>' + esc(w) + '</div>'; }).join('') + '</div>';
+  }
+  if(res && res.totals && res.totals.length && !wsHasData(j, k)){
+    html += '<div class="card"><h2>' + (++n) + '. اعتماد الأرقام</h2>' +
+      '<div class="muted small">الأرقام اللي فوق على الافتراضي. عدّل عدد الحمامات والمطابخ لو مش مطابقة، وبعدين اعتمدها عشان تبدأ تمشي في خامات المشروع.</div>' +
+      '<button class="btn" style="margin-top:10px" onclick="wsAdopt(\'' + j.id + '\',\'' + k + '\')">' + ICON.check + ' اعتمد الأرقام في الخامات</button></div>';
+  }
 
   if(res && res.totals && res.totals.length){
     html += '<div class="card"><h2>' + (++n) + '. الإجمالي</h2>' + wsTotalsHtml(res) +
