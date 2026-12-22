@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.30.2';
+var APP_VERSION = '1.30.3';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -8841,11 +8841,11 @@ function wsCemApply(res, st){
   function cement(o){
     var bags = Math.max(0, Math.round(num(o.qty)));
     var tons = Math.round((bags/20)*100)/100;
-    var tonsTxt = wsN(tons.toFixed(2));
+    var tonsTxt = String(tons.toFixed(2)).replace('.', '\u066b').replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[d]; });
     if(ton){
       o.qty = tons; o.unit = 'طن';
       if(o.label) o.label = 'أسمنت (طن)';
-      o.expr = (o.expr || '') + ' = <b>' + bags + ' شيكارة — ' + tonsTxt + ' طن</b> — بتشتري بالشيكارة والتقريب للشيكارة، وسعر الطن بيتحسب على الوزن الفعلي';
+      o.expr = (o.expr || '') + ' — <b>' + tonsTxt + ' طن</b> — بتشتري بالشيكارة والتقريب للشيكارة، وسعر الطن بيتحسب على الوزن الفعلي';
     } else {
       o.expr = (o.expr || '') + ' — يعني <b>' + tonsTxt + ' طن</b>، والشراء بالشيكارة';
     }
