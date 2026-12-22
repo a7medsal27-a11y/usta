@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.20.1';
+var APP_VERSION = '1.21.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7036,9 +7036,13 @@ var TRADE_ITEMS = {
     {k:'sand', label:'صنفرة', unit:'عدد', price:null, calc:function(a){ return {v:Math.ceil(a.wall/25), f:'جدران ' + m1(a.wall) + ' ÷ 25 م² لكل ورقة'}; }}
   ],
   'سيراميك': [
-    {k:'tiles', label:'بلاط', unit:'م²', price:null, calc:function(a){ return {v:a.floor, f:'أرضية ' + m1(a.floor) + ' م² صافي'}; }},
-    {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*0.2), f:'أرضية ' + m1(a.floor) + ' × 0.2 شيكارة/م²'}; }},
-    {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }}
+    /* من ورشة السيراميك: كراتين بالهالك والوزرة، وبعدها الأسمنت والرمل أو الغراء والترويبة */
+    {k:'tiles', label:'سيراميك (كرتونة)', unit:'كرتونة', price:null, calc:function(a){ return {v:Math.ceil(a.floor/1.44), f:'أرضية ' + m1(a.floor) + ' ÷ ١٫٤٤ م² للكرتونة (٦٠×٦٠)'}; }},
+    {k:'cement', label:'أسمنت (شيكارة ٥٠ كجم)', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*12/50), f:'أرضية ' + m1(a.floor) + ' × ١٢ كجم ÷ ٥٠'}; }},
+    {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }},
+    {k:'glue', label:'غراء بلاط (شيكارة ٢٠ كجم)', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*4.5/20), f:'أرضية ' + m1(a.floor) + ' × ٤٫٥ كجم ÷ ٢٠'}; }},
+    {k:'grout', label:'ترويبة (٥ كجم)', unit:'علبة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*0.18/5), f:'أرضية ' + m1(a.floor) + ' × ٠٫١٨ كجم ÷ ٥'}; }},
+    {k:'labor', label:'مصنعية سيراميك (بالمتر)', unit:'م²', price:null, calc:function(a){ return {v:a.floor, f:'أرضية ' + m1(a.floor) + ' م²'}; }}
   ],
   'محارة': [
     {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.wall*0.25), f:'جدران ' + m1(a.wall) + ' × 0.25 شيكارة/م²'}; }},
@@ -7109,6 +7113,7 @@ var WASTE_DEF = {
   fit:5, solder:0, labor:0,                              /* وصلات، لحام، مصنعية */
   wire15:10, wire25:10, wire4:10, data:10,               /* سلك: ١٠٪ قطع */
   conduit16:10, conduit23:10, boxes:5, breakers:0, panel:0,  /* خراطيم وعلب وقواطع */
+  tiles:0, glue:5, grout:5,                              /* الكرتونة جواها الهالك — الترويبة والغراء ٥٪ */
   wire:10,                                    /* سلك */
   wood:15,                                    /* ألواح خشب */
   alum:10, glass:10,                          /* ألوميتال: قطاعات وزجاج */
@@ -8609,16 +8614,37 @@ var WS_TRADES = [
    ],
    calc: wsElecCalc},
 
-  {k:'cer', trade:'سيراميك', name:'ورشة السيراميك', ready:false,
-   sub:'المساحة ومقاس البلاطة وطريقة التركيب: عدد البلاطات والكراتين والأسمنت والرمل والترويبة.',
+  {k:'cer', trade:'سيراميك', name:'ورشة السيراميك', ready:true,
+   sub:'المساحة ومقاس البلاطة وطريقة التركيب: كراتين بالهالك، الوزرة، الأسمنت والرمل أو الغراء، والترويبة.',
    inputs:[
      {k:'area', label:'مساحة الأرضية', unit:'م²', def:0, from:'floor'},
      {k:'tile', label:'مقاس البلاطة', type:'select', def:'60x60',
       opts:[['30x30','٣٠×٣٠'],['40x40','٤٠×٤٠'],['50x50','٥٠×٥٠'],['60x60','٦٠×٦٠'],['60x120','٦٠×١٢٠'],['80x80','٨٠×٨٠']]},
      {k:'lay',  label:'طريقة التركيب', type:'select', def:'straight',
-      opts:[['straight','مستقيم'],['diag','مائل ٤٥°'],['herring','ريشة']]}
+      opts:[['straight','مستقيم'],['diag','مائل ٤٥°'],['herring','ريشة']]},
+     {k:'skirt', label:'وزرة (١٠ سم)', type:'select', def:'yes', opts:[['yes','أيوه'],['no','لأ']]},
+     {k:'fix',   label:'طريقة التثبيت', type:'select', def:'cement', opts:[['cement','أسمنت ورمل'],['glue','غراء']]}
    ],
-   rates:[]},
+   rates:[
+     {k:'cartonPcs', label:'بلاطات في الكرتونة', unit:'بلاطة',
+      def: function(st){
+        var t = String(st.tile || '60x60');
+        return t === '30x30' ? 11 : t === '40x40' ? 6 : t === '50x50' ? 4 :
+               t === '60x120' ? 2 : t === '80x80' ? 3 : 4;
+      }},
+     {k:'wasteStraight', label:'هالك التركيب المستقيم', unit:'%', def:7},
+     {k:'wasteDiag',     label:'هالك المائل / الريشة', unit:'%', def:12},
+     {k:'wasteSmall',    label:'زيادة الهالك تحت ١٠ م²', unit:'%', def:2},
+     {k:'skirtH',    label:'ارتفاع الوزرة',        unit:'سم', def:10},
+     {k:'cementPerM2', label:'أسمنت لكل م²',       unit:'كجم', def:12},
+     {k:'sandPerM2',   label:'رمل لكل م²',         unit:'م³', def:0.03},
+     {k:'gluePerM2',   label:'غراء لكل م²',        unit:'كجم', def:4.5},
+     {k:'groutPerM2',  label:'ترويبة لكل م²',      unit:'كجم', def:0.18},
+     {k:'cementBag',   label:'شيكارة الأسمنت',     unit:'كجم', def:50},
+     {k:'glueBag',     label:'شيكارة الغراء',      unit:'كجم', def:20},
+     {k:'groutBag',    label:'علبة الترويبة',      unit:'كجم', def:5}
+   ],
+   calc: wsCerCalc},
 
   {k:'plast', trade:'محارة', name:'ورشة المحارة', ready:false,
    sub:'مساحة الحوائط والسقف وسمك المحارة: مونة وأسمنت ورمل وشبك.',
@@ -8866,6 +8892,89 @@ function wsElecCalc(st, R, A){
   return {rows: rows, totals: totals, warn: warn, note: note};
 }
 
+/* ---------- سيراميك: كراتين ووزرة وخامات ---------- */
+var WS_TILE = {'30x30':[30,30], '40x40':[40,40], '50x50':[50,50], '60x60':[60,60], '60x120':[60,120], '80x80':[80,80]};
+function wsCerCalc(st, R){
+  var area = Math.max(0, num(st.area));
+  var tk = WS_TILE[st.tile] ? st.tile : '60x60';
+  var dim = WS_TILE[tk], tw = dim[0], th = dim[1];
+  var tileM2 = tw * th / 10000;
+  var straight = st.lay === 'straight';
+  var pcs = Math.max(1, Math.round(R('cartonPcs')));
+  var cartonM2 = tileM2 * pcs;
+  var rows = [], totals = [], warn = [];
+  if(!(area > 0)) return {rows: [], totals: [], warn: ['اكتب مساحة الأرضية الأول — الكراتين والوزرة والخامات كلها منها.']};
+  if(!straight && st.fix === 'cement') warn.push('المائل والريشة بيتقطّعوا كتير — التركيب بغراء بيقلل الفاقد. لو ماشي بأسمنت ورمل خد بالك إن الهالك محسوب ' + wsN(R('wasteDiag')) + '٪.');
+  if((tk === '60x120' || tk === '80x80') && st.fix === 'cement') warn.push('المقاس ' + (tk === '60x120' ? '٦٠×١٢٠' : '٨٠×٨٠') + ' بيتحط بغراء مش أسمنت ورمل — غيّر طريقة التثبيت لغراء أو راجع الورشة.');
+
+  /* الهالك */
+  var wpct = straight ? R('wasteStraight') : R('wasteDiag');
+  if(area < 10) wpct += R('wasteSmall');
+  var tilesNet = area / tileM2;
+  var tilesWaste = tilesNet * (1 + wpct/100);
+  var tilesN = wsCeil(tilesWaste);
+  rows.push({name:'عدد البلاطات', qty: tilesN, unit:'بلاطة',
+    expr: 'المساحة ' + wsN(area) + ' م² ÷ مساحة البلاطة ' + wsN(tileM2) + ' م² = ' + wsN(tilesNet) + ' بلاطة + هالك ' + wsN(wpct) + '٪ = ' + wsN(tilesWaste) + ' → <b>' + tilesN + ' بلاطة</b>'});
+  rows.push({name:'الهالك', qty: wpct, unit:'%',
+    expr: (straight ? 'تركيب مستقيم ' + wsN(R('wasteStraight')) + '٪' : 'مائل / ريشة ' + wsN(R('wasteDiag')) + '٪') + (area < 10 ? ' + ' + wsN(R('wasteSmall')) + '٪ للأوض الصغيرة (أقل من ١٠ م²)' : '') + ' = ' + wsN(wpct) + '٪'});
+
+  /* الوزرة */
+  var skirtM = 0, skirtTiles = 0, skirtM2 = 0;
+  if(st.skirt !== 'no'){
+    var per = 4 * Math.sqrt(area) - 0.9;
+    if(per > 0){
+      skirtM = per;
+      skirtM2 = per * R('skirtH') / 100;
+      var stripsPerTile = Math.max(1, Math.floor(th / R('skirtH')));
+      var mPerTile = stripsPerTile * (tw / 100);
+      skirtTiles = wsCeil(per / mPerTile);
+      rows.push({name:'الوزرة', qty: skirtM, unit:'م',
+        expr: 'المحيط ≈ ٤ × جذر ' + wsN(area) + ' − ٠٫٩ للباب = ' + wsN(per) + ' م، بارتفاع ' + wsN(R('skirtH')) + ' سم = ' + wsN(skirtM2) + ' م² — البلاطة الواحدة بتدي ' + stripsPerTile + ' شرائح × ' + wsN(tw/100) + ' م'});
+      rows.push({name:'بلاطات الوزرة', qty: skirtTiles, unit:'بلاطة',
+        expr: wsN(per) + ' م ÷ ' + wsN(mPerTile) + ' م لكل بلاطة = ' + wsN(per/mPerTile) + ' → <b>' + skirtTiles + ' بلاطة</b>'});
+    }
+  }
+
+  /* الكراتين */
+  var totalM2 = area * (1 + wpct/100) + skirtM2;
+  var cartons = wsCeil(totalM2 / cartonM2);
+  rows.push({name:'الكراتين', qty: cartons, unit:'كرتونة',
+    expr: '(' + wsN(area) + ' م² + هالك ' + wsN(wpct) + '٪ = ' + wsN(area*(1+wpct/100)) + ' م²' + (skirtM2 > 0 ? ' + وزرة ' + wsN(skirtM2) + ' م²' : '') + ') ÷ ' + wsN(cartonM2) + ' م² للكرتونة (' + pcs + ' بلاطة) = ' + wsN(totalM2/cartonM2) + ' → <b>' + cartons + ' كرتونة</b>'});
+  totals.push({k:'tiles', label:'سيراميك (كرتونة)', qty: cartons, unit:'كرتونة', expr: 'سيراميك من ورشة السيراميك: ' + cartons + ' كرتونة'});
+
+  /* الخامات */
+  var layM2 = area + skirtM2;
+  if(st.fix === 'glue'){
+    var glueKg = layM2 * R('gluePerM2');
+    var glueBags = wsCeil(glueKg / R('glueBag'));
+    rows.push({name:'غراء البلاط', qty: glueBags, unit:'شيكارة',
+      expr: wsN(layM2) + ' م² × ' + wsN(R('gluePerM2')) + ' كجم = ' + wsN(glueKg) + ' كجم ÷ ' + wsN(R('glueBag')) + ' كجم للشيكارة = <b>' + glueBags + ' شيكارة</b>'});
+    totals.push({k:'glue', label:'غراء بلاط (شيكارة ٢٠ كجم)', qty: glueBags, unit:'شيكارة', expr: 'غراء من ورشة السيراميك: ' + glueBags + ' شيكارة'});
+  } else {
+    var cemKg = layM2 * R('cementPerM2');
+    var cemBags = wsCeil(cemKg / R('cementBag'));
+    rows.push({name:'أسمنت', qty: cemBags, unit:'شيكارة',
+      expr: wsN(layM2) + ' م² × ' + wsN(R('cementPerM2')) + ' كجم = ' + wsN(cemKg) + ' كجم ÷ ' + wsN(R('cementBag')) + ' كجم للشيكارة = <b>' + cemBags + ' شيكارة</b>'});
+    totals.push({k:'cement', label:'أسمنت (شيكارة ٥٠ كجم)', qty: cemBags, unit:'شيكارة', expr: 'أسمنت من ورشة السيراميك: ' + cemBags + ' شيكارة'});
+    var sandM3 = layM2 * R('sandPerM2');
+    rows.push({name:'رمل', qty: sandM3, unit:'م³',
+      expr: wsN(layM2) + ' م² × ' + wsN(R('sandPerM2')) + ' م³ لكل م² = <b>' + wsN(sandM3) + ' م³</b>'});
+    totals.push({k:'sand', label:'رمل', qty: sandM3, unit:'م³', expr: 'رمل من ورشة السيراميك: ' + wsN(sandM3) + ' م³'});
+  }
+  var groutKg = area * R('groutPerM2');
+  var groutBags = wsCeil(groutKg / R('groutBag'));
+  rows.push({name:'ترويبة', qty: groutBags, unit:'علبة',
+    expr: wsN(area) + ' م² × ' + wsN(R('groutPerM2')) + ' كجم = ' + wsN(groutKg) + ' كجم ÷ ' + wsN(R('groutBag')) + ' كجم للعلبة = <b>' + groutBags + ' علبة</b>'});
+  totals.push({k:'grout', label:'ترويبة (٥ كجم)', qty: groutBags, unit:'علبة', expr: 'ترويبة من ورشة السيراميك: ' + groutBags + ' علبة'});
+
+  rows.push({name:'المصنعية', qty: Math.round(layM2*100)/100, unit:'م²',
+    expr: 'الأرضية ' + wsN(area) + ' م²' + (skirtM2 > 0 ? ' + الوزرة ' + wsN(skirtM2) + ' م²' : '') + ' = ' + wsN(layM2) + ' م² — سعر المتر إنت اللي تكتبه'});
+  totals.push({k:'labor', label:'مصنعية سيراميك (بالمتر)', qty: Math.round(layM2*100)/100, unit:'م²', expr: 'مصنعية ' + wsN(layM2) + ' م² من ورشة السيراميك'});
+
+  var note = 'الترويبة بعد ٢٤–٤٨ ساعة، والفواصل متنضفة قبلها. العزل تحت بلاط الحمام قبل التركيب — بند بيتنسي وغلطه تكسير.';
+  return {rows: rows, totals: totals, warn: warn, note: note};
+}
+
 function wsTrade(k){
   for(var i=0;i<WS_TRADES.length;i++) if(WS_TRADES[i].k === k) return WS_TRADES[i];
   return null;
@@ -8944,22 +9053,25 @@ function wsHasData(j, k){
 }
 
 /* المعدلات: افتراضي لكل مهنة، وبتتفتكر لو غيّرها */
-function wsRateDef(k, key){
+function wsRateDef(k, key, st){
   var T = wsTrade(k), row = null;
   (T ? T.rates : []).forEach(function(r){ if(r.k === key) row = r; });
   if(!row) return {v:0, custom:false};
+  var def = (typeof row.def === 'function') ? row.def(st || {}) : row.def;
   var db = (DB && DB.wsDef && DB.wsDef[k]) || null;
   if(db && hasNum(db[key])) return {v: num(db[key]), custom: true};
-  return {v: num(row.def), custom: false};
+  return {v: num(def), custom: false};
 }
-function wsRate(k, key){ return wsRateDef(k, key).v; }
+function wsRate(k, key, st){ return wsRateDef(k, key, st).v; }
 function wsSetRate(k, key, val){
   var T = wsTrade(k), row = null;
   (T ? T.rates : []).forEach(function(r){ if(r.k === key) row = r; });
   if(!row) return;
+  var isFn = (typeof row.def === 'function');
   if(!DB.wsDef) DB.wsDef = {};
   if(!DB.wsDef[k]) DB.wsDef[k] = {};
-  if(val == null || !hasNum(val) || num(val) === num(row.def)) delete DB.wsDef[k][key];
+  if(val == null || !hasNum(val)) delete DB.wsDef[k][key];
+  else if(!isFn && num(val) === num(row.def)) delete DB.wsDef[k][key];
   else DB.wsDef[k][key] = Math.max(num(row.min || 0), Math.min(num(row.max || 9999), num(val)));
   if(!Object.keys(DB.wsDef[k]).length) delete DB.wsDef[k];
   saveNow();
@@ -8975,7 +9087,7 @@ function wsCalc(j, k){
   var T = wsTrade(k);
   if(!j || !T || !T.ready || typeof T.calc !== 'function') return null;
   var st = wsOf(j, k);
-  var R = function(key){ return wsRate(k, key); };
+  var R = function(key){ return wsRate(k, key, st); };
   try{ return T.calc(st, R, wsBaseAreas(j), j); }
   catch(e){ console.warn('ws calc', k, e); return null; }
 }
@@ -9108,7 +9220,7 @@ function wsInputsHtml(id, k, T, st){
 }
 function wsRatesHtml(id, k, T){
   return T.rates.map(function(r){
-    var d = wsRateDef(k, r.k);
+    var d = wsRateDef(k, r.k, wsOf(job(id), k));
     return '<div class="alurow"><div class="alulbl"><b>' + esc(r.label) + '</b>' +
         '<span class="alubadge' + (d.custom ? ' on' : '') + '">' + (d.custom ? 'رقمك' : 'افتراضي') + '</span></div>' +
       '<div class="aluinp"><input type="number" inputmode="decimal" min="0" step="' + (r.step || 0.1) + '" value="' + wsN(d.v) + '" onchange="wsSetRateAndRender(\'' + id + '\',\'' + k + '\',\'' + r.k + '\',this.value)"><span class="muted small">' + esc(r.unit || '') + '</span></div></div>';
