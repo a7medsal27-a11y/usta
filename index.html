@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.29.0';
+var APP_VERSION = '1.30.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -8680,7 +8680,7 @@ var WS_TRADES = [
      {k:'lay',  label:'طريقة التركيب', type:'select', def:'straight',
       opts:[['straight','مستقيم'],['diag','مائل ٤٥°'],['herring','ريشة']]},
      {k:'skirt', label:'وزرة (١٠ سم)', type:'select', def:'yes', opts:[['yes','أيوه'],['no','لأ']]},
-     {k:'fix',   label:'طريقة التثبيت', type:'select', def:'cement', opts:[['cement','أسمنت ورمل'],['glue','غراء']]}
+     {k:'cemUnit', label:'بتشتري الأسمنت إزاي', type:'select', def:'bag', opts:[['bag','بالشيكارة (٥٠ كجم)'],['ton','بالطن (٢٠ شيكارة)']]},      {k:'fix',   label:'طريقة التثبيت', type:'select', def:'cement', opts:[['cement','أسمنت ورمل'],['glue','غراء']]}
    ],
    rates:[
      {k:'cartonPcs', label:'بلاطات في الكرتونة', unit:'بلاطة',
@@ -8710,7 +8710,7 @@ var WS_TRADES = [
      {k:'ceil',  label:'مساحة السقف',   unit:'م²', def:0, from:'ceil'},
      {k:'thick', label:'سمك المحارة',   unit:'سم', def:2},
      {k:'tartsha', label:'طرطشة قبل البطانة', type:'select', def:'yes', opts:[['yes','أيوه'],['no','لأ']]},
-     {k:'mix',   label:'الخلطة', type:'select', def:'1:4',
+     {k:'cemUnit', label:'بتشتري الأسمنت إزاي', type:'select', def:'bag', opts:[['bag','بالشيكارة (٥٠ كجم)'],['ton','بالطن (٢٠ شيكارة)']]},      {k:'mix',   label:'الخلطة', type:'select', def:'1:4',
       opts:[['1:3','١ : ٣'],['1:4','١ : ٤'],['1:5','١ : ٥']]}
    ],
    rates:[
@@ -8795,7 +8795,7 @@ var WS_TRADES = [
      {k:'wall',  label:'مساحة الحوائط', unit:'م²', def:0, from:'wall'},
      {k:'brick', label:'نوع الطوب', type:'select', def:'red',
       opts:[['red','طوب أحمر ٢٥×١٢×٦'],['block','طوب أسمنتي / سيبوركس ٦٠×٢٠×٢٠'],['fired','طوب طفلي']]},
-     {k:'slab',  label:'سقف خرساني', type:'select', def:'yes', opts:[['yes','أيوه'],['no','لأ']]},
+     {k:'cemUnit', label:'بتشتري الأسمنت إزاي', type:'select', def:'bag', opts:[['bag','بالشيكارة (٥٠ كجم)'],['ton','بالطن (٢٠ شيكارة)']]},      {k:'slab',  label:'سقف خرساني', type:'select', def:'yes', opts:[['yes','أيوه'],['no','لأ']]},
      {k:'slabT', label:'سمك السقف', unit:'سم', def:15},
      {k:'floors',label:'عدد الأدوار', unit:'دور', def:1}
    ],
@@ -8817,7 +8817,8 @@ var WS_TRADES = [
    inputs:[
      {k:'items', label:'بنود الشغل', type:'list', kind:'items',
       def:[{name:'', days:1, workers:1}]},
-     {k:'parts', label:'قطع غيار (عدد)', unit:'قطعة', def:0}
+     {k:'parts', label:'قطع غيار (عدد)', unit:'قطعة', def:0},
+      {k:'cemUnit', label:'بتشتري الأسمنت إزاي', type:'select', def:'bag', opts:[['bag','بالشيكارة (٥٠ كجم)'],['ton','بالطن (٢٠ شيكارة)']]}
    ],
    rates:[
      {k:'cementPerDay', label:'أسمنت لكل يوم عمل',  unit:'شيكارة', def:0.2},
@@ -8829,6 +8830,39 @@ var WS_TRADES = [
 
 /* ---------- سباكة: النقاط والأعواد ---------- */
 function wsCeil(v){ return Math.ceil(num(v) - 1e-9); }
+/* الأسمنت بيتشرى بالشيكارة أو بالطن (٢٠ شيكارة = طن)، والحديد بالطن مع الكيلو جنبه */
+function wsCemApply(res, st){
+  if(!res || !res.rows) return res;
+  var ton = String(st && st.cemUnit) === 'ton';
+  function cement(o){
+    var bags = Math.max(0, Math.round(num(o.qty)));
+    var tons = Math.round((bags/20)*100)/100;
+    if(ton){
+      var buy = wsCeil(tons);
+      o.qty = buy; o.unit = 'طن';
+      if(o.label) o.label = 'أسمنت (طن)';
+      o.expr = (o.expr || '') + ' = <b>' + wsN(buy) + ' طن</b> (' + wsN(tons) + ' طن بالظبط = ' + bags + ' شيكارة) — بتشتري بالطن فالتقريب لطن كامل';
+    } else {
+      o.expr = (o.expr || '') + ' — يعني ' + wsN(tons) + ' طن';
+    }
+  }
+  function steel(o){
+    var kg = Math.round(num(o.qty)*1000);
+    o.expr = (o.expr || '') + ' — ' + wsN(kg) + ' كجم';
+  }
+  (res.rows || []).forEach(function(r){
+    var n = String(r.name || '');
+    if(n.indexOf('أسمنت') === 0) cement(r);
+    else if(n.indexOf('حديد') === 0) steel(r);
+  });
+  (res.totals || []).forEach(function(t){
+    var l = String(t.label || '');
+    if(l.indexOf('أسمنت') === 0) cement(t);
+    else if(l.indexOf('حديد') === 0) steel(t);
+  });
+  return res;
+}
+
 function wsRod(m, len){
   var L = num(len) || 4, mm = Math.max(0, num(m));
   var rods = wsCeil(mm / L);
@@ -9572,7 +9606,7 @@ function wsCalc(j, k){
   if(!j || !T || !T.ready || typeof T.calc !== 'function') return null;
   var st = wsOf(j, k);
   var R = function(key){ return wsRate(k, key, st); };
-  try{ return T.calc(st, R, wsBaseAreas(j), j); }
+  try{ return wsCemApply(T.calc(st, R, wsBaseAreas(j), j), st); }
   catch(e){ console.warn('ws calc', k, e); return null; }
 }
 /* الأرقام اللي بتصب في بنود الخامات */
