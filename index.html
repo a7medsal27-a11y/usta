@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.26.0';
+var APP_VERSION = '1.27.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7078,9 +7078,12 @@ var TRADE_ITEMS = {
     {k:'labor', label:'مصنعية مقاولات (بالمتر)', unit:'م²', price:null, calc:function(a){ return {v:a.floor, f:'أرضية ' + m1(a.floor) + ' م²'}; }}
   ],
   'صيانة': [
-    {k:'cement', label:'أسمنت', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor*0.1)), f:'أرضية ' + m1(a.floor) + ' × 0.1 شيكارة/م²'}; }},
-    {k:'putty', label:'معجون', unit:'كجم', price:null, calc:function(a){ return {v:a.wall*0.2, f:'جدران ' + m1(a.wall) + ' × 0.2 كجم/م²'}; }},
-    {k:'silicone', label:'سيلكون ولواصق', unit:'عدد', price:null, calc:function(a){ return {v:Math.max(2, Math.ceil(a.per/6)), f:'محيط ' + m1(a.per) + ' ÷ 6'}; }},
+    /* من ورشة الصيانة: يوميات العمالة وقطع الغيار سطرين منفصلين، وخامات بسيطة */
+    {k:'days', label:'يوميات عمالة (يوم عمل)', unit:'يوم عمل', price:null, calc:function(a){ return {v:Math.max(1, Math.round(a.floor/25)), f:'أرضية ' + m1(a.floor) + ' ÷ ٢٥ م² لكل يوم عمل'}; }},
+    {k:'cement', label:'أسمنت (شيكارة ٥٠ كجم)', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor*0.1)), f:'أرضية ' + m1(a.floor) + ' × 0.1 شيكارة/م²'}; }},
+    {k:'putty', label:'معجون (كجم)', unit:'كجم', price:null, calc:function(a){ return {v:a.wall*0.2, f:'جدران ' + m1(a.wall) + ' × 0.2 كجم/م²'}; }},
+    {k:'silicone', label:'سيلكون ولواصق', unit:'أنبوب', price:null, calc:function(a){ return {v:Math.max(2, Math.ceil(a.per/6)), f:'محيط ' + m1(a.per) + ' ÷ 6'}; }},
+    {k:'parts', label:'قطع غيار', unit:'قطعة غيار', price:null, calc:function(a){ return {v:0, f:'بتتكتب في ورشة الصيانة — مش بتتقدّر بالمساحة'}; }},
     {k:'trips', label:'نقل', unit:'رحلة', price:null, calc:function(a){ return {v:1, f:'رحلة واحدة للحد الأدنى'}; }}
   ],
   'ألوميتال': [
@@ -7134,6 +7137,7 @@ var WASTE_DEF = {
   edge:5, hinges:5, hardware:5,                          /* شريط حافة ومفصلات وخردوات */
   bracket:5,                                             /* حوامل تكييف */
   brick:5, steel:0,                                      /* طوب وحديد */
+  days:0, parts:0,                                       /* يوميات وقطع غيار */
   wire:10,                                    /* سلك */
   wood:15,                                    /* ألواح خشب */
   alum:10, glass:10,                          /* ألوميتال: قطاعات وزجاج */
@@ -8693,7 +8697,9 @@ var WS_TRADES = [
      {k:'kind',  label:'نوع الدهان', type:'select', def:'plastic',
       opts:[['plastic','بلاستيك'],['oil','زيتي']]},
      {k:'sealer',label:'سيلر قبل الدهان', type:'select', def:'yes',
-      opts:[['yes','أيوه'],['no','لأ']]}
+      opts:[['yes','أيوه'],['no','لأ']]},
+     {k:'finish',label:'نوع التشطيب', type:'select', def:'normal',
+      opts:[['normal','عادي — سكنتين'],['lux','سوبر لوكس — ٣ سكن']]}
    ],
    rates:[
      {k:'coverPlastic', label:'تغطية لتر البلاستيك', unit:'م²/لتر', def:10},
@@ -8701,7 +8707,8 @@ var WS_TRADES = [
      {k:'coverSealer',  label:'تغطية لتر السيلر',    unit:'م²/لتر', def:13},
      {k:'wastePct',     label:'هالك الدهان',         unit:'%', def:10},
      {k:'tinL',         label:'البستلة كام لتر',     unit:'لتر', def:9},
-     {k:'puttyPerM2',   label:'معجون لكل م² (وجهين)',unit:'كجم', def:1.5},
+     {k:'puttyPerM2',   label:'معجون لكل م²',unit:'كجم',
+      def: function(st){ return (st && st.finish === 'lux') ? 2 : 1.5; }},
      {k:'puttyBag',     label:'شيكارة المعجون',      unit:'كجم', def:15},
      {k:'sandPerM2',    label:'ورقة صنفرة لكل',      unit:'م²', def:25}
    ],
@@ -8775,13 +8782,19 @@ var WS_TRADES = [
    ],
    calc: wsContrCalc},
 
-  {k:'maint', trade:'صيانة', name:'ورشة الصيانة', ready:false,
-   sub:'بنود الشغل والأيام والعمال: يوميات وعمالة وخامات بسيطة.',
+  {k:'maint', trade:'صيانة', name:'ورشة الصيانة', ready:true,
+   sub:'بنود الشغل بالأيام والعمال: يوميات وعمالة وخامات بسيطة، وقطع الغيار سطر لوحده.',
    inputs:[
      {k:'items', label:'بنود الشغل', type:'list', kind:'items',
-      def:[{name:'', days:1, workers:1}]}
+      def:[{name:'', days:1, workers:1}]},
+     {k:'parts', label:'قطع غيار (عدد)', unit:'قطعة', def:0}
    ],
-   rates:[]}
+   rates:[
+     {k:'cementPerDay', label:'أسمنت لكل يوم عمل',  unit:'شيكارة', def:0.2},
+     {k:'puttyPerDay',  label:'معجون لكل يوم عمل',  unit:'كجم', def:5},
+     {k:'siliconePerDay', label:'سيلكون لكل يوم عمل', unit:'أنبوب', def:0.5}
+   ],
+   calc: wsMaintCalc}
 ];
 
 /* ---------- سباكة: النقاط والأعواد ---------- */
@@ -9124,10 +9137,12 @@ function wsPaintCalc(st, R){
     totals.push({k:'sealer', label:'سيلر (بستلة ' + wsN(tin) + ' لتر)', qty: sT, unit:'بستلة', expr: 'سيلر من ورشة الدهانات: ' + sT + ' بستلة'});
   }
 
+  var lux = st.finish === 'lux';
   var puttyKg = area * R('puttyPerM2');
   var puttyBags = wsCeil(puttyKg / R('puttyBag'));
-  rows.push({name:'معجون', qty: puttyBags, unit:'شيكارة',
-    expr: wsN(area) + ' م² × ' + wsN(R('puttyPerM2')) + ' كجم = ' + wsN(Math.round(puttyKg)) + ' كجم ÷ ' + wsN(R('puttyBag')) + ' كجم للشيكارة = <b>' + puttyBags + ' شيكارة</b>'});
+  rows.push({name:'معجون (' + (lux ? '٣ سكن — سوبر لوكس' : 'سكنتين — عادي') + ')', qty: puttyBags, unit:'شيكارة',
+    expr: wsN(area) + ' م² × ' + wsN(R('puttyPerM2')) + ' كجم لكل م²' + (lux ? ' (٣ سكن)' : ' (سكنتين)') +
+      ' = ' + wsN(Math.round(puttyKg)) + ' كجم ÷ ' + wsN(R('puttyBag')) + ' كجم للشيكارة = <b>' + puttyBags + ' شيكارة</b>'});
   totals.push({k:'putty', label:'معجون (شيكارة ' + wsN(R('puttyBag')) + ' كجم)', qty: puttyBags, unit:'شيكارة', expr: 'معجون من ورشة الدهانات: ' + puttyBags + ' شيكارة'});
 
   var sand = wsCeil(area / R('sandPerM2'));
@@ -9139,7 +9154,8 @@ function wsPaintCalc(st, R){
     expr: wsN(area) + ' م² — سعر المتر إنت اللي تكتبه (عادي أو سوبر لوكس)'});
   totals.push({k:'labor', label:'مصنعية دهانات (بالمتر)', qty: Math.round(area*100)/100, unit:'م²', expr: 'مصنعية ' + wsN(area) + ' م² من ورشة الدهانات'});
 
-  var note = 'المحارة الجديدة بتستنى ٢١–٢٨ يوم قبل السيلر. السيلر وجه واحد، وبعده معجون وصنفرة، وبعدين الوجهين.';
+  var note = 'المحارة الجديدة بتستنى ٢١–٢٨ يوم قبل السيلر. السيلر وجه واحد، وبعده معجون وصنفرة، وبعدين الوجهين. ' +
+    (lux ? 'سوبر لوكس = سيلر + معجون ٣ سكن + صنفرة + بطانة + وشين.' : 'عادي = سيلر + معجون سكنتين + صنفرة + وشين.');
   return {rows: rows, totals: totals, warn: warn, note: note};
 }
 
@@ -9338,10 +9354,12 @@ function wsContrCalc(st, R){
     expr: (wall > 0 ? 'مونة ' + wsN(Math.round(wall*R('mortarM2')*1000)/1000) + ' م³' : '') + (slabV > 0 ? (wall > 0 ? ' + ' : '') + 'خرسانة ' + wsN(slabV) + ' × ' + wsN(R('sandM3')) + ' = ' + wsN(slabV*R('sandM3')) : '') + ' = <b>' + wsN(sand) + ' م³</b>'});
   totals.push({k:'sand', label:'رمل', qty: Math.round(sand*100)/100, unit:'م³', expr: 'رمل من ورشة المقاولات: ' + wsN(sand) + ' م³'});
 
-  var steelT = slabV * R('steelM3') * (1 + R('steelWaste')/100) / 1000;
-  rows.push({name:'حديد التسليح', qty: Math.round(steelT*1000)/1000, unit:'طن',
-    expr: 'خرسانة ' + wsN(slabV) + ' م³ × ' + wsN(R('steelM3')) + ' كجم = ' + wsN(Math.round(slabV*R('steelM3'))) + ' كجم + هالك ' + wsN(R('steelWaste')) + '٪ ÷ ١٠٠٠ = <b>' + wsN(steelT) + ' طن</b>'});
-  totals.push({k:'steel', label:'حديد تسليح (طن)', qty: Math.round(steelT*1000)/1000, unit:'طن', expr: 'حديد من ورشة المقاولات: ' + wsN(steelT) + ' طن'});
+  if(slabV > 0){
+    var steelT = slabV * R('steelM3') * (1 + R('steelWaste')/100) / 1000;
+    rows.push({name:'حديد التسليح', qty: Math.round(steelT*1000)/1000, unit:'طن',
+      expr: 'خرسانة ' + wsN(slabV) + ' م³ × ' + wsN(R('steelM3')) + ' كجم = ' + wsN(Math.round(slabV*R('steelM3'))) + ' كجم + هالك ' + wsN(R('steelWaste')) + '٪ ÷ ١٠٠٠ = <b>' + wsN(steelT) + ' طن</b>'});
+    totals.push({k:'steel', label:'حديد تسليح (طن)', qty: Math.round(steelT*1000)/1000, unit:'طن', expr: 'حديد من ورشة المقاولات: ' + wsN(steelT) + ' طن'});
+  }
 
   var trips = Math.max(1, wsCeil(area * floors / 25));
   rows.push({name:'نقل', qty: trips, unit:'رحلة',
@@ -9353,6 +9371,57 @@ function wsContrCalc(st, R){
   totals.push({k:'labor', label:'مصنعية مقاولات (بالمتر)', qty: Math.round(area*floors*100)/100, unit:'م²', expr: 'مصنعية ' + wsN(area*floors) + ' م² من ورشة المقاولات'});
 
   var note = 'أرقام الطوب والمونة والحديد للتقريب والتسعير — التصميم الإنشائي ولوحات التفريد هي المرجع النهائي.';
+  return {rows: rows, totals: totals, warn: warn, note: note};
+}
+
+/* ---------- صيانة: يوميات وعمالة وقطع غيار ---------- */
+function wsMaintCalc(st, R){
+  var list = (st.items instanceof Array) ? st.items : [];
+  var rows = [], totals = [], warn = [];
+  var workerDays = 0, days = 0, named = 0;
+  list.forEach(function(it, i){
+    var d = Math.max(0, num(it.days)), wk = Math.max(0, num(it.workers));
+    if(!(d > 0)) return;
+    days += d;
+    workerDays += d * wk;
+    var nm = String(it.name || '').trim() || ('بند ' + (i+1));
+    named++;
+    rows.push({name: nm, qty: Math.round(d*wk*100)/100, unit:'يوم عمل',
+      expr: d + ' يوم × ' + wk + ' عامل = <b>' + wsN(d*wk) + ' يوم عمل</b>'});
+  });
+  if(!named) return {rows: [], totals: [], warn: ['اكتب بنود الشغل وأيامها والعمال الأول.']};
+
+  rows.push({name:'إجمالي يوميات العمالة', qty: Math.round(workerDays*100)/100, unit:'يوم عمل',
+    expr: 'مجموع (أيام × عمال) لكل بند = <b>' + wsN(workerDays) + ' يوم عمل</b> على ' + wsN(days) + ' يوم شغل'});
+  totals.push({k:'days', label:'يوميات عمالة (يوم عمل)', qty: Math.round(workerDays*100)/100, unit:'يوم عمل', expr: 'يوميات من ورشة الصيانة: ' + wsN(workerDays) + ' يوم عمل على ' + wsN(days) + ' يوم'});
+
+  var cement = Math.round(days * R('cementPerDay') * 100)/100;
+  rows.push({name:'أسمنت', qty: wsCeil(cement), unit:'شيكارة',
+    expr: wsN(days) + ' يوم × ' + wsN(R('cementPerDay')) + ' شيكارة = ' + wsN(cement) + ' → <b>' + wsCeil(cement) + ' شيكارة</b>'});
+  totals.push({k:'cement', label:'أسمنت (شيكارة ٥٠ كجم)', qty: wsCeil(cement), unit:'شيكارة', expr: 'أسمنت من ورشة الصيانة: ' + wsCeil(cement) + ' شيكارة'});
+
+  var putty = Math.round(days * R('puttyPerDay') * 100)/100;
+  rows.push({name:'معجون', qty: putty, unit:'كجم',
+    expr: wsN(days) + ' يوم × ' + wsN(R('puttyPerDay')) + ' كجم = <b>' + wsN(putty) + ' كجم</b>'});
+  totals.push({k:'putty', label:'معجون (كجم)', qty: putty, unit:'كجم', expr: 'معجون من ورشة الصيانة: ' + wsN(putty) + ' كجم'});
+
+  var sil = wsCeil(days * R('siliconePerDay'));
+  rows.push({name:'سيلكون ولواصق', qty: sil, unit:'أنبوب',
+    expr: wsN(days) + ' يوم × ' + wsN(R('siliconePerDay')) + ' = <b>' + sil + ' أنبوب</b>'});
+  totals.push({k:'silicone', label:'سيلكون ولواصق', qty: sil, unit:'أنبوب', expr: 'سيلكون من ورشة الصيانة: ' + sil + ' أنبوب'});
+
+  var parts = Math.max(0, Math.round(num(st.parts)));
+  if(parts > 0){
+    rows.push({name:'قطع غيار', qty: parts, unit:'قطعة غيار',
+      expr: parts + ' قطعة — سعرها إنت اللي تكتبه، منفصلة عن المصنعية'});
+    totals.push({k:'parts', label:'قطع غيار', qty: parts, unit:'قطعة غيار', expr: 'قطع غيار من ورشة الصيانة: ' + parts});
+  }
+
+  var trips = 1;
+  rows.push({name:'نقل', qty: trips, unit:'رحلة', expr: 'رحلة واحدة للزيارة (لو الشغل في يوم واحد)'});
+  totals.push({k:'trips', label:'نقل', qty: trips, unit:'رحلة', expr: 'نقل من ورشة الصيانة: رحلة'});
+
+  var note = 'الإجمالي عند العميل = كشف + مصنعية + قطع غيار. قطع الغيار سطر منفصل دايماً، والضمان على المصنعية (أسبوع لشهر).';
   return {rows: rows, totals: totals, warn: warn, note: note};
 }
 
@@ -9378,7 +9447,10 @@ var WS_PLURAL = {
   'متر':['متر','مترين','أمتار'], 'يوم':['يوم','يومين','أيام'], 'وحدة':['وحدة','وحدتين','وحدات'],
   'طن':['طن','طنين','أطنان'], 'باب':['باب','بابين','أبواب'], 'شهر':['شهر','شهرين','شهور'],
   'بلاطة':['بلاطة','بلاطتين','بلاطات'], 'دايرة':['دايرة','دایرتين','دواير'], 'علبة':['علبة','علبتين','علب'],
-  'قاطع':['قاطع','قاطعين','قواطع'], 'خط':['خط','خطين','خطوط']
+  'قاطع':['قاطع','قاطعين','قواطع'], 'خط':['خط','خطين','خطوط'],
+  'رحلة':['رحلة','رحلتين','رحلات'], 'ألف':['ألف','ألفين','آلاف'],
+  'مفصلة':['مفصلة','مفصلتين','مفصلات'], 'حامل':['حامل','حاملين','حوامل'],
+  'قطعة غيار':['قطعة غيار','قطعتين غيار','قطع غيار']
 };
 function wsUnitTxt(n, unit){
   var p = WS_PLURAL[unit];
