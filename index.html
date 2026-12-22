@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.18.0';
+var APP_VERSION = '1.18.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -8678,20 +8678,10 @@ function wsOf(j, k){
   });
   return st;
 }
-/* هل الورشة فيها أي رقم كتبه؟ */
+/* هل هو كتب حاجة في الورشة دي؟ (الافتراضي مش مدخل) */
 function wsHasData(j, k){
   var st = (j && j.ws) ? j.ws[k] : null;
-  if(!st) return false;
-  var T = wsTrade(k);
-  for(var i=0;i<T.inputs.length;i++){
-    var f = T.inputs[i];
-    if(f.type === 'list'){
-      if((st[f.k]||[]).some(function(u){ return Object.keys(u).some(function(x){ return x !== 'name' ? num(u[x]) > 0 : String(u[x]||'').trim() !== ''; }); })) return true;
-    } else if(f.type === 'select'){
-      if(st[f.k] && st[f.k] !== f.def) return true;
-    } else if(num(st[f.k]) > 0) return true;
-  }
-  return false;
+  return !!(st && st.__touched);
 }
 
 /* المعدلات: افتراضي لكل مهنة، وبتتفتكر لو غيّرها */
@@ -8754,6 +8744,7 @@ function wsSet(id, k, f, v){
   var st = wsOf(j, k);
   st[f] = Math.max(0, num(v));
   st.__init[f] = 1;
+  st.__touched = 1;
   saveNow(); render();
 }
 function wsSetSel(id, k, f, v){
@@ -8761,6 +8752,7 @@ function wsSetSel(id, k, f, v){
   var st = wsOf(j, k);
   st[f] = String(v || '');
   st.__init[f] = 1;
+  st.__touched = 1;
   saveNow(); render();
 }
 function wsListAdd(id, k, f){
@@ -8772,6 +8764,7 @@ function wsListAdd(id, k, f){
   if(!(st[f] instanceof Array)) st[f] = [];
   if(field.kind === 'units') st[f].push({type:'wardrobe', w:120, h:100, d:60, n:1});
   else st[f].push({name:'', days:1, workers:1});
+  st.__touched = 1;
   saveNow(); render();
 }
 function wsListDel(id, k, f, i){
@@ -8788,6 +8781,7 @@ function wsListSet(id, k, f, i, key, v){
   if(!(st[f] instanceof Array) || !st[f][i]) return;
   if(key === 'type' || key === 'name') st[f][i][key] = String(v || '');
   else st[f][i][key] = Math.max(0, num(v));
+  st.__touched = 1;
   saveNow(); render();
 }
 
