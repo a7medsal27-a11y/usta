@@ -341,6 +341,32 @@ audio{width:100%;margin-top:8px}
 .ba-slot{flex:1;aspect-ratio:1/1;border:2px dashed #cfdcd8;border-radius:12px;display:flex;align-items:center;
   justify-content:center;color:var(--muted);font-size:14px;overflow:hidden;background:#f7faf9}
 .ba-slot img{width:100%;height:100%;object-fit:cover}
+.phgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.phcell{position:relative;border-radius:10px;overflow:hidden;background:#eee;aspect-ratio:1/1;cursor:pointer}
+.phcell img{width:100%;height:100%;object-fit:cover;display:block}
+.phcell .ph{position:absolute;font-size:10px;padding:2px 6px;border-radius:6px;color:#fff;background:rgba(0,0,0,.6)}
+.phcell .ph.tag{top:4px;inset-inline-start:4px}
+.phcell .ph.tag.before{background:#0f6b46}
+.phcell .ph.tag.after{background:#b45309}
+.phcell .ph.when{bottom:4px;inset-inline-end:4px;font-size:9px}
+.phview{position:fixed;inset:0;z-index:150;background:#0b1512;display:flex;flex-direction:column}
+.phvtop{display:flex;align-items:center;justify-content:space-between;padding:10px;color:#fff}
+.phvtop .iconbtn{background:rgba(255,255,255,.16);color:#fff}
+.phvcap{font-size:13px;opacity:.9}
+.phvbox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px}
+.phvbox img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+.phvnav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px}
+.repphotos{margin-top:8px}
+.rep-phrow{margin-top:10px}
+.rep-phgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.rep-ph{margin:0;border:1px solid #e3ded2;border-radius:8px;overflow:hidden;background:#fff}
+.rep-ph img{width:100%;height:110px;object-fit:cover;display:block}
+.rep-ph figcaption{font-size:10px;color:#4b5563;padding:3px 4px;text-align:center}
+@media print{
+  .rep-phgrid{grid-template-columns:repeat(3,1fr)}
+  .rep-ph{break-inside:avoid}
+  .rep-ph img{height:150px}
+}
 .measureimg{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#f7faf9;cursor:zoom-in}
 .measureimg img{width:100%;display:block}
 
@@ -472,8 +498,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.10.6';
-var BUILD = 'n';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.11.0';
+var BUILD = 'p';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -1488,7 +1514,8 @@ function viewMeasures(){
     return '<div class="jobcard" onclick="go(\'#/measure/' + j.id + '\')">' +
       '<div class="row"><div style="flex:1;min-width:0"><div class="t">' + esc(j.title || 'شغالة') + '</div>' +
         '<div class="s">' + esc(j.clientName || 'من غير اسم') + ' · ' + (j.rooms||[]).length + ' مكان' +
-          (area ? ' · ' + m2(area) + ' م²' : '') + '</div></div>' +
+          (area ? ' · ' + m2(area) + ' م²' : '') +
+          (photoCount(j) ? ' · ' + photoCount(j) + ' صور' : '') + '</div></div>' +
         '<span class="pill ' + ((jobStatus(j)==='overdue')?'late':'open') + '">' + jobStatusLabel(j) + '</span></div>' +
       '<div class="jobact"><a href="#/measure/' + j.id + '" onclick="event.stopPropagation()">' + ICON.cam + ' قياس</a>' +
         '<a href="#/plan/' + j.id + '" onclick="event.stopPropagation()">' + ICON.plan + ' المخطط</a></div>' +
@@ -1729,15 +1756,18 @@ function tabMeas(j){
     (j.address ? '<div class="muted small" style="margin-top:8px">' + esc(j.address) + '</div>' : '') +
   '</div>';
 
-  html += '<div class="card"><h2>قبل وبعد</h2>' +
-    '<div class="ba">' +
-      '<label class="ba-slot" for="ph_before">' + ((j.photos||{}).before ? '<img src="' + j.photos.before + '" alt="قبل">' : '<span>+ صورة قبل</span>') + '</label>' +
-      '<label class="ba-slot" for="ph_after">' + ((j.photos||{}).after ? '<img src="' + j.photos.after + '" alt="بعد">' : '<span>+ صورة بعد</span>') + '</label>' +
-    '</div>' +
-    '<input id="ph_before" type="file" accept="image/*" capture="environment" style="display:none" onchange="setPhoto(event,\'' + j.id + '\',\'before\')">' +
-    '<input id="ph_after" type="file" accept="image/*" capture="environment" style="display:none" onchange="setPhoto(event,\'' + j.id + '\',\'after\')">' +
-    '<button class="btn sec" style="margin-top:10px" onclick="shareBeforeAfter(\'' + j.id + '\')">' + ICON.share + ' مشاركة الصورتين مع بعض</button>' +
-  '</div>';
+  html += '<div class="card"><h2>صور الشغل</h2>' +
+    '<div class="row"><span class="muted small" id="phcount">' + photoCount(j) + ' صورة</span>' +
+      '<span class="wrap" style="gap:6px">' +
+        '<button class="btn sm" onclick="pickPhoto(\'' + j.id + '\',\'before\')">+ قبل</button>' +
+        '<button class="btn sm sec" onclick="pickPhoto(\'' + j.id + '\',\'after\')">+ بعد</button>' +
+      '</span></div>' +
+    '<div class="phgrid" id="phgrid"><div class="muted small">بيحمّل الصور…</div></div>' +
+    '<div class="muted small" style="margin-top:8px">الصور بتتحفظ على الموبايل بس، وبتتصغّر أوتوماتيك عشان المساحة. حد أقصى ' + PHOTO_MAX + ' صورة للشغالة.</div>' +
+    '<button class="btn ghost sm" style="margin-top:8px" onclick="saveJobPhotos(\'' + j.id + '\')">حفظ الصور على الموبايل</button>' +
+  '</div>' +
+  '<input id="phfile" type="file" accept="image/*" capture="environment" style="display:none" onchange="setPhoto(event)">';
+  afterRender = function(){ loadPhotoGrid(j.id); };
   return html;
 }
 
@@ -2033,6 +2063,9 @@ function delRoom(id, rid){
 function delJob(id){
   var j=job(id); if(!j) return;
   if(!confirm('تمسح الشغالة دي كلها؟')) return;
+  var gone = (j.photos && j.photos.items) || [];
+  photosDeleteJob(id).catch(function(){});
+  gone.forEach(function(it){ if(PHOTO_URLS[it.id]){ URL.revokeObjectURL(PHOTO_URLS[it.id]); delete PHOTO_URLS[it.id]; } });
   DB.jobs = DB.jobs.filter(function(x){ return x.id!==id; });
   saveNow(); go('#/'); toast('اتمسحت');
 }
@@ -6644,6 +6677,7 @@ function viewSettings(){
 
   html += '<div class="card"><h2>النسخ الاحتياطي</h2>' +
     '<div class="muted small">نزّل ملف فيه كل شغلك (عملاء، شغلات، قياسات، دفعات، نوتات، قوالب) واحفظه على تليفونك. لو التطبيق اتحدّث أو الموبايل اتغير، ارجع الملف ده وكل حاجة ترجع.</div>' +
+    '<div class="muted small" style="margin-top:8px;color:#c2410c">صور الشغل (قبل/بعد) مش جوه ملف النسخة الاحتياطية — هي محفوظة على الموبايل بس. قبل ما تغيّر الموبايل، افتح كل شغالة ودوس «حفظ الصور على الموبايل» عشان تبقى معاك.</div>' +
     '<button class="btn sec" onclick="exportData()">' + ICON.share + ' تصدير كل البيانات</button>' +
     '<label class="btn sec" for="importfile" style="text-align:center;display:flex">استرجاع من ملف</label>' +
     '<input id="importfile" type="file" accept=".json,application/json" style="display:none" onchange="importData(event)"></div>';
@@ -7030,29 +7064,275 @@ function zeroLevel(){
   toast('اتظبط على الصفر');
 }
 
-/* ================= قبل وبعد ================= */
-function setPhoto(e, id, which){
-  var file = e.target.files && e.target.files[0];
-  if(!file) return;
+/* ================= صور الشغل (قبل/بعد) — الصور في IndexedDB مش في localStorage ================= */
+var PHOTO_DB = 'usta-photos', PHOTO_STORE = 'photos';
+var PHOTO_MAX = 40, PHOTO_EDGE = 1280, PHOTO_Q = 0.7;
+var PHOTO_URLS = {}, PHOTO_PICK = null, PHOTO_VIEW = {job:'', ids:[], i:0};
+
+function photoDB(){
+  return new Promise(function(res, rej){
+    if(!window.indexedDB) return rej(new Error('no-idb'));
+    var r = indexedDB.open(PHOTO_DB, 1);
+    r.onupgradeneeded = function(e){
+      var db = e.target.result;
+      if(!db.objectStoreNames.contains(PHOTO_STORE)){
+        var st = db.createObjectStore(PHOTO_STORE, {keyPath: 'id'});
+        st.createIndex('jobId', 'jobId', {unique: false});
+      }
+    };
+    r.onsuccess = function(e){ res(e.target.result); };
+    r.onerror = function(e){ rej((e.target && e.target.error) || new Error('idb')); };
+  });
+}
+function photoPut(rec){
+  return photoDB().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction(PHOTO_STORE, 'readwrite');
+      tx.objectStore(PHOTO_STORE).put(rec);
+      tx.oncomplete = function(){ res(rec); };
+      tx.onerror = function(e){ rej((e.target && e.target.error) || new Error('put')); };
+    });
+  });
+}
+function photoGet(id){
+  return photoDB().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction(PHOTO_STORE, 'readonly');
+      var rq = tx.objectStore(PHOTO_STORE).get(id);
+      rq.onsuccess = function(){ res(rq.result || null); };
+      rq.onerror = function(){ rej(new Error('get')); };
+    });
+  });
+}
+function photoDel(id){
+  return photoDB().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction(PHOTO_STORE, 'readwrite');
+      tx.objectStore(PHOTO_STORE).delete(id);
+      tx.oncomplete = function(){ res(true); };
+      tx.onerror = function(){ rej(new Error('del')); };
+    });
+  });
+}
+function photosOf(jobId){
+  return photoDB().then(function(db){
+    return new Promise(function(res, rej){
+      var out = [];
+      var tx = db.transaction(PHOTO_STORE, 'readonly');
+      var rq = tx.objectStore(PHOTO_STORE).index('jobId').openCursor(IDBKeyRange.only(jobId));
+      rq.onsuccess = function(e){ var c = e.target.result; if(c){ out.push(c.value); c.continue(); } };
+      tx.oncomplete = function(){ out.sort(function(a, b){ return a.ts - b.ts; }); res(out); };
+      tx.onerror = function(){ rej(new Error('list')); };
+    });
+  });
+}
+function photosDeleteJob(jobId){
+  return photoDB().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction(PHOTO_STORE, 'readwrite');
+      var st = tx.objectStore(PHOTO_STORE);
+      var rq = st.index('jobId').openKeyCursor(IDBKeyRange.only(jobId));
+      rq.onsuccess = function(e){ var c = e.target.result; if(c){ st.delete(c.primaryKey); c.continue(); } };
+      tx.oncomplete = function(){ res(true); };
+      tx.onerror = function(){ rej(new Error('deljob')); };
+    });
+  });
+}
+function photoCount(j){ return ((j && j.photos && j.photos.items) || []).length; }
+function photoURL(id){
+  if(PHOTO_URLS[id]) return Promise.resolve(PHOTO_URLS[id]);
+  return photoGet(id).then(function(rec){
+    if(!rec || !rec.blob) return '';
+    PHOTO_URLS[id] = URL.createObjectURL(rec.blob);
+    return PHOTO_URLS[id];
+  });
+}
+function fmtPhotoTime(ts){
+  var d = new Date(ts);
+  function p(n){ return (n < 10 ? '0' : '') + n; }
+  return p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+/* زر «+ صورة قبل/بعد» بيفتح الكاميرا أو المعرض */
+function pickPhoto(id, kind){
   var j = job(id); if(!j) return;
+  if(photoCount(j) >= PHOTO_MAX){ toast('الحد الأقصى ' + PHOTO_MAX + ' صورة للشغالة — امسح صورة قديمة الأول'); return; }
+  PHOTO_PICK = {id: id, kind: kind};
+  var inp = document.getElementById('phfile');
+  if(!inp) return;
+  inp.value = '';
+  inp.click();
+}
+/* الصورة بتتصغّر لـ1280 بكسل وJPEG 0.7 وبتتخزن في IndexedDB — الشغلة بتحتفظ بالمرجع بس */
+function setPhoto(e){
+  var file = e.target.files && e.target.files[0];
+  var pick = PHOTO_PICK;
+  e.target.value = '';
+  if(!file || !pick) return;
+  var j = job(pick.id); if(!j) return;
+  if(photoCount(j) >= PHOTO_MAX){ toast('الحد الأقصى ' + PHOTO_MAX + ' صورة للشغالة — امسح صورة قديمة الأول'); return; }
   var fr = new FileReader();
   fr.onload = function(){
     var img = new Image();
     img.onload = function(){
-      var max = 1000, k = Math.min(1, max/Math.max(img.width, img.height));
+      var k = Math.min(1, PHOTO_EDGE / Math.max(img.width, img.height));
       var cv = document.createElement('canvas');
-      cv.width = Math.round(img.width*k); cv.height = Math.round(img.height*k);
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      j.photos = j.photos || {};
-      j.photos[which] = cv.toDataURL('image/jpeg', 0.75);
-      saveNow(); toast(which === 'before' ? 'صورة قبل اتحفظت' : 'صورة بعد اتحفظت');
-      render();
+      cv.toBlob(function(blob){
+        if(!blob){ toast('مش قادر أجهز الصورة — جرّب صورة تانية'); return; }
+        var rec = {id: uid(), jobId: pick.id, kind: pick.kind, ts: Date.now(), w: cv.width, h: cv.height, blob: blob};
+        photoPut(rec).then(function(){
+          j.photos = j.photos || {};
+          j.photos.items = j.photos.items || [];
+          j.photos.items.push({id: rec.id, kind: rec.kind, ts: rec.ts, w: rec.w, h: rec.h});
+          saveNow();
+          toast(pick.kind === 'before' ? 'صورة قبل اتحفظت' : 'صورة بعد اتحفظت');
+          render();
+        }).catch(function(){ toast('مش قادر أحفظ الصورة — المساحة على الموبايل ممكن تكون مليانة'); });
+      }, 'image/jpeg', PHOTO_Q);
     };
+    img.onerror = function(){ toast('الصورة مش مقروءة — جرّب صورة تانية'); };
     img.src = fr.result;
   };
+  fr.onerror = function(){ toast('الصورة مش مقروءة — جرّب صورة تانية'); };
   fr.readAsDataURL(file);
-  e.target.value = '';
 }
+/* شبكة الصور في شاشة الشغالة */
+function loadPhotoGrid(id){
+  var box = document.getElementById('phgrid');
+  if(!box) return;
+  var j = job(id); if(!j) return;
+  var items = (j.photos && j.photos.items) || [];
+  var legacy = [];
+  if(j.photos && j.photos.before) legacy.push({id: 'legacy-before', kind: 'before', ts: 0, legacy: j.photos.before});
+  if(j.photos && j.photos.after) legacy.push({id: 'legacy-after', kind: 'after', ts: 0, legacy: j.photos.after});
+  if(!items.length && !legacy.length){
+    box.innerHTML = '<div class="muted small" style="margin-top:8px">مفيش صور لسه. صوّر المكان قبل ما تبدأ وبعد ما تخلص — الصور بتتحفظ على الموبايل بس.</div>';
+    return;
+  }
+  box.innerHTML = items.map(function(it, i){
+    return '<div class="phcell" data-id="' + it.id + '" onclick="openPhotoViewer(\'' + id + '\',' + i + ')">' +
+      '<img alt="' + (it.kind === 'before' ? 'قبل' : 'بعد') + '" src="">' +
+      '<span class="ph tag ' + it.kind + '">' + (it.kind === 'before' ? 'قبل' : 'بعد') + '</span>' +
+      '<span class="ph when">' + fmtPhotoTime(it.ts) + '</span></div>';
+  }).join('') + legacy.map(function(it){
+    return '<div class="phcell" onclick="delLegacyPhoto(\'' + id + '\',\'' + it.kind + '\')">' +
+      '<img alt="' + (it.kind === 'before' ? 'قبل' : 'بعد') + '" src="' + it.legacy + '">' +
+      '<span class="ph tag ' + it.kind + '">' + (it.kind === 'before' ? 'قبل' : 'بعد') + '</span>' +
+      '<span class="ph when">صورة قديمة</span></div>';
+  }).join('');
+  items.forEach(function(it){
+    photoURL(it.id).then(function(u){
+      var cell = box.querySelector('[data-id="' + it.id + '"] img');
+      if(cell && u) cell.src = u;
+    });
+  });
+  var cnt = document.getElementById('phcount');
+  if(cnt){
+    var nb = items.filter(function(x){ return x.kind === 'before'; }).length;
+    var na = items.filter(function(x){ return x.kind === 'after'; }).length;
+    cnt.textContent = items.length + ' صورة' + (items.length ? (' · قبل ' + nb + ' · بعد ' + na) : '');
+  }
+}
+function delLegacyPhoto(id, kind){
+  var j = job(id); if(!j) return;
+  if(!confirm('تمسح الصورة القديمة دي؟')) return;
+  if(j.photos) delete j.photos[kind];
+  saveNow(); render();
+}
+/* عارض الصور: تكبير، سحب بين الصور، وحذف بتأكيد */
+function openPhotoViewer(id, i){
+  var j = job(id); if(!j) return;
+  var items = (j.photos && j.photos.items) || [];
+  if(!items.length) return;
+  PHOTO_VIEW = {job: id, ids: items.map(function(x){ return x.id; }), i: Math.max(0, Math.min(i, items.length - 1))};
+  var old = document.getElementById('phview'); if(old) old.remove();
+  var d = document.createElement('div');
+  d.id = 'phview';
+  d.className = 'phview';
+  d.innerHTML = '<div class="phvtop"><button class="iconbtn" onclick="closePhotoViewer()" aria-label="قفل">' + ICON.close + '</button>' +
+      '<span id="phvcap" class="phvcap"></span>' +
+      '<button class="iconbtn" onclick="delPhotoView()" aria-label="حذف">🗑</button></div>' +
+    '<div class="phvbox" id="phvbox"><img id="phvimg" alt="صورة الشغل"></div>' +
+    '<div class="phvnav"><button class="btn sm sec" onclick="photoStep(-1)">السابق</button>' +
+      '<span id="phvnum" class="muted small"></span>' +
+      '<button class="btn sm sec" onclick="photoStep(1)">التالي</button></div>';
+  document.body.appendChild(d);
+  var box = d.querySelector('#phvbox');
+  var sx = null;
+  box.addEventListener('touchstart', function(ev){ sx = ev.touches[0].clientX; }, {passive: true});
+  box.addEventListener('touchend', function(ev){
+    if(sx == null) return;
+    var dx = ev.changedTouches[0].clientX - sx;
+    sx = null;
+    if(Math.abs(dx) > 45) photoStep(dx < 0 ? 1 : -1);
+  }, {passive: true});
+  drawPhotoView();
+}
+function drawPhotoView(){
+  var v = PHOTO_VIEW;
+  var j = job(v.job); if(!j || !v.ids.length) return;
+  var items = (j.photos && j.photos.items) || [];
+  var it = items.filter(function(x){ return x.id === v.ids[v.i]; })[0];
+  if(!it) return;
+  var img = document.getElementById('phvimg');
+  var cap = document.getElementById('phvcap');
+  var num = document.getElementById('phvnum');
+  if(cap) cap.textContent = (it.kind === 'before' ? 'قبل' : 'بعد') + ' · ' + fmtPhotoTime(it.ts);
+  if(num) num.textContent = (v.i + 1) + ' / ' + v.ids.length;
+  if(img){
+    img.removeAttribute('src');
+    photoURL(it.id).then(function(u){ if(u && img) img.src = u; });
+  }
+}
+function photoStep(dir){
+  var v = PHOTO_VIEW;
+  if(!v.ids.length) return;
+  v.i = (v.i + dir + v.ids.length) % v.ids.length;
+  drawPhotoView();
+}
+function closePhotoViewer(){
+  var d = document.getElementById('phview'); if(d) d.remove();
+}
+function delPhotoView(){
+  var v = PHOTO_VIEW;
+  var j = job(v.job); if(!j) return;
+  var items = (j.photos && j.photos.items) || [];
+  var it = items.filter(function(x){ return x.id === v.ids[v.i]; })[0];
+  if(!it) return;
+  if(!confirm('تمسح الصورة دي؟')) return;
+  photoDel(it.id).then(function(){
+    if(PHOTO_URLS[it.id]){ URL.revokeObjectURL(PHOTO_URLS[it.id]); delete PHOTO_URLS[it.id]; }
+    j.photos.items = items.filter(function(x){ return x.id !== it.id; });
+    saveNow();
+    var left = j.photos.items.length;
+    closePhotoViewer();
+    if(left){
+      PHOTO_VIEW = {job: j.id, ids: j.photos.items.map(function(x){ return x.id; }), i: Math.min(v.i, left - 1)};
+      openPhotoViewer(j.id, PHOTO_VIEW.i);
+    }
+    toast('الصورة اتمسحت');
+    render();
+  }).catch(function(){ toast('مش قادر أمسح الصورة — جرّب تاني'); });
+}
+/* حفظ كل صور الشغالة على الموبايل (لو غيّر الموبايل) */
+function saveJobPhotos(id){
+  var j = job(id); if(!j) return;
+  var items = (j.photos && j.photos.items) || [];
+  if(!items.length){ toast('مفيش صور تتحفظ'); return; }
+  items.forEach(function(it, k){
+    photoURL(it.id).then(function(u){
+      if(!u) return;
+      var a = document.createElement('a');
+      a.href = u;
+      a.download = 'صورة-' + (it.kind === 'before' ? 'قبل' : 'بعد') + '-' + (k + 1) + '.jpg';
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+  });
+  toast('بنزّل ' + items.length + ' صورة');
+}
+
 function composeBeforeAfter(j){
   return new Promise(function(res){
     var W = 1200, H = 760, pad = 16;
@@ -7520,6 +7800,8 @@ function viewReport(jobId){
       }).join('') +
       '<div class="rep-total"><span>الإجمالي</span><b>أرضية ' + d.totalArea + ' · حوائط ' + d.totalWall + ' · سقف ' + d.totalCeil + ' م²</b></div>';
   }
+  html += '<div class="divider"></div><h3>صور الشغل (قبل / بعد)</h3>' +
+    '<div id="repphotos" class="repphotos"><div class="k">بيحمّل الصور…</div></div>';
   html += '<div class="divider"></div><h3>الخامات</h3>';
   if(!d.lines.length) html += '<div class="k">مفيش خامات محسوبة.</div>';
   else {
@@ -7539,18 +7821,51 @@ function viewReport(jobId){
     '<div class="k">' + d.notes + ' نوتة · ' + d.symbols + ' رمز على المخطط</div>' +
     '<div class="k" style="margin-top:10px">' + esc(d.owner) + (d.ownerPhone ? ' · ' + esc(d.ownerPhone) : '') + ' — ' + fmtDate(todayISO()) + '</div>' +
   '</div>';
+  afterRender = function(){ fillReportPhotos(j.id); };
   return html;
 }
 
 function printReport(jobId){
   var j = job(jobId); if(!j) return;
+  fillReportPhotos(jobId);
   toast('اختار «حفظ كـ PDF» من شاشة الطباعة');
-  setTimeout(function(){ window.print(); }, 400);
+  setTimeout(function(){ window.print(); }, 700);
 }
 function reportFileName(j){
   return 'تقرير-' + String(j.title || 'شغالة').replace(/[\\/:*?"<>|]/g,' ').trim() + '.pdf';
 }
 function downloadReport(jobId){ printReport(jobId); }
+/* صور التقرير: بتتحمّل من IndexedDB بعد ما الصفحة تتفتح */
+function fillReportPhotos(jobId){
+  var box = document.getElementById('repphotos');
+  if(!box) return;
+  var j = job(jobId); if(!j) return;
+  var items = (j.photos && j.photos.items) || [];
+  var legacy = [];
+  if(j.photos && j.photos.before) legacy.push({kind: 'before', ts: 0, legacy: j.photos.before});
+  if(j.photos && j.photos.after) legacy.push({kind: 'after', ts: 0, legacy: j.photos.after});
+  if(!items.length && !legacy.length){ box.innerHTML = '<div class="k">مفيش صور للشغالة دي.</div>'; return; }
+  function group(kind){
+    var list = items.filter(function(x){ return x.kind === kind; });
+    var out = list.map(function(it, i){
+      return '<figure class="rep-ph" data-photo="' + it.id + '"><img alt="' + (kind === 'before' ? 'قبل' : 'بعد') + '" src="">' +
+        '<figcaption>' + (kind === 'before' ? 'قبل' : 'بعد') + ' · ' + fmtPhotoTime(it.ts) + '</figcaption></figure>';
+    });
+    legacy.filter(function(x){ return x.kind === kind; }).forEach(function(x){
+      out.push('<figure class="rep-ph"><img alt="' + (kind === 'before' ? 'قبل' : 'بعد') + '" src="' + x.legacy + '"><figcaption>' + (kind === 'before' ? 'قبل' : 'بعد') + '</figcaption></figure>');
+    });
+    return out.join('');
+  }
+  var hb = group('before'), ha = group('after');
+  box.innerHTML = '<div class="rep-phrow"><div class="k">قبل (' + (items.filter(function(x){ return x.kind === 'before'; }).length + legacy.filter(function(x){ return x.kind === 'before'; }).length) + ')</div><div class="rep-phgrid">' + (hb || '<div class="k">مفيش صور قبل.</div>') + '</div></div>' +
+    '<div class="rep-phrow"><div class="k">بعد (' + (items.filter(function(x){ return x.kind === 'after'; }).length + legacy.filter(function(x){ return x.kind === 'after'; }).length) + ')</div><div class="rep-phgrid">' + (ha || '<div class="k">مفيش صور بعد.</div>') + '</div></div>';
+  items.forEach(function(it){
+    photoURL(it.id).then(function(u){
+      var im = box.querySelector('[data-photo="' + it.id + '"] img');
+      if(im && u) im.src = u;
+    });
+  });
+}
 function shareReportWhats(jobId){
   var j = job(jobId); if(!j) return;
   var d = reportData(j);
