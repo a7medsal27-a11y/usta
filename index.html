@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.20.0';
+var APP_VERSION = '1.20.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -8693,7 +8693,7 @@ function wsRod(m, len){
 function wsRodRow(name, unitKey, key, m, R, why){
   var g = wsRod(m, R('rodLen'));
   var expr = why + ' = ' + wsN(g.m) + ' م ÷ ' + wsN(g.len) + ' م للعود = ' + wsN(g.m/g.len) +
-    ' → <b>' + g.rods + ' عود</b>' + (g.left > 0.001 ? ' (فاضل ' + wsN(g.left) + ' م)' : '');
+    ' → <b>' + wsUnitTxt(g.rods, 'عود') + '</b>' + (g.left > 0.001 ? ' (فاضل ' + wsN(g.left) + ' م)' : '');
   return {row: {name: name, qty: g.rods, unit: 'عود', expr: expr},
           total: {k: key, label: name, qty: g.rods, unit: 'عود',
                   expr: name + ': ' + wsN(g.m) + ' م ÷ ' + wsN(g.len) + ' = ' + g.rods + ' عود'}};
@@ -8756,12 +8756,12 @@ function wsPlumbCalc(st, R){
   var fits = wsCeil(points * R('fitPoint'));
   rows.push({name:'أكواع وتيهات', qty: fits, unit:'قطعة',
     expr: '(' + wsN(feed) + ' تغذية + ' + wsN(drain) + ' صرف) = ' + wsN(points) + ' نقطة × ' + wsN(R('fitPoint')) + ' قطعة لكل نقطة = <b>' + fits + ' قطعة</b>'});
-  totals.push({k:'fit', label:'أكواع وتيهات', qty: fits, unit:'قطعة', expr: 'أكواع وتيهات من ورشة السباكة: ' + fits + ' قطعة'});
+  totals.push({k:'fit', label:'أكواع وتيهات', qty: fits, unit:'قطعة', expr: 'أكواع وتيهات من ورشة السباكة: ' + wsUnitTxt(fits, 'قطعة')});
 
   var kitsN = wsCeil(points / (R('kitPoints') || 10));
   rows.push({name:'لحام وتيفلون وسيلكون', qty: kitsN, unit:'طقم',
     expr: wsN(points) + ' نقطة ÷ ' + wsN(R('kitPoints')) + ' نقطة لكل طقم = <b>' + kitsN + ' طقم</b>'});
-  totals.push({k:'solder', label:'لحام وتيفلون وسيلكون', qty: kitsN, unit:'طقم', expr: 'من ورشة السباكة: ' + kitsN + ' طقم'});
+  totals.push({k:'solder', label:'لحام وتيفلون وسيلكون', qty: kitsN, unit:'طقم', expr: 'لحام وتيفلون من ورشة السباكة: ' + wsUnitTxt(kitsN, 'طقم')});
 
   /* المصنعية */
   rows.push({name:'المصنعية بالنقطة', qty: points, unit:'نقطة',
@@ -8832,8 +8832,8 @@ function wsElecCalc(st, R, A){
     var g = wsRoll(m, R('rollWire'));
     if(!(g.m > 0)) return;
     rows.push({name: name, qty: g.n, unit:'لفة',
-      expr: why + ' = ' + wsN(g.m) + ' م ÷ ' + wsN(g.len) + ' م للفة = ' + wsN(g.m/g.len) + ' → <b>' + g.n + ' لفة</b>' + (g.left > 0.001 ? ' (فاضل ' + wsN(g.left) + ' م)' : '')});
-    totals.push({k: key, label: name, qty: g.n, unit:'لفة', expr: name + ' من ورشة الكهربا: ' + wsN(g.m) + ' م → ' + g.n + ' لفة'});
+      expr: why + ' = ' + wsN(g.m) + ' م ÷ ' + wsN(g.len) + ' م للفة = ' + wsN(g.m/g.len) + ' → <b>' + wsUnitTxt(g.n, 'لفة') + '</b>' + (g.left > 0.001 ? ' (فاضل ' + wsN(g.left) + ' م)' : '')});
+    totals.push({k: key, label: name, qty: g.n, unit:'لفة', expr: name + ' من ورشة الكهربا: ' + wsN(g.m) + ' م → ' + wsUnitTxt(g.n, 'لفة')});
   }
   var w15 = light > 0 ? ('إنارة ' + light + ' نقطة × ' + wsN(R('mLight')) + ' م') : '';
   wireRow('سلك ١٫٥ مم²', 'wire15', m15, w15);
@@ -8847,10 +8847,10 @@ function wsElecCalc(st, R, A){
   var c16 = total * R('c16PerPoint'), c23 = total * R('c23PerPoint');
   var g16 = wsRoll(c16, R('rollCond')), g23 = wsRoll(c23, R('rollCond'));
   rows.push({name:'خرطوم ١٦ مم', qty: g16.n, unit:'لفة',
-    expr: total + ' نقطة × ' + wsN(R('c16PerPoint')) + ' م = ' + wsN(g16.m) + ' م ÷ ' + wsN(g16.len) + ' م للفة = <b>' + g16.n + ' لفة</b>'});
+    expr: total + ' نقطة × ' + wsN(R('c16PerPoint')) + ' م = ' + wsN(g16.m) + ' م ÷ ' + wsN(g16.len) + ' م للفة = <b>' + wsUnitTxt(g16.n, 'لفة') + '</b>'});
   totals.push({k:'conduit16', label:'خرطوم ١٦ مم (لفة ٤٥ م)', qty: g16.n, unit:'لفة', expr: 'خرطوم ١٦ من ورشة الكهربا: ' + wsN(g16.m) + ' م'});
   rows.push({name:'خرطوم ٢٣ مم', qty: g23.n, unit:'لفة',
-    expr: total + ' نقطة × ' + wsN(R('c23PerPoint')) + ' م = ' + wsN(g23.m) + ' م ÷ ' + wsN(g23.len) + ' م للفة = <b>' + g23.n + ' لفة</b>'});
+    expr: total + ' نقطة × ' + wsN(R('c23PerPoint')) + ' م = ' + wsN(g23.m) + ' م ÷ ' + wsN(g23.len) + ' م للفة = <b>' + wsUnitTxt(g23.n, 'لفة') + '</b>'});
   totals.push({k:'conduit23', label:'خرطوم ٢٣ مم (لفة ٤٥ م)', qty: g23.n, unit:'لفة', expr: 'خرطوم ٢٣ من ورشة الكهربا: ' + wsN(g23.m) + ' م'});
 
   var boxes = wsCeil(total * R('boxPerPoint'));
