@@ -560,7 +560,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.27.1';
+var APP_VERSION = '1.27.2';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -9147,7 +9147,7 @@ function wsPaintCalc(st, R){
   totals.push({k:'sandp', label:'ورق صنفرة', qty: sand, unit:'ورقة', expr: 'صنفرة من ورشة الدهانات: ' + sand + ' ورقة'});
 
   rows.push({name:'المصنعية', qty: Math.round(area*100)/100, unit:'م²',
-    expr: wsN(area) + ' م² — سعر المتر إنت اللي تكتبه (عادي أو سوبر لوكس)'});
+    expr: wsN(area) + ' م² — سعر المتر إنت اللي تكتبه، وبيختلف حسب التشطيب' + ' (معجون وسيلر وصنفرة داخلين في الشغل)'});
   totals.push({k:'labor', label:'مصنعية دهانات (بالمتر)', qty: Math.round(area*100)/100, unit:'م²', expr: 'مصنعية ' + wsN(area) + ' م² من ورشة الدهانات'});
 
   var note = 'المحارة الجديدة بتستنى ٢١–٢٨ يوم قبل السيلر. السيلر وجه واحد، وبعده معجون وصنفرة، وبعدين الأوجه. ' +
