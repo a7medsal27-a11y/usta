@@ -472,8 +472,8 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.10.5';
-var BUILD = 'm';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
+var APP_VERSION = '1.10.6';
+var BUILD = 'n';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
@@ -6341,6 +6341,8 @@ function localPlan(q){
     var rot = 0;
     if(!FIX_WALL[piece] && (wall === 'left' || wall === 'right')) rot = 90;
     var sz3 = symSize(piece, rot, 1, null);
+    /* كل رمز بيتحط جوّه المكان بالكامل — حتى اللي على الحيطة */
+
     var bnd3 = localBounds(room);
     var hw3 = sz3.w / 2 + 0.03, hh3 = sz3.h / 2 + 0.03;
     spot = {
@@ -6582,10 +6584,10 @@ function aiApply(){
       var rooms = scopeRooms(a);
       rooms.forEach(function(rm){
         if(aiAllowedKinds(rm).indexOf(a.kind) < 0){ notes.push('القطعة المطلوبة مش من قطع «' + (rm.name || 'المكان') + '».'); return; }
-        var pt = (a.scope === 'all') ? aiFreeSpot(j, rm, a.kind) : clampPt(rm, num(a.x), num(a.y));
+        var pt = (a.scope === 'all') ? aiFreeSpot(j, rm, a.kind) : fitIn(rm, a.kind, 0, num(a.x), num(a.y));
         if(!pt) { notes.push('مفيش مكان فاضي لـ' + ((SYMS[a.kind] || {}).name || 'قطعة') + ' في «' + (rm.name || '') + '».'); return; }
         if(nearDoor(rm, pt.x, pt.y)){ notes.push('مش هحط ' + ((SYMS[a.kind] || {}).name || 'قطعة') + ' قصاد الباب.'); return; }
-        if(FIX_WALL[a.kind]){ var sn0 = snapToWall(rm, a.kind, pt.x, pt.y); pt = {x: sn0.x, y: sn0.y}; }
+        if(FIX_WALL[a.kind]){ var sn0 = snapToWall(rm, a.kind, pt.x, pt.y); pt = fitIn(rm, a.kind, 0, sn0.x, sn0.y); }
         put(a.kind, rm, pt);
       });
       return;
