@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.42.3';
+var APP_VERSION = '1.42.4';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7204,10 +7204,49 @@ function loadPhotoSpace(){
     el.innerHTML = html;
   }).catch(function(){ el.innerHTML = '<div class="muted small">مش قادر أقرا المساحة</div>'; });
 }
+
+function photoOrphans(){
+  return allPhotos().then(function(recs){
+    var live = {};
+    (DB.jobs || []).forEach(function(j){
+      (((j.photos || {}).items) || []).forEach(function(it){ live[it.id] = 1; });
+    });
+    var out = [];
+    recs.forEach(function(r){ if(!live[r.id]) out.push(r); });
+    return out;
+  });
+}
+function cleanOrphanPhotos(){
+  photoOrphans().then(function(list){
+    if(!list.length){ toast('مفيش صور متروكة'); return; }
+    var sz = list.reduce(function(s, r){ return s + ((r.blob && r.blob.size) || 0); }, 0);
+    if(!confirm('هتمسح ' + photoCountTxt(list.length) + ' (' + fmtBytes(sz) + ') مش مربوطة بأي مشروع. مش هترجع تاني.')) return;
+    var chain = Promise.resolve();
+    list.forEach(function(r){
+      chain = chain.then(function(){
+        if(PHOTO_URLS[r.id]){ URL.revokeObjectURL(PHOTO_URLS[r.id]); delete PHOTO_URLS[r.id]; }
+        return photoDel(r.id).catch(function(){});
+      });
+    });
+    chain.then(function(){ toast('اتمسحت ' + photoCountTxt(list.length)); loadPhotoSpace(); loadPhotoJobs(); });
+  });
+}
+function loadPhotoOrphans(){
+  var box = document.getElementById('phorph');
+  if(!box) return;
+  photoOrphans().then(function(list){
+    if(!list.length){ box.innerHTML = ''; return; }
+    var sz = list.reduce(function(s, r){ return s + ((r.blob && r.blob.size) || 0); }, 0);
+    box.innerHTML = '<div class="card"><h2>صور متروكة</h2><div class="muted small">' + photoCountTxt(list.length) + ' (' + fmtBytes(sz) + ') في الموبايل بس مش مربوطة بأي مشروع — بتاخد مساحة على الفاضي.</div>' +
+      '<button class="btn ghost" style="margin-top:10px" onclick="cleanOrphanPhotos()">امسح الصور المتروكة</button></div>';
+  }).catch(function(){});
+}
+
 function viewPhotos(){
   var jobs = jobsOf().filter(function(j){ return photoCount(j) > 0; });
   var html = topbar('صور الشغل', tradeLabel() || '');
   html += '<div class="card" id="phspace"><div class="muted small">بيحسب…</div></div>';
+  html += '<div id="phorph"></div>';
   html += '<div class="card"><button class="btn sec" onclick="compressAllPhotos()">' + ICON.image + ' اضغط كل الصور وفضّي مساحة</button>' +
     '<div class="muted small" style="margin-top:8px">الضغط بيصغّر الصورة لـ960 بكسل. الصورة بتفضل واضحة، والمساحة اللي بتتوفّر بتخليك تحط صور أكتر لكل مشروع.</div></div>';
   if(!jobs.length){
@@ -7216,7 +7255,7 @@ function viewPhotos(){
     html += '<div class="card"><h2>لكل مشروع</h2><div id="phjobs"><div class="muted small">بيحسب…</div></div></div>';
   }
   html += '<div style="height:20px"></div>';
-  setTimeout(function(){ loadPhotoSpace(); loadPhotoJobs(); }, 30);
+  setTimeout(function(){ loadPhotoSpace(); loadPhotoJobs(); loadPhotoOrphans(); }, 30);
   return html;
 }
 function loadPhotoJobs(){
