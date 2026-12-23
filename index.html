@@ -596,7 +596,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.45.2';
+var APP_VERSION = '1.46.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1363,6 +1363,38 @@ function adminPinSet(){ try{ return !!localStorage.getItem(ADMIN_PIN_KEY); }catc
 function adminPinSave(pin){ try{ localStorage.setItem(ADMIN_PIN_KEY, adminPinHash(pin)); return true; }catch(e){ return false; } }
 function adminPinOk(pin){ try{ var v = localStorage.getItem(ADMIN_PIN_KEY); return !!v && v === adminPinHash(pin); }catch(e){ return false; } }
 function isAdmin(){ return !!(LOCK && LOCK.role === ADMIN_ROLE); }
+
+/* ===== الجلسة: الدخول مرة واحدة =====
+   أول ما يدخل بالـPIN، بنحفظ جلسة على الجهاز. بعد كده التطبيق بيفتح على طول
+   من غير ما يسأل تاني، لغاية ما يعمل «تسجيل خروج» من الإعدادات.
+   الجلسة مربوطة بالـPIN الحالي: لو الـPIN اتغيّر، الجلسة بتبطل لوحدها ويسأل من جديد. */
+var SESSION_KEY = 'usta_session_v1';
+function sessionPinHash(role){
+  try{
+    if(role === ADMIN_ROLE) return localStorage.getItem(ADMIN_PIN_KEY) || '';
+    return localStorage.getItem(USER_PIN_KEY) || '';
+  }catch(e){ return ''; }
+}
+function sessionSig(role){ return sha256Hex('usta|sess|v1|' + role + '|' + sessionPinHash(role)); }
+function sessionSave(role){
+  try{ localStorage.setItem(SESSION_KEY, JSON.stringify({role: role, sig: sessionSig(role), ts: Date.now()})); }catch(e){}
+}
+function sessionClear(){ try{ localStorage.removeItem(SESSION_KEY); }catch(e){} }
+function sessionRole(){
+  try{
+    var raw = localStorage.getItem(SESSION_KEY); if(!raw) return '';
+    var o = JSON.parse(raw); if(!o || !o.role) return '';
+    if(o.role === ADMIN_ROLE){ if(!adminPinSet()) return ''; return (o.sig === sessionSig(ADMIN_ROLE)) ? ADMIN_ROLE : ''; }
+    if(o.role === 'user'){ if(!userPinSet()) return 'user'; return (o.sig === sessionSig('user')) ? 'user' : ''; }
+    return '';
+  }catch(e){ return ''; }
+}
+function sessionRestore(){
+  var r = sessionRole();
+  if(!r) return false;
+  LOCK.ok = true; LOCK.role = r;
+  return true;
+}
 function adminTrade(){ return (DB && DB.admin && DB.admin.trade) || ''; }
 function tradeLabel(){
   if(isAdmin()) return adminTrade() ? canonTrade(adminTrade()) : 'كل المهن';
@@ -1513,12 +1545,14 @@ function openAdmin(e){
   }
   if(err){ err.style.display='none'; err.textContent=''; }
   LOCK.ok = true; LOCK.role = ADMIN_ROLE;
+  sessionSave(ADMIN_ROLE);
   render();
   return false;
 }
 function enterAsUser(){
   LOCK.ok = true;
   LOCK.role = 'user';
+  sessionSave('user');
   if(!DB || !DB.profile || !DB.profile.name){ if(location.hash !== '#/welcome') location.hash = '#/welcome'; }
   render();
 }
@@ -1530,6 +1564,7 @@ function myTrade(){
 function lockApp(){
   LOCK.ok = false;
   LOCK.role = '';
+  sessionClear();
   if(location.hash && location.hash !== '#/'){ location.hash = '#/'; } else { render(); }
 }
 
@@ -6942,17 +6977,20 @@ function viewSettings(){
     var upin = userPinSet();
     html += '<div class="card"><h2>PIN حسابك</h2>' +
       (upin
-        ? '<div class="row"><div style="flex:1"><b>حسابك مقفول بـPIN</b><div class="muted small">التطبيق بيسأل عليه كل مرة يتفتح.</div></div><span class="pill paid">مقفول</span></div>' +
+        ? '<div class="row"><div style="flex:1"><b>حسابك مقفول بـPIN</b><div class="muted small">التطبيق بيسأل عليه أول مرة تفتحه، وبعد كده بيفضل داخل لغاية ما تعمل «تسجيل خروج».</div></div><span class="pill paid">مقفول</span></div>' +
           '<button class="btn sec" style="margin-top:10px" onclick="userPinSheet(\'change\')">غيّر الـPIN</button>' +
           '<button class="btn ghost" style="margin-top:8px" onclick="userPinRemove()">شيل الـPIN</button>'
         : '<div class="row"><div style="flex:1"><b>مفيش PIN على حسابك</b><div class="muted small">أي حد شايل الموبايل مفتوح يقدر يفتح التطبيق ويشوف كل بياناتك: المشاريع والعملاء والفلوس.</div></div></div>' +
           '<button class="btn sec" style="margin-top:10px" onclick="userPinSheet()">حط PIN لحسابك</button>' +
-          '<div class="muted small" style="margin-top:8px">اختياري — لو حبيت، التطبيق بيسأل عليه كل مرة يتفتح.</div>') +
+          '<div class="muted small" style="margin-top:8px">اختياري — لو حبيت، التطبيق بيسأل عليه أول مرة، وبعد كده بيفضل داخل لغاية ما تعمل «تسجيل خروج».</div>') +
     '</div>';
   }
-  html += '<div class="card"><h2>قفل</h2>' +
-    '<button class="btn sec" onclick="lockApp()">قفل التطبيق</button>' +
-    '<div class="muted small" style="margin-top:8px">هيرجع شاشة القفل على طول، وهيتقفل لوحده كل مرة تفتح التطبيق من جديد.</div></div>';
+  html += '<div class="card"><h2>الدخول والخروج</h2>' +
+    '<div class="row"><div style="flex:1"><b>إنت داخل دلوقتي: ' + (isAdmin() ? 'أدمن' : 'صنايعي') + '</b>' +
+      '<div class="muted small">دخلت مرة واحدة والجلسة محفوظة على الجهاز — التطبيق بيفتح على طول من غير ما يسأل الـPIN كل مرة.</div></div>' +
+      '<span class="pill paid">مفتوح</span></div>' +
+    '<button class="btn sec" style="margin-top:10px" onclick="lockApp()">تسجيل خروج</button>' +
+    '<div class="muted small" style="margin-top:8px">هيرجعك لشاشة القفل ويمسح الجلسة من الجهاز. أول ما تفتح تاني، هيسأل الـPIN.</div></div>';
   if(isAdmin()){
     var accs = accountsOf();
     html += '<div class="card"><h2>الحسابات</h2>' +
@@ -7297,7 +7335,7 @@ function userPinSaveUI(){
   if(a !== b) return fail('الرقمين مش زي بعض.');
   if(!userPinSave(a)) return fail('مش قادر أحفظ الـPIN على الجهاز ده.');
   var sh = document.getElementById('upinsheet'); if(sh) sh.remove();
-  toast('الـPIN اتحفظ — هيتطلب كل مرة تفتح التطبيق');
+  toast('الـPIN اتحفظ — هيتطلب أول مرة تفتح التطبيق، وبعد تسجيل الخروج');
   render();
 }
 function userPinRemove(){
@@ -7916,6 +7954,7 @@ function netChanged(){ var h = location.hash || '#/home'; if(h === '#/home' || h
 window.addEventListener('online', netChanged);
 window.addEventListener('offline', netChanged);
 loadDB().then(function(){
+  sessionRestore();
   if(!DB.profile || !DB.profile.name){ if(!location.hash || location.hash === '#/') location.hash = '#/welcome'; }
   render();
 }).catch(function(){ if(!DB) DB = freshDB(); render(); });
