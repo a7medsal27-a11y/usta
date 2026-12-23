@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.34.0';
+var APP_VERSION = '1.34.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -602,6 +602,10 @@ function migrateDB(db){
   if(!db.att || typeof db.att !== 'object') db.att = {};
   if(!Array.isArray(db.wages)) db.wages = [];
   if(!Array.isArray(db.pieces)) db.pieces = [];
+  if(!Array.isArray(db.accounts)) db.accounts = [];
+  if(!db.accounts.length && db.profile && db.profile.name){
+    db.accounts.push({id:'acc-' + (db.profile.name || 'user'), name: db.profile.name, trade: canonTrade(db.profile.trade) || 'عام', createdAt: Date.now()});
+  }
   /* ===== تثبيت التخصص على كل حاجة قديمة عشان ماتضيعش ولا تختلط ===== */
   if(db.profile) db.profile.trade = canonTrade(db.profile.trade) || db.profile.trade || '';
   (db.jobs||[]).forEach(function(j){ j.trade = canonTrade(j.trade) || (db.profile && canonTrade(db.profile.trade)) || 'عام'; });
@@ -1337,6 +1341,13 @@ function adminPinSave(pin){ try{ localStorage.setItem(ADMIN_PIN_KEY, adminPinHas
 function adminPinOk(pin){ try{ var v = localStorage.getItem(ADMIN_PIN_KEY); return !!v && v === adminPinHash(pin); }catch(e){ return false; } }
 function isAdmin(){ return !!(LOCK && LOCK.role === ADMIN_ROLE); }
 function adminTrade(){ return (DB && DB.admin && DB.admin.trade) || ''; }
+/* الحسابات: سجل حسابات المهن. الأدمن مش جوه السجل ده — عشان كده مفيش طريق يمسحه. */
+function accountsOf(){ return (DB && Array.isArray(DB.accounts)) ? DB.accounts : []; }
+function tradeStats(trade){
+  var j = (DB.jobs||[]).filter(function(x){ return canonTrade(x.trade) === canonTrade(trade); });
+  var w = (DB.workers||[]).filter(function(x){ return canonTrade(x.trade) === canonTrade(trade); });
+  return {jobs: j.length, workers: w.length};
+}
 
 function utf8Bytes(str){
   var out = [], i, c;
@@ -6993,6 +7004,16 @@ function viewSettings(){
     '<button class="btn sec" onclick="lockApp()">قفل التطبيق</button>' +
     '<div class="muted small" style="margin-top:8px">هيرجع شاشة القفل على طول، وهيتقفل لوحده كل مرة تفتح التطبيق من جديد.</div></div>';
   if(isAdmin()){
+    var accs = accountsOf();
+    html += '<div class="card"><h2>الحسابات</h2>' +
+      '<div class="muted small" style="margin-bottom:8px">كل حساب وتخصصه. حساب الأدمن ثابت ومش بيتشال ولا بيتغيّر اسمه — مش سجل في القايمة دي.</div>' +
+      '<div class="calc"><div>الأدمن: <b>كل المهن</b> — ' + jobCountTxt((DB.jobs||[]).length) + ' · ' + (DB.workers||[]).length + ' عامل</div>' +
+      accs.map(function(a){
+        var st = tradeStats(a.trade);
+        return '<div>' + esc(a.name) + ' — <b>' + esc(a.trade) + '</b> · ' + jobCountTxt(st.jobs) + ' · ' + st.workers + ' عامل</div>';
+      }).join('') +
+      (accs.length ? '' : '<div class="muted small">مفيش حسابات مهن لسه.</div>') +
+      '</div></div>';
     html += '<div class="card" style="border:1px solid #0f6b46"><h2>الأدمن</h2>' +
       '<div class="muted small">إنت داخل كأدمن: بتشوف كل المهن وتتنقل بينها من شريط فوق في الرئيسية. حساب الأدمن مش بيتشال ولا بيتغيّر اسمه، والـPIN هو الطريق الوحيد لفتحه.</div>' +
       '<button class="btn sec" style="margin-top:10px" onclick="changeAdminPin()">غيّر الـPIN</button></div>';
