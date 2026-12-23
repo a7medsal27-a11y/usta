@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.38.0';
+var APP_VERSION = '1.39.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1532,6 +1532,7 @@ function render(){
   else if(parts[0]==='more'){ app.innerHTML = viewMore(); nav.innerHTML = navBar('#/more'); }
   else if(parts[0]==='templates'){ app.innerHTML = viewTemplates(); nav.innerHTML = navBar('#/templates'); }
   else if(parts[0]==='check'){ app.innerHTML = viewCheck(); nav.innerHTML = navBar('#/check'); }
+  else if(parts[0]==='prices'){ app.innerHTML = viewPrices(); nav.innerHTML = navBar('#/more'); }
   else if(parts[0]==='settings'){ app.innerHTML = viewSettings(); nav.innerHTML = navBar('#/settings'); }
   else { app.innerHTML = viewHome(); nav.innerHTML = navBar('#/'); }
   if(nav) nav.style.display = nav.innerHTML ? '' : 'none';
@@ -1604,7 +1605,7 @@ function viewHome(){
       '<div class="muted small">' + (lb
         ? (lbDays <= 0 ? 'النهاردة' : 'من ' + lbDays + ' يوم')
         : 'لسه معملتش نسخة') + '</div></div>' +
-      '<button class="btn sm ' + (lbStale ? '' : 'sec') + '" onclick="exportData()">نسخة دلوقتي</button>' +
+      '<button class="btn sm ' + (lbStale ? '' : 'sec') + '" onclick="exportBackup()">نسخة دلوقتي</button>' +
     '</div>' +
     (lbStale ? '<div class="hint" style="margin-top:8px">بياناتك على التليفون بس — نزّل نسخة واحفظها في مكان تاني.</div>' : '') +
   '</div>';
@@ -1760,6 +1761,7 @@ function viewMore(){
     '<a href="#/templates"><span class="ic">' + ICON.plan + '</span><span>القوالب<small>شغل جاهز تبدأ منه وتغيّر مقاساته</small></span></a>' +
     '<a href="#/workers"><span class="ic">' + ICON.user + '</span><span>العمال والحضور<small>حضور يومي، يوميات، والباقي لكل عامل</small></span></a>' +
     '<a href="#/clients"><span class="ic">' + ICON.user + '</span><span>العملاء<small>كل عميل ومشاريعه والمتبقي عليه</small></span></a>' +
+    '<a href="#/prices"><span class="ic">' + ICON.box + '</span><span>أسعار مهنتي<small>كل سعر كتبته، تعدّله أو تشيله</small></span></a>' +
     '<a href="#/check"><span class="ic">' + ICON.cam + '</span><span>افحص جهازك<small>هل الموبايل بيدعم قياس الكاميرا</small></span></a>' +
     '<a href="#/settings"><span class="ic">' + ICON.gear + '</span><span>الإعدادات والنسخة الاحتياطية<small>بياناتك، الإصدار، تصدير واسترجاع</small></span></a>' +
   '</div>';
@@ -6984,11 +6986,10 @@ function viewSettings(){
     '<button class="btn" type="submit">حفظ</button></form></div>';
 
   html += '<div class="card"><h2>النسخ الاحتياطي</h2>' +
-    '<div class="muted small">نزّل ملف فيه كل شغلك (عملاء، مشاريع، قياسات، دفعات، نوتات، قوالب) واحفظه على تليفونك. لو التطبيق اتحدّث أو الموبايل اتغير، ارجع الملف ده وكل حاجة ترجع.</div>' +
-    '<div class="muted small" style="margin-top:8px;color:#c2410c">صور الشغل (قبل/بعد) مش جوه ملف النسخة الاحتياطية — هي محفوظة على الموبايل بس. قبل ما تغيّر الموبايل، افتح كل مشروع ودوس «حفظ الصور على الموبايل» عشان تبقى معاك.</div>' +
-    '<button class="btn sec" onclick="exportData()">' + ICON.share + ' تصدير كل البيانات</button>' +
+    '<div class="muted small">ملف واحد (ZIP) فيه كل شغلك: المشاريع والقياسات والدفعات والنوتات والقوالب <b>والصور</b>. احفظه على تليفونك أو على درايف. لو الموبايل اتغير، ارجع الملف وكل حاجة ترجع.</div>' +
+    '<button class="btn sec" id="bkbtn" onclick="exportBackup()">' + ICON.share + ' نزّل نسخة (فيها الصور)</button>' +
     '<label class="btn sec" for="importfile" style="text-align:center;display:flex">استرجاع من ملف</label>' +
-    '<input id="importfile" type="file" accept=".json,application/json" style="display:none" onchange="importData(event)"></div>';
+    '<input id="importfile" type="file" accept=".zip,.json,application/zip,application/json" style="display:none" onchange="importBackup(this.files && this.files[0])"></div>';
 
   html += '<div class="card"><h2>القوالب</h2>' +
     '<div class="muted small">' + ((DB.templates||[]).length) + ' قالب محفوظ — شغل جاهز تبدأ منه وتغيّر مقاساته.</div>' +
@@ -7044,71 +7045,317 @@ function saveProfile(e){
   DB.profile = {name:nm, trade:canonTrade(f.trade.value) || 'سباكة', phone:f.phone.value.trim()};
   saveNow(); toast('اتحفظ'); render(); return false;
 }
-function exportData(){
-  var data = JSON.stringify({app:'usta', version:2, exportedAt:new Date().toISOString(), db:DB}, null, 1);
-  var blob = new Blob([data], {type:'application/json'});
+
+
+/* ================= أسعار مهنتي ================= */
+function viewPrices(){
+  var trade = activeTrade();
+  var items = tradeItems(trade);
+  var known = {};
+  items.forEach(function(it){ known[it.k] = it; });
+  var rows = items.map(function(it){
+    return {k: it.k, label: it.label, unit: it.unit, price: priceRemembered(trade, it.k)};
+  });
+  var extra = Object.keys(DB.prices || {}).filter(function(key){
+    return key.indexOf(trade + '|') === 0 && !known[key.slice(trade.length + 1)];
+  }).map(function(key){
+    var k = key.slice(trade.length + 1);
+    return {k: k, label: k, unit: '', price: num(DB.prices[key])};
+  });
+  rows = rows.concat(extra);
+  var priced = rows.filter(function(r){ return r.price != null; });
+  var html = topbar('أسعار مهنتي', trade || '');
+  html += '<div class="card"><div class="muted small">دي الأسعار اللي كتبتها في مهنة <b>' + esc(trade || '—') + '</b>. أي سعر تعدّله هنا بيبدأ بيه أي مشروع جديد في نفس المهنة. سيب الخانة فاضية لو مش عايز سعر محفوظ.</div>' +
+    '<div class="muted small" style="margin-top:6px">محفوظ عندك: <b>' + priced.length + '</b> سعر من ' + rows.length + ' بند.</div></div>';
+  html += '<div class="card"><h2>البنود</h2>' +
+    rows.map(function(r){
+      return '<div class="alucutrow" style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eef1ef">' +
+        '<div style="flex:1;min-width:0"><b style="font-size:13.5px">' + esc(r.label) + '</b>' +
+          (r.unit ? '<div class="muted small">' + esc(r.unit) + '</div>' : '') + '</div>' +
+        '<input type="number" inputmode="decimal" min="0" step="1" style="width:96px;text-align:center" value="' + (r.price == null ? '' : r.price) + '" placeholder="—" onchange="setTradePrice(\'' + esc(r.k) + '\', this.value)">' +
+        '<button class="btn ghost sm" onclick="setTradePrice(\'' + esc(r.k) + '\', \'\')">✕</button>' +
+      '</div>';
+    }).join('') + '</div>';
+  html += '<div class="card"><button class="btn ghost" onclick="clearTradePrices()">امسح كل أسعار المهنة</button></div>';
+  html += '<div style="height:20px"></div>';
+  return html;
+}
+function setTradePrice(k, v){
+  var trade = activeTrade();
+  if(!trade) return;
+  priceRemember(trade, k, v);
+  saveNow();
+  toast(v === '' ? 'السعر اتشال' : 'السعر اتحفظ للمهنة');
+  render();
+}
+function clearTradePrices(){
+  var trade = activeTrade();
+  if(!trade) return;
+  if(!confirm('هتمسح كل أسعار مهنة ' + trade + '؟ المشاريع القديمة مش هتتأثر — بس المشاريع الجديدة هتبدأ من غير سعر.')) return;
+  Object.keys(DB.prices || {}).forEach(function(key){ if(key.indexOf(trade + '|') === 0) delete DB.prices[key]; });
+  saveNow(); toast('اتمسحت'); render();
+}
+
+/* ================= ZIP بسيط (store) للنسخة الاحتياطية ================= */
+var CRC_T = null;
+function crcTable(){
+  if(CRC_T) return CRC_T;
+  CRC_T = new Uint32Array(256);
+  for(var n = 0; n < 256; n++){
+    var c = n;
+    for(var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    CRC_T[n] = c >>> 0;
+  }
+  return CRC_T;
+}
+function crc32(u8){
+  var t = crcTable(), c = 0xFFFFFFFF;
+  for(var i = 0; i < u8.length; i++) c = t[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function zipBuild(files){
+  var parts = [], central = [], offset = 0;
+  var enc = new TextEncoder();
+  var now = new Date();
+  var dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+  var dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  files.forEach(function(f){
+    var nameB = enc.encode(f.name);
+    var data = f.data;
+    var crc = crc32(data);
+    var lh = new Uint8Array(30 + nameB.length);
+    var dv = new DataView(lh.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true);
+    dv.setUint16(6, 0x0800, true);
+    dv.setUint16(8, 0, true);
+    dv.setUint16(10, dosTime, true);
+    dv.setUint16(12, dosDate, true);
+    dv.setUint32(14, crc, true);
+    dv.setUint32(18, data.length, true);
+    dv.setUint32(22, data.length, true);
+    dv.setUint16(26, nameB.length, true);
+    dv.setUint16(28, 0, true);
+    lh.set(nameB, 30);
+    parts.push(lh, data);
+    var cd = new Uint8Array(46 + nameB.length);
+    var cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameB.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cd.set(nameB, 46);
+    central.push(cd);
+    offset += lh.length + data.length;
+  });
+  var cdSize = central.reduce(function(a, c){ return a + c.length; }, 0);
+  var end = new Uint8Array(22);
+  var ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  return new Blob(parts.concat(central, [end]), {type:'application/zip'});
+}
+function zipParse(buf){
+  var u8 = new Uint8Array(buf), dv = new DataView(buf);
+  var eocd = -1;
+  for(var i = u8.length - 22; i >= 0 && i > u8.length - 66000; i--){
+    if(dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd < 0) throw new Error('مش ملف ZIP سليم');
+  var count = dv.getUint16(eocd + 10, true);
+  var cdOff = dv.getUint32(eocd + 16, true);
+  var out = [], p2 = cdOff;
+  for(var n = 0; n < count; n++){
+    if(dv.getUint32(p2, true) !== 0x02014b50) break;
+    var method = dv.getUint16(p2 + 10, true);
+    var csize = dv.getUint32(p2 + 20, true);
+    var nameLen = dv.getUint16(p2 + 28, true);
+    var extraLen = dv.getUint16(p2 + 30, true);
+    var cmtLen = dv.getUint16(p2 + 32, true);
+    var locOff = dv.getUint32(p2 + 42, true);
+    var name = new TextDecoder().decode(u8.subarray(p2 + 46, p2 + 46 + nameLen));
+    var lnameLen = dv.getUint16(locOff + 26, true);
+    var lextraLen = dv.getUint16(locOff + 28, true);
+    var dataStart = locOff + 30 + lnameLen + lextraLen;
+    var data = u8.subarray(dataStart, dataStart + csize);
+    if(method === 8){ throw new Error('الملف مضغوط — اعمله من التطبيق نفسه'); }
+    out.push({name: name, data: data});
+    p2 += 46 + nameLen + extraLen + cmtLen;
+  }
+  return out;
+}
+
+/* ================= النسخة الاحتياطية: ZIP فيه البيانات والصور ================= */
+function allPhotos(){
+  return photoDB().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction(PHOTO_STORE, 'readonly');
+      var rq = tx.objectStore(PHOTO_STORE).getAll();
+      rq.onsuccess = function(){ res(rq.result || []); };
+      rq.onerror = function(){ rej(new Error('getall')); };
+    });
+  });
+}
+function photoMetaIndex(db){
+  var map = {};
+  ((db && db.jobs) || []).forEach(function(j){
+    (((j.photos || {}).items) || []).forEach(function(it){ map[it.id] = {jobId: j.id, kind: it.kind || 'before', ts: it.ts || 0}; });
+  });
+  return map;
+}
+function downloadBlob(blob, name){
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'نسخة-أسطى-' + todayISO() + '.json';
+  a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
-  DB.settings = DB.settings || {}; DB.settings.lastBackup = Date.now(); saveNow();
-  toast('الملف اتنزل');
-  if((location.hash || '#/') === '#/') render();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
 }
-function importData(e){
-  var file = e.target.files && e.target.files[0]; if(!file) return;
-  var fr = new FileReader();
-  fr.onload = function(){
+function exportBackup(){
+  var btn = document.getElementById('bkbtn');
+  if(btn){ btn.disabled = true; btn.textContent = 'بيجهّز الملف…'; }
+  allPhotos().then(function(recs){
+    var files = [];
+    var json = JSON.stringify({app:'usta', version:3, exportedAt:new Date().toISOString(), photos:recs.length, db:DB}, null, 1);
+    files.push({name:'usta.json', data:new TextEncoder().encode(json)});
+    return Promise.all(recs.map(function(r){
+      if(!r || !r.blob) return null;
+      return r.blob.arrayBuffer().then(function(ab){
+        files.push({name:'photos/' + r.id + '.jpg', data:new Uint8Array(ab)});
+      }).catch(function(){});
+    })).then(function(){ return {files:files, count:recs.length}; });
+  }).then(function(res){
+    var blob = zipBuild(res.files);
+    downloadBlob(blob, 'نسخة-أسطى-' + todayISO() + '.zip');
+    DB.settings = DB.settings || {};
+    DB.settings.lastBackup = Date.now();
+    saveNow();
+    toast('النسخة اتنزلت — فيها ' + res.count + ' صورة');
+    render();
+  }).catch(function(e){
+    console.warn('backup', e);
+    toast('مش قادر أجهّز النسخة — جرب تاني');
+  }).then(function(){
+    var b2 = document.getElementById('bkbtn');
+    if(b2){ b2.disabled = false; b2.textContent = 'نزّل نسخة (فيها الصور)'; }
+  });
+}
+
+/* دمج النسخة مع اللي على الموبايل — مفيش مسح */
+function mergeBackup(incoming){
+  var st = {jobs:0, jobsMerged:0, workers:0, payments:0, notes:0, att:0, prices:0, templates:0, photos:0};
+  if(!incoming || typeof incoming !== 'object') return st;
+  DB.jobs = DB.jobs || [];
+  (incoming.jobs || []).forEach(function(inc){
+    var loc = DB.jobs.filter(function(j){ return j.id === inc.id; })[0];
+    if(!loc){ DB.jobs.push(inc); st.jobs++; return; }
+    st.jobsMerged++;
+    ['title','clientName','phone','address','desc','date'].forEach(function(f){
+      if((!loc[f] || loc[f] === '') && inc[f]) loc[f] = inc[f];
+    });
+    if(!(num(loc.price) > 0) && num(inc.price) > 0) loc.price = inc.price;
+    if(!(loc.rooms || []).length && (inc.rooms || []).length) loc.rooms = inc.rooms;
+    if(!(loc.measures || []).length && (inc.measures || []).length) loc.measures = inc.measures;
+    loc.payments = loc.payments || [];
+    (inc.payments || []).forEach(function(p){
+      if(!loc.payments.some(function(x){ return x.id === p.id; })){ loc.payments.push(p); st.payments++; }
+    });
+    loc.notes = loc.notes || [];
+    (inc.notes || []).forEach(function(n){
+      if(!loc.notes.some(function(x){ return x.id === n.id; })){ loc.notes.push(n); st.notes++; }
+    });
+    loc.photos = loc.photos || {items:[]};
+    loc.photos.items = loc.photos.items || [];
+    (((inc.photos || {}).items) || []).forEach(function(it){
+      if(!loc.photos.items.some(function(x){ return x.id === it.id; })) loc.photos.items.push(it);
+    });
+    if(!loc.ws && inc.ws) loc.ws = inc.ws;
+    if(!loc.alu && inc.alu) loc.alu = inc.alu;
+  });
+  DB.workers = DB.workers || [];
+  (incoming.workers || []).forEach(function(w){
+    var loc = DB.workers.filter(function(x){ return x.id === w.id; })[0];
+    if(!loc){ DB.workers.push(w); st.workers++; }
+    else {
+      if(!loc.name && w.name) loc.name = w.name;
+      if(!(num(loc.wage) > 0) && num(w.wage) > 0) loc.wage = w.wage;
+      if(!(num(loc.rate) > 0) && num(w.rate) > 0) loc.rate = w.rate;
+    }
+  });
+  DB.att = DB.att || {};
+  Object.keys(incoming.att || {}).forEach(function(k){
+    if(!DB.att[k]){ DB.att[k] = incoming.att[k]; st.att++; }
+  });
+  DB.prices = DB.prices || {};
+  Object.keys(incoming.prices || {}).forEach(function(k){
+    if(!(k in DB.prices)){ DB.prices[k] = incoming.prices[k]; st.prices++; }
+  });
+  DB.templates = DB.templates || [];
+  (incoming.templates || []).forEach(function(t){
+    if(!DB.templates.some(function(x){ return x.id === t.id; })){ DB.templates.push(t); st.templates++; }
+  });
+  DB.accounts = DB.accounts || [];
+  (incoming.accounts || []).forEach(function(a){
+    if(!DB.accounts.some(function(x){ return x.id === a.id; })) DB.accounts.push(a);
+  });
+  return st;
+}
+function importBackup(file){
+  if(!file) return;
+  var name = String(file.name || '');
+  var reader = new FileReader();
+  reader.onload = function(){
+    var buf = reader.result;
+    var entries;
     try{
-      var obj = JSON.parse(fr.result);
-      var d = obj.db || obj;
-      if(!d || !d.jobs) throw new Error('bad');
-      if(!confirm('هيتم استبدال كل البيانات الحالية. متأكد؟')) return;
-      DB = migrateDB(d);
-      if(!DB.profile) DB.profile = {name:'',trade:'سباكة',phone:''};
-      DB.jobs.forEach(normJob);
-      saveNow(); toast('البيانات اترجعت'); render();
-    }catch(err){ toast('الملف مش صالح'); }
+      if(/\.zip$/i.test(name)) entries = zipParse(buf);
+      else entries = [{name:'usta.json', data:new Uint8Array(buf)}];
+    }catch(e){ toast('مش قادر أقرا الملف: ' + e.message); return; }
+    var dataEntry = entries.filter(function(e){ return /\.json$/i.test(e.name); })[0];
+    if(!dataEntry){ toast('الملف مش فيه بيانات أسطى'); return; }
+    var obj;
+    try{ obj = JSON.parse(new TextDecoder().decode(dataEntry.data)); }
+    catch(e){ toast('ملف البيانات فيه مشكلة'); return; }
+    var d = obj.db || obj;
+    if(!d || !d.jobs){ toast('الملف مش فيه مشاريع'); return; }
+    if(!confirm('هنضيف كل حاجة في الملف دي للي عندك. اللي موجود على الموبايل مش هيتشال.')) return;
+    var st = mergeBackup(d);
+    var meta = photoMetaIndex(d);
+    var photos = entries.filter(function(e){ return /^photos\//.test(e.name); });
+    var done = 0;
+    var chain = Promise.resolve();
+    photos.forEach(function(e){
+      var id = e.name.replace(/^photos\//, '').replace(/\.jpg$/i, '');
+      chain = chain.then(function(){
+        return photoGet(id).then(function(exist){
+          if(exist) return null;
+          var m = meta[id] || {jobId:'', kind:'before', ts:0};
+          return photoPut({id:id, jobId:m.jobId, kind:m.kind, ts:m.ts, blob:new Blob([e.data], {type:'image/jpeg'})}).then(function(){ done++; });
+        }).catch(function(){});
+      });
+    });
+    chain.then(function(){
+      saveNow();
+      toast('اتضاف: ' + st.jobs + ' مشروع، ' + done + ' صورة، ' + st.workers + ' عامل');
+      setTimeout(function(){ location.hash = '#/'; render(); }, 600);
+    });
   };
-  fr.readAsText(file);
-  e.target.value = '';
-}
-function changeAdminPin(){
-  if(!isAdmin()) return;
-  var a = prompt('PIN جديد (٤ أرقام أو أكتر)');
-  if(a === null) return;
-  a = String(a).trim();
-  if(a.length < 4){ toast('الـPIN لازم ٤ أرقام على الأقل'); return; }
-  var b = prompt('تأكيد الـPIN الجديد');
-  if(b === null) return;
-  if(String(b).trim() !== a){ toast('التأكيد مش زي الـPIN'); return; }
-  if(adminPinSave(a)) toast('الـPIN اتغيّر'); else toast('مش قادر أحفظ الـPIN');
-}
-
-/* ===== شريط الأدمن: بيشوف كل المهن ويتنقل بينها ===== */
-function setAdminTrade(t){
-  if(!isAdmin()) return;
-  DB.admin = DB.admin || {};
-  DB.admin.trade = canonTrade(t) || '';
-  saveNow(); render();
-}
-function adminBarHtml(){
-  var cur = adminTrade();
-  var opts = [['','كل المهن']].concat(TRADE_PICK.map(function(t){ return [t, t]; }));
-  return '<div class="card" style="border:1px solid #0f6b46;background:#eef5f1">' +
-    '<div class="row"><b style="color:#0f6b46">وضع الأدمن</b><span class="muted small">بيشوف كل المهن</span></div>' +
-    '<div class="wrap" style="gap:6px;margin-top:8px">' +
-      opts.map(function(o){
-        return '<button class="chip' + (cur === o[0] ? ' green on' : '') + '" onclick="setAdminTrade(\'' + o[0] + '\')">' + o[1] + '</button>';
-      }).join('') +
-    '</div></div>';
-}
-var __viewHomeBase = viewHome;
-viewHome = function(){ var h = __viewHomeBase.apply(null, arguments); return isAdmin() ? adminBarHtml() + h : h; };
-
-function wipeAll(){
-  if(!confirm('هيتم مسح كل المشاريع نهائياً. متأكد؟')) return;
-  DB = freshDB(); saveNow(); go('#/'); toast('اتمسح كله');
+  reader.readAsArrayBuffer(file);
 }
 
 /* ================= التشغيل ================= */
