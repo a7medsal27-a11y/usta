@@ -577,7 +577,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.47.0';
+var APP_VERSION = '1.48.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1345,12 +1345,152 @@ var LOCK = {ok:false, err:'', role:''};
    مفيش أي دالة بتشيله أو بتغيّر اسمه أو بتوقفله الحساب — مفيش حساب يتشال من الأساس.
    الطريق الوحيد للدخول كأدمن هو PIN بيتحفظ كـhash في الجهاز، ومش بيتشال مع مسح بيانات المشاريع. */
 var ADMIN_PIN_KEY = 'usta_admin_pin_v1';
-var ADMIN_SALT = 'usta|pin|v1|';
+var ADMIN_SALT = 'usta|pin|v1|';   /* ملح النسخة القديمة — للترحيل بس، مش بيتحفظ في الجديد */
 var ADMIN_ROLE = 'admin';
-function adminPinHash(pin){ return sha256Hex(ADMIN_SALT + String(pin)); }
-function adminPinSet(){ try{ return !!localStorage.getItem(ADMIN_PIN_KEY); }catch(e){ return false; } }
-function adminPinSave(pin){ try{ localStorage.setItem(ADMIN_PIN_KEY, adminPinHash(pin)); return true; }catch(e){ return false; } }
-function adminPinOk(pin){ try{ var v = localStorage.getItem(ADMIN_PIN_KEY); return !!v && v === adminPinHash(pin); }catch(e){ return false; } }
+
+/* ===== الـPIN: PBKDF2-SHA256 + ملح عشوائي لكل جهاز =====
+   قبل كده كان SHA-256 بملح ثابت (سريع في التخمين). دلوقتي:
+   - ملح عشوائي ١٦ بايت لكل جهاز، بيتحفظ مع البصمة.
+   - PBKDF2-SHA256 بـ210,000 لفة. بنستخدم Web Crypto، ولو مش متاح (ملف محلي مثلاً)
+     بنفس الحساب بالجافاسكريبت — نفس الأرقام، فالبصمة بتتحقق في الحالتين.
+   - السجل المحفوظ: {v:2, kdf, iter, salt, hash, len} جوه نفس مفتاح التخزين.
+   - الـPIN القديم (٦٤ حرف hex) بيفضل شغال زي ما هو، وأول ما يتكتب صح بيتحوّل
+     للنظام الجديد لوحده — يعني اللي عنده PIN قديم مش بيتقفل بره التطبيق. */
+var PIN_MIN = 6, PIN_TRIES = 5, PIN_WAIT_MS = 60000, PIN_ITER = 210000;
+var PIN_FAIL_KEY = 'usta_pin_fail_v1';
+
+function pinB64(u8){ var s = '', i; for(i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
+function pinUnB64(t){ var raw = atob(String(t || '')), u = new Uint8Array(raw.length), i; for(i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i); return u; }
+function pinRand(n){
+  var u = new Uint8Array(n), i, c = (window.crypto || window.msCrypto);
+  if(c && c.getRandomValues){ c.getRandomValues(u); }
+  else { for(i = 0; i < n; i++) u[i] = Math.floor(Math.random() * 256); }
+  return u;
+}
+function pinRr(x, n){ return (x >>> n) | (x << (32 - n)); }
+/* SHA-256 على بايتات خام — للحساب الاحتياطي لما Web Crypto مش موجود */
+var PIN_SHAK = [1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,
+  3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,
+  3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,
+  2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,
+  666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,
+  2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,
+  430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,
+  1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298];
+function pinSha256(u8){
+  var H = [1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225];
+  var l = u8.length, total = (((l + 1 + 8) >> 6) + 1) * 64;
+  var m = new Uint8Array(total), i;
+  m.set(u8); m[l] = 0x80;
+  var bits = l * 8;
+  m[total-1] = bits & 255; m[total-2] = (bits>>>8) & 255; m[total-3] = (bits>>>16) & 255; m[total-4] = (bits>>>24) & 255;
+  var w = new Int32Array(64);
+  for(var off = 0; off < total; off += 64){
+    for(i = 0; i < 16; i++) w[i] = (m[off+i*4]<<24) | (m[off+i*4+1]<<16) | (m[off+i*4+2]<<8) | m[off+i*4+3];
+    for(i = 16; i < 64; i++){
+      var s0 = pinRr(w[i-15],7) ^ pinRr(w[i-15],18) ^ (w[i-15]>>>3);
+      var s1 = pinRr(w[i-2],17) ^ pinRr(w[i-2],19) ^ (w[i-2]>>>10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;
+    }
+    var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for(i = 0; i < 64; i++){
+      var S1 = pinRr(e,6) ^ pinRr(e,11) ^ pinRr(e,25);
+      var ch = (e & f) ^ ((~e) & g);
+      var t1 = (h + S1 + ch + PIN_SHAK[i] + w[i]) | 0;
+      var S0 = pinRr(a,2) ^ pinRr(a,13) ^ pinRr(a,22);
+      var maj = (a & b) ^ (a & c) ^ (b & c);
+      var t2 = (S0 + maj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0;
+    H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
+  }
+  var out = new Uint8Array(32);
+  for(i = 0; i < 8; i++){ out[i*4] = (H[i]>>>24)&255; out[i*4+1] = (H[i]>>>16)&255; out[i*4+2] = (H[i]>>>8)&255; out[i*4+3] = H[i]&255; }
+  return out;
+}
+function pinHmac(key, msg){
+  if(key.length > 64) key = pinSha256(key);
+  var k = new Uint8Array(64); k.set(key);
+  var inner = new Uint8Array(64 + msg.length), outer = new Uint8Array(64 + 32), i;
+  for(i = 0; i < 64; i++){ inner[i] = k[i] ^ 0x36; outer[i] = k[i] ^ 0x5c; }
+  inner.set(msg, 64);
+  outer.set(pinSha256(inner), 64);
+  return pinSha256(outer);
+}
+function pinPbkdf2Js(pin, salt, iter){
+  var pw = new TextEncoder().encode(String(pin));
+  var block = new Uint8Array(salt.length + 4);
+  block.set(salt); block[salt.length + 3] = 1;
+  var u = pinHmac(pw, block), out = new Uint8Array(u), i, j;
+  for(i = 1; i < iter; i++){ u = pinHmac(pw, u); for(j = 0; j < 32; j++) out[j] ^= u[j]; }
+  return out;
+}
+function pinPbkdf2Native(pin, salt, iter){
+  var enc = new TextEncoder();
+  return crypto.subtle.importKey('raw', enc.encode(String(pin)), {name:'PBKDF2'}, false, ['deriveBits'])
+    .then(function(k){ return crypto.subtle.deriveBits({name:'PBKDF2', salt: salt, iterations: iter, hash:'SHA-256'}, k, 256); })
+    .then(function(bits){ return new Uint8Array(bits); });
+}
+function pinKdf(pin, salt, iter){
+  try{
+    if(window.crypto && crypto.subtle && crypto.subtle.importKey && crypto.subtle.deriveBits) return pinPbkdf2Native(pin, salt, iter);
+  }catch(e){}
+  return Promise.resolve(pinPbkdf2Js(pin, salt, iter));
+}
+function pinLegacyHash(salt, pin){ return sha256Hex(salt + String(pin)); }
+function pinRec(key){
+  var raw = null;
+  try{ raw = localStorage.getItem(key); }catch(e){ return null; }
+  if(!raw) return null;
+  if(raw.charAt(0) === '{'){ try{ var o = JSON.parse(raw); if(o && o.v === 2 && o.salt && o.hash) return o; }catch(e){} return null; }
+  if(/^[0-9a-f]{64}$/.test(raw)) return {v:1, legacy:raw};
+  return null;
+}
+function pinSet(key){ return !!pinRec(key); }
+function pinSave(key, pin){
+  var salt = pinRand(16), iter = PIN_ITER;
+  return pinKdf(pinNorm(pin), salt, iter).then(function(u8){
+    var rec = {v:2, kdf:'PBKDF2-SHA256', iter:iter, salt:pinB64(salt), hash:pinB64(u8), len:String(pin).length};
+    try{ localStorage.setItem(key, JSON.stringify(rec)); return true; }catch(e){ return false; }
+  }).catch(function(){ return false; });
+}
+/* بيرجع Promise<boolean>. الـPIN القديم لو طلع صح بيتحوّل للنظام الجديد هنا نفسه. */
+function pinCheck(key, legacySalt, pin){
+  var rec = pinRec(key);
+  if(!rec) return Promise.resolve(false);
+  if(rec.v === 1){
+    /* القديم اتخزن بالأرقام اللي اتكتبت زي ما هي — بنجربها زي ما هي وبعد التحويل */
+    if(pinLegacyHash(legacySalt, pin) !== rec.legacy && pinLegacyHash(legacySalt, pinNorm(pin)) !== rec.legacy) return Promise.resolve(false);
+    return pinSave(key, pin).then(function(){ return true; });
+  }
+  return pinKdf(pinNorm(pin), pinUnB64(rec.salt), num(rec.iter) || PIN_ITER).then(function(u8){
+    return pinB64(u8) === rec.hash;
+  }).catch(function(){ return false; });
+}
+/* التأخير بعد المحاولات الغلط — لكل دور لوحده */
+function pinFailAll(){ try{ return JSON.parse(localStorage.getItem(PIN_FAIL_KEY) || '{}') || {}; }catch(e){ return {}; } }
+function pinFailGet(role){ var o = pinFailAll()[role] || {}; return {n: num(o.n) || 0, until: num(o.until) || 0}; }
+function pinFailSet(role, o){ try{ var all = pinFailAll(); all[role] = o; localStorage.setItem(PIN_FAIL_KEY, JSON.stringify(all)); }catch(e){} }
+function pinWaitLeft(role){ var d = Math.ceil((pinFailGet(role).until - Date.now()) / 1000); return d > 0 ? d : 0; }
+function pinFailHit(role){
+  var o = pinFailGet(role);
+  o.n = (o.n || 0) + 1;
+  if(o.n >= PIN_TRIES){ o.until = Date.now() + PIN_WAIT_MS; o.n = 0; }
+  pinFailSet(role, o);
+  return pinWaitLeft(role);
+}
+function pinFailClear(role){ pinFailSet(role, {n:0, until:0}); }
+/* الأرقام العربية والهندية بتتحول لإنجليزي قبل الحفظ أو المقارنة */
+function pinNorm(pin){
+  return String(pin == null ? '' : pin)
+    .replace(/[\u0660-\u0669]/g, function(d){ return String(d.charCodeAt(0) - 1632); })
+    .replace(/[\u06F0-\u06F9]/g, function(d){ return String(d.charCodeAt(0) - 1776); })
+    .trim();
+}
+function pinOkDigits(pin){ return /^[0-9]{6,}$/.test(pinNorm(pin)); }
+function adminPinSet(){ return pinSet(ADMIN_PIN_KEY); }
+function adminPinSave(pin){ return pinSave(ADMIN_PIN_KEY, pin); }
 function isAdmin(){ return !!(LOCK && LOCK.role === ADMIN_ROLE); }
 
 /* ===== الجلسة: الدخول مرة واحدة =====
@@ -1473,7 +1613,7 @@ function viewLock(){
       '</div>' +
       '<div id="pinbox" style="display:none">' +
         '<form novalidate onsubmit="return openAdmin(event)">' +
-          '<label>' + (pinSet ? 'PIN الأدمن' : 'PIN جديد للأدمن (٤ أرقام أو أكتر)') + '</label>' +
+          '<label>' + (pinSet ? 'PIN الأدمن' : 'PIN جديد للأدمن (٦ أرقام على الأقل)') + '</label>' +
           '<input name="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" style="text-align:center;font-size:20px;letter-spacing:4px">' +
           (!pinSet ? '<label>اكتب نفس الرقم تاني</label><input name="pin2" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" style="text-align:center;font-size:20px;letter-spacing:4px">' : '') +
           '<div id="lockerr" class="ferr" style="display:none;margin-top:8px"></div>' +
@@ -1518,24 +1658,50 @@ function forceUpdate(){
   }catch(e){}
   setTimeout(function(){ location.reload(); }, 400);
 }
-function openAdmin(e){
-  e.preventDefault();
-  var f = e.target, err = document.getElementById('lockerr');
-  var pin = String(f.pin.value || '').trim();
-  function fail(msg){ if(err){ err.style.display='block'; err.textContent = msg; } f.pin.value=''; try{ f.pin.focus(); }catch(x){} return false; }
-  if(pin.length < 4) return fail('الـPIN لازم ٤ أرقام على الأقل.');
-  if(!adminPinSet()){
-    var pin2 = String(f.pin2.value || '').trim();
-    if(!pin2) return fail('اكتب نفس الرقم تاني في الخانة التانية.');
-    if(pin !== pin2) return fail('الرقمين مش زي بعض. جرب تاني.');
-    if(!adminPinSave(pin)) return fail('مش قادر أحفظ الـPIN على الجهاز ده.');
-  } else if(!adminPinOk(pin)) {
-    return fail('الـPIN غلط. جرب تاني.');
-  }
+function enterAsAdmin(){
+  var err = document.getElementById('lockerr');
   if(err){ err.style.display='none'; err.textContent=''; }
   LOCK.ok = true; LOCK.role = ADMIN_ROLE;
   sessionSave(ADMIN_ROLE);
   render();
+}
+function openAdmin(e){
+  e.preventDefault();
+  var f = e.target, err = document.getElementById('lockerr');
+  var btn = f.querySelector('button[type=submit]');
+  var had = adminPinSet();
+  var pin = String(f.pin.value || '').trim();
+  function fail(msg){
+    if(err){ err.style.display='block'; err.textContent = msg; }
+    if(f.pin){ f.pin.value=''; try{ f.pin.focus(); }catch(x){} }
+    if(btn){ btn.disabled = false; btn.textContent = had ? 'فتح كأدمن' : 'احفظ الـPIN وافتح'; }
+    return false;
+  }
+  var wait = pinWaitLeft(ADMIN_ROLE);
+  if(wait > 0) return fail('محاولات كتير غلط — استنى ' + wait + ' ثانية وجرب تاني.');
+  if(!had){
+    if(!pinOkDigits(pin)) return fail('الـPIN الجديد لازم ٦ أرقام على الأقل (أرقام بس).');
+    var pin2 = String(f.pin2.value || '').trim();
+    if(!pin2) return fail('اكتب نفس الرقم تاني في الخانة التانية.');
+    if(pin !== pin2) return fail('الرقمين مش زي بعض. جرب تاني.');
+    if(btn){ btn.disabled = true; btn.textContent = 'بيتحفظ…'; }
+    adminPinSave(pin).then(function(ok){
+      if(!ok) return fail('مش قادر أحفظ الـPIN على الجهاز ده.');
+      pinFailClear(ADMIN_ROLE);
+      enterAsAdmin();
+    });
+    return false;
+  }
+  if(!pin) return fail('اكتب الـPIN الأول.');
+  if(btn){ btn.disabled = true; btn.textContent = 'بيتحقق…'; }
+  pinCheck(ADMIN_PIN_KEY, ADMIN_SALT, pin).then(function(ok){
+    if(!ok){
+      var w = pinFailHit(ADMIN_ROLE);
+      return fail('الـPIN غلط. جرب تاني.' + (w ? ' استنى ' + w + ' ثانية.' : ''));
+    }
+    pinFailClear(ADMIN_ROLE);
+    enterAsAdmin();
+  });
   return false;
 }
 function enterAsUser(){
@@ -5888,14 +6054,18 @@ function compressOne(jobId){
 
 function changeAdminPin(){
   if(!isAdmin()) return;
-  var a = prompt('PIN جديد (٤ أرقام أو أكتر)');
+  var a = prompt('PIN جديد (٦ أرقام على الأقل)');
   if(a === null) return;
   a = String(a).trim();
-  if(a.length < 4){ toast('الـPIN لازم ٤ أرقام على الأقل'); return; }
+  if(!pinOkDigits(a)){ toast('الـPIN لازم ٦ أرقام على الأقل (أرقام بس)'); return; }
   var b = prompt('تأكيد الـPIN الجديد');
   if(b === null) return;
   if(String(b).trim() !== a){ toast('التأكيد مش زي الـPIN'); return; }
-  if(adminPinSave(a)) toast('الـPIN اتغيّر'); else toast('مش قادر أحفظ الـPIN');
+  adminPinSave(a).then(function(ok){
+    if(!ok){ toast('مش قادر أحفظ الـPIN'); return; }
+    sessionSave(ADMIN_ROLE);   /* الجلسة مربوطة بالـPIN — بنجددها عشان ما يطردش نفسه */
+    toast('الـPIN اتغيّر');
+  });
 }
 function wipeAll(){
   askType({title:'مسح كل البيانات', msg:'هيتم مسح كل المشاريع والعمال والحضور والمدفوعات والأسعار والصور من الموبايل. مش هيرجع تاني غير من نسخة احتياطية.', word:'امسح', ok:'امسح كل حاجة', onOk:function(){
@@ -5923,11 +6093,10 @@ viewHome = function(){ var h = __viewHomeBase.apply(null, arguments); return (is
 
 /* ================= PIN اختياري لحساب الصنايعي (مطفي افتراضيًا) ================= */
 var USER_PIN_KEY = 'usta_user_pin_v1';
-function userPinHash(pin){ return sha256Hex('usta|upin|v1|' + String(pin)); }
-function userPinSet(){ try{ return !!localStorage.getItem(USER_PIN_KEY); }catch(e){ return false; } }
-function userPinSave(pin){ try{ localStorage.setItem(USER_PIN_KEY, userPinHash(pin)); return true; }catch(e){ return false; } }
-function userPinOk(pin){ try{ var v = localStorage.getItem(USER_PIN_KEY); return !!v && v === userPinHash(pin); }catch(e){ return false; } }
-function userPinClear(){ try{ localStorage.removeItem(USER_PIN_KEY); return true; }catch(e){ return false; } }
+var USER_SALT = 'usta|upin|v1|';   /* ملح النسخة القديمة — للترحيل بس */
+function userPinSet(){ return pinSet(USER_PIN_KEY); }
+function userPinSave(pin){ return pinSave(USER_PIN_KEY, pin); }
+function userPinClear(){ try{ localStorage.removeItem(USER_PIN_KEY); pinFailClear('user'); return true; }catch(e){ return false; } }
 function userPinSheet(mode){
   var old = document.getElementById('upinsheet');
   if(old) old.remove();
@@ -5939,7 +6108,7 @@ function userPinSheet(mode){
   box.innerHTML = '<div class="panel">' +
     '<h3>' + (changing ? 'غيّر PIN حسابك' : 'حط PIN لحسابك') + '</h3>' +
     '<div class="muted small">الـPIN ده بيقفل حسابك إنت (مش الأدمن). من غير ما تكتبه، اللي شايل الموبايل مفتوح مش هيقدر يفتح التطبيق على بياناتك.</div>' +
-    '<label style="display:block;margin-top:12px">PIN جديد (٤ أرقام أو أكتر)</label>' +
+    '<label style="display:block;margin-top:12px">PIN جديد (٦ أرقام على الأقل)</label>' +
     '<input id="upin1" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" style="width:100%;padding:11px 12px;font-size:20px;letter-spacing:4px;text-align:center;border:1px solid var(--line);border-radius:10px;font-family:inherit">' +
     '<label style="display:block;margin-top:10px">اكتبه تاني</label>' +
     '<input id="upin2" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" style="width:100%;padding:11px 12px;font-size:20px;letter-spacing:4px;text-align:center;border:1px solid var(--line);border-radius:10px;font-family:inherit">' +
@@ -5957,12 +6126,17 @@ function userPinSaveUI(){
   var b = String((document.getElementById('upin2')||{}).value || '').trim();
   var err = document.getElementById('upinerr');
   function fail(m){ if(err){ err.style.display='block'; err.textContent = m; } }
-  if(a.length < 4) return fail('الـPIN لازم ٤ أرقام على الأقل.');
+  if(!pinOkDigits(a)) return fail('الـPIN لازم ٦ أرقام على الأقل (أرقام بس).');
   if(a !== b) return fail('الرقمين مش زي بعض.');
-  if(!userPinSave(a)) return fail('مش قادر أحفظ الـPIN على الجهاز ده.');
-  var sh = document.getElementById('upinsheet'); if(sh) sh.remove();
-  toast('الـPIN اتحفظ — هيتطلب أول مرة تفتح التطبيق، وبعد تسجيل الخروج');
-  render();
+  var sb = document.querySelector('#upinsheet button.btn');
+  if(sb){ sb.disabled = true; sb.textContent = 'بيتحفظ…'; }
+  userPinSave(a).then(function(ok){
+    if(!ok){ if(sb){ sb.disabled = false; sb.textContent = 'احفظ الـPIN'; } return fail('مش قادر أحفظ الـPIN على الجهاز ده.'); }
+    pinFailClear('user');
+    var sh = document.getElementById('upinsheet'); if(sh) sh.remove();
+    toast('الـPIN اتحفظ — هيتطلب أول مرة تفتح التطبيق، وبعد تسجيل الخروج');
+    render();
+  });
 }
 function userPinRemove(){
   if(!confirm('هتشيل الـPIN من حسابك؟ بعد كده أي حد يفتح التطبيق بيشوف كل بياناتك.')) return;
@@ -5973,11 +6147,27 @@ function userPinRemove(){
 function openUserPin(e){
   e.preventDefault();
   var f = e.target, err = document.getElementById('upinerr2');
+  var btn = f.querySelector('button[type=submit]');
   var pin = String(f.upin.value || '').trim();
-  function fail(m){ if(err){ err.style.display='block'; err.textContent = m; } f.upin.value=''; try{ f.upin.focus(); }catch(x){} return false; }
-  if(!userPinOk(pin)) return fail('الـPIN غلط. جرب تاني.');
-  if(err){ err.style.display='none'; err.textContent=''; }
-  enterAsUser();
+  function fail(m){
+    if(err){ err.style.display='block'; err.textContent = m; }
+    f.upin.value=''; try{ f.upin.focus(); }catch(x){}
+    if(btn){ btn.disabled = false; btn.textContent = 'افتح'; }
+    return false;
+  }
+  var wait = pinWaitLeft('user');
+  if(wait > 0) return fail('محاولات كتير غلط — استنى ' + wait + ' ثانية وجرب تاني.');
+  if(!pin) return fail('اكتب الـPIN الأول.');
+  if(btn){ btn.disabled = true; btn.textContent = 'بيتحقق…'; }
+  pinCheck(USER_PIN_KEY, USER_SALT, pin).then(function(ok){
+    if(!ok){
+      var w = pinFailHit('user');
+      return fail('الـPIN غلط. جرب تاني.' + (w ? ' استنى ' + w + ' ثانية.' : ''));
+    }
+    pinFailClear('user');
+    if(err){ err.style.display='none'; err.textContent=''; }
+    enterAsUser();
+  });
   return false;
 }
 
@@ -6577,7 +6767,7 @@ if(document.querySelector('link[rel="manifest"]') && ('serviceWorker' in navigat
 /* تنضيف: أي مفتاح قديم سايبه على الجهاز من نسخة قديمة بيتشال.
    بنسيب مفاتيح التطبيق الحالية بس — بيانات المشاريع والصور في مكانها. */
 try{
-  var keepKeys = {}; keepKeys[KEY]=1; keepKeys[ADMIN_PIN_KEY]=1; keepKeys[SESSION_KEY]=1; keepKeys[USER_PIN_KEY]=1;
+  var keepKeys = {}; keepKeys[KEY]=1; keepKeys[ADMIN_PIN_KEY]=1; keepKeys[SESSION_KEY]=1; keepKeys[USER_PIN_KEY]=1; keepKeys[PIN_FAIL_KEY]=1;
   Object.keys(localStorage).forEach(function(k){
     if(k.indexOf('usta') === 0 && !keepKeys[k]) localStorage.removeItem(k);
   });
