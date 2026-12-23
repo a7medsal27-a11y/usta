@@ -596,7 +596,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.45.0';
+var APP_VERSION = '1.45.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7111,7 +7111,7 @@ function loadPhotoSpace(){
   }).then(function(res){
     var t = res.t;
     var html = '<div style="font-weight:800;font-size:15px">الصور واخدة ' + fmtBytes(t.total) + '</div>' +
-      '<div class="muted small">' + photoCountTxt(t.count) + ' في ' + jobCountTxt(res.jobsN) + '</div>';
+      '<div class="muted small">' + (t.count ? (photoCountTxt(t.count) + ' في ' + jobCountTxt(res.jobsN)) : 'مفيش صور لسه') + '</div>';
     if(res.quotaTxt){
       html += '<div style="height:8px;background:#e9eeeb;border-radius:99px;margin-top:10px;overflow:hidden">' +
         '<div style="height:8px;width:' + Math.max(2, res.pct) + '%;background:' + (res.pct > 80 ? '#c2410c' : '#0f766e') + '"></div></div>' +
