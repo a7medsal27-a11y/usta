@@ -590,7 +590,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.43.3';
+var APP_VERSION = '1.43.4';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7348,6 +7348,7 @@ viewHome = function(){ var h = __viewHomeBase.apply(null, arguments); return (is
 
 /* ================= مبدّل المهنة للأدمن ================= */
 function setAdminTrade(t){
+  if(!isAdmin()) return;
   DB.admin = DB.admin || {};
   DB.admin.trade = t ? canonTrade(t) : '';
   saveNow();
@@ -7361,6 +7362,7 @@ function adminTradeOpts(){
   return opts;
 }
 function openTradeSheet(){
+  if(!isAdmin()) return;
   closeTradeSheet();
   var cur = adminTrade() ? canonTrade(adminTrade()) : '';
   var box = document.createElement('div');
