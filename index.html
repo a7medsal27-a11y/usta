@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.40.0';
+var APP_VERSION = '1.41.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1534,6 +1534,7 @@ function render(){
   else if(parts[0]==='templates'){ app.innerHTML = viewTemplates(); nav.innerHTML = navBar('#/templates'); }
   else if(parts[0]==='check'){ app.innerHTML = viewCheck(); nav.innerHTML = navBar('#/check'); }
   else if(parts[0]==='prices'){ app.innerHTML = viewPrices(); nav.innerHTML = navBar('#/more'); }
+  else if(parts[0]==='labour'){ app.innerHTML = viewLabour(); nav.innerHTML = navBar('#/workers'); }
   else if(parts[0]==='search'){ app.innerHTML = viewSearch(); nav.innerHTML = navBar('#/'); var _sq = document.getElementById('sq'); if(_sq){ try{ _sq.focus(); }catch(e){} } }
   else if(parts[0]==='settings'){ app.innerHTML = viewSettings(); nav.innerHTML = navBar('#/settings'); }
   else { app.innerHTML = viewHome(); nav.innerHTML = navBar('#/'); }
@@ -1764,6 +1765,7 @@ function viewMore(){
   html += '<div class="morelist">' +
     '<a href="#/templates"><span class="ic">' + ICON.plan + '</span><span>القوالب<small>شغل جاهز تبدأ منه وتغيّر مقاساته</small></span></a>' +
     '<a href="#/workers"><span class="ic">' + ICON.user + '</span><span>العمال والحضور<small>حضور يومي، يوميات، والباقي لكل عامل</small></span></a>' +
+    '<a href="#/labour"><span class="ic">' + ICON.doc + '</span><span>كشف العمال بالشهر<small>مستحق كل عامل واتدفع له والباقي</small></span></a>' +
     '<a href="#/clients"><span class="ic">' + ICON.user + '</span><span>العملاء<small>كل عميل ومشاريعه والمتبقي عليه</small></span></a>' +
     '<a href="#/search"><span class="ic">' + ICON.search + '</span><span>بحث<small>مشروع أو عميل بالاسم أو التليفون</small></span></a>' +
     '<a href="#/prices"><span class="ic">' + ICON.box + '</span><span>أسعار مهنتي<small>كل سعر كتبته، تعدّله أو تشيله</small></span></a>' +
@@ -7053,6 +7055,102 @@ function saveProfile(e){
 
 
 
+
+/* ================= كشف حساب العمال بالشهر ================= */
+var LAB_M = '';
+var MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function labMonth(){
+  if(!LAB_M){
+    var d = new Date();
+    LAB_M = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  return LAB_M;
+}
+function labMove(n){
+  var p = labMonth().split('-');
+  var d = new Date(Number(p[0]), Number(p[1]) - 1 + n, 1);
+  LAB_M = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  render();
+}
+function labMonthLabel(m){
+  var p = String(m || labMonth()).split('-');
+  return MONTHS_AR[Number(p[1]) - 1] + ' ' + p[0];
+}
+function labourOf(id, m){
+  m = m || labMonth();
+  var w = workerById(id) || {};
+  var att = DB.att || {}, mine = tradeJobIds(), days = 0, dayRows = [];
+  Object.keys(att).forEach(function(k){
+    var parts = k.split('|');
+    if(parts[1] !== id) return;
+    if(k.indexOf(m + '-') !== 0) return;
+    if(mine.indexOf(att[k].j) < 0) return;
+    var v = attVal(att[k].s);
+    if(!v) return;
+    days += v;
+    dayRows.push({d: k.slice(0, 10), v: v, j: att[k].j});
+  });
+  days = Math.round(days * 100) / 100;
+  var pieces = (DB.pieces || []).filter(function(p){
+    return p.workerId === id && String(p.date || '').indexOf(m + '-') === 0 && mine.indexOf(p.jobId) >= 0;
+  });
+  var qty = Math.round(pieces.reduce(function(s, p){ return s + num(p.qty); }, 0) * 100) / 100;
+  var paid = Math.round((DB.wages || []).filter(function(p){
+    return p.workerId === id && String(p.date || '').indexOf(m + '-') === 0;
+  }).reduce(function(s, p){ return s + num(p.amount); }, 0) * 100) / 100;
+  var piece = workerKind(w) === 'piece';
+  var earned = piece ? Math.round(qty * num(w.rate) * 100) / 100 : Math.round(days * workerWage(w) * 100) / 100;
+  return {days: days, qty: qty, paid: paid, earned: earned, piece: piece, wage: workerWage(w), rate: num(w.rate), dayRows: dayRows, jobs: pieces.length};
+}
+function viewLabour(){
+  var m = labMonth();
+  var list = workersOf();
+  var all = list.map(function(w){
+    var r = labourOf(w.id, m);
+    r.id = w.id; r.name = w.name; r.unit = workerUnit(w);
+    r.dueAll = workerDue(w.id);
+    return r;
+  });
+  var totEarned = all.reduce(function(s, r){ return s + r.earned; }, 0);
+  var totPaid = all.reduce(function(s, r){ return s + r.paid; }, 0);
+  var totAll = all.reduce(function(s, r){ return s + r.dueAll; }, 0);
+  var html = topbar('كشف العمال', labMonthLabel(m));
+  html += '<div class="card" style="padding:12px 14px"><div class="row">' +
+    '<button class="btn sec sm" onclick="labMove(-1)">‹ الشهر اللي فات</button>' +
+    '<b style="font-size:15px">' + esc(labMonthLabel(m)) + '</b>' +
+    '<button class="btn sec sm" onclick="labMove(1)">الشهر اللي جاي ›</button>' +
+    '</div></div>';
+  html += '<div class="card"><h2>إجمالي الشهر</h2><div class="calc">' +
+    '<div>مستحق العمال في الشهر: <b>' + money(totEarned) + '</b></div>' +
+    '<div>اتدفع في الشهر: <b>' + money(totPaid) + '</b></div>' +
+    '<div style="font-size:17px;margin-top:4px">باقي الشهر: <b>' + money(totEarned - totPaid) + '</b></div>' +
+    '<div class="muted small" style="margin-top:6px">إجمالي اللي على الأسطى لكل العمال من الأول: <b>' + money(totAll) + '</b></div>' +
+  '</div></div>';
+  if(!list.length){
+    html += '<div class="card"><div class="empty">مفيش عمال في المهنة دي. ضيفهم من «العمال والحضور».</div></div>';
+  }
+  all.sort(function(a, b){ return b.dueAll - a.dueAll; });
+  html += all.map(function(r){
+    var empty = !(r.days > 0) && !(r.qty > 0) && !(r.paid > 0);
+    return '<div class="card"><div class="row"><div style="flex:1"><b style="font-size:16px">' + esc(r.name) + '</b>' +
+      '<div class="muted small">' + (r.piece ? 'بالقطعة · ' + esc(r.unit) : 'يومية') + '</div></div>' +
+      '<span class="pill ' + (r.dueAll > 0 ? 'late' : (r.dueAll < 0 ? 'paid' : 'open')) + '">' + (r.dueAll > 0 ? 'باقي له ' + money(r.dueAll) : (r.dueAll < 0 ? 'خد زيادة ' + money(-r.dueAll) : 'مسدد')) + '</span></div>' +
+      (empty ? '<div class="muted small" style="margin-top:8px">مفيش حركة في الشهر ده.</div>' :
+        '<div class="calc" style="margin-top:8px">' +
+          (r.piece
+            ? '<div>الكمية: <b>' + wsN(r.qty) + ' ' + esc(r.unit) + '</b> <span class="muted small">= ' + wsN(r.qty) + ' × ' + money(r.rate) + '</span></div>'
+            : '<div>حضر: <b>' + wsN(r.days) + ' يوم</b> <span class="muted small">= ' + wsN(r.days) + ' × ' + money(r.wage) + '</span></div>') +
+          '<div>مستحق الشهر: <b>' + money(r.earned) + '</b></div>' +
+          '<div>اتدفع في الشهر: <b>' + money(r.paid) + '</b></div>' +
+          '<div>باقي الشهر: <b>' + money(r.earned - r.paid) + '</b></div>' +
+        '</div>') +
+      '<button class="btn sec sm" style="margin-top:10px" onclick="go(\'#/worker/' + r.id + '\')">افتح العامل</button>' +
+    '</div>';
+  }).join('');
+  html += '<div style="height:20px"></div>';
+  return html;
+}
+
 /* ================= البحث ================= */
 var SEARCH_Q = '';
 function arNorm(v){
@@ -7096,7 +7194,7 @@ function searchResults(){
       return '<a href="#/job/' + esc(j.id) + '" style="display:block;padding:9px 0;border-bottom:1px solid #eef1ef;text-decoration:none;color:inherit">' +
         '<div class="row"><div style="flex:1;min-width:0"><b style="font-size:15px">' + esc(j.title || 'من غير اسم') + '</b>' +
         '<div class="muted small">' + esc(j.clientName || 'من غير عميل') + (j.phone ? ' · <span class="ltr">' + esc(j.phone) + '</span>' : '') + '</div></div>' +
-        '<span class="pill ' + (due > 0 ? 'late' : (num(j.price) > 0 ? 'paid' : 'open')) + '">' + (due > 0 ? 'عليه ' + money(due) : (num(j.price) > 0 ? 'مسدد' : 'من غير سعر')) + '</span></div></a>';
+        '<span class="pill ' + (due > 0 ? 'late' : (num(j.price) > 0 ? 'paid' : 'open')) + '" style="white-space:nowrap">' + (due > 0 ? 'عليه ' + money(due) : (num(j.price) > 0 ? 'مسدد' : 'من غير سعر')) + '</span></div></a>';
     }).join('') + '</div>';
   }
   if(clients.length){
@@ -10549,6 +10647,7 @@ function viewWorkers(){
   if(!list.length){
     html += '<div class="card"><div class="empty">مفيش عمال لسه. ضيف أول عامل من الفورم اللي فوق.</div></div>';
   } else {
+    html += '<div class="card"><button class="btn sec" onclick="go(\'#/labour\')">' + ICON.doc + ' كشف الشهر لكل عامل</button></div>';
     html += '<div class="card"><h2>الحساب لكل عامل</h2>' +
       list.map(function(w){
         var d = workerDays(w.id), owed = workerOwed(w.id), paid = workerPaid(w.id), due = workerDue(w.id);
