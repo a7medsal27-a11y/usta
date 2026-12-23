@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.35.0';
+var APP_VERSION = '1.35.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -10165,7 +10165,7 @@ function viewWorkers(){
   html += '<div class="card"><h2>ضيف عامل</h2>' +
     '<form novalidate onsubmit="return addWorker(event)">' +
       '<label>الاسم</label><input name="name" required placeholder="مثال: محمد" value="">' +
-      '<label>المهنة</label><select name="trade">' + TRADES.map(function(t){ return '<option value="' + t + '">' + t + '</option>'; }).join('') + '</select>' +
+      '<input type="hidden" name="trade" value="' + esc(activeTrade()) + '">' + '<div class="muted small" style="margin:-6px 0 10px">العامل بيتسجل على مهنتك: ' + esc(activeTrade()) + '</div>' +
       '<label>طريقة الحساب</label><select name="kind" onchange="workerKindUI(this.value)">' +
         '<option value="day">يومية — بعدد الأيام</option>' +
         '<option value="piece">بالمتر / بالقطعة — بالكمية</option>' +
@@ -10216,7 +10216,7 @@ function addWorker(e){
   var name = String(f.name.value || '').trim();
   if(!name) return failForm(f, f.name, 'اكتب اسم العامل');
   var kind = f.kind.value === 'piece' ? 'piece' : 'day';
-  var w = {id: uid(), name: name, trade: f.trade.value, kind: kind, wage: 0, rate: 0, unit: 'م²'};
+  var w = {id: uid(), name: name, trade: activeTrade() || f.trade.value, kind: kind, wage: 0, rate: 0, unit: 'م²'};
   if(kind === 'day'){
     w.wage = f.wage.value.trim() ? readNum(f.wage) : 0;
     if(!(w.wage > 0)) return failForm(f, f.wage, 'اكتب اليومية — لازم تكون أكبر من صفر');
