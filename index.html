@@ -577,7 +577,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.48.1';
+var APP_VERSION = '1.48.2';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -6581,27 +6581,76 @@ function zipParse(buf){
   }
   if(eocd < 0) throw new Error('مش ملف ZIP سليم');
   var count = dv.getUint16(eocd + 10, true);
+  var cdSize = dv.getUint32(eocd + 12, true);
   var cdOff = dv.getUint32(eocd + 16, true);
-  var out = [], p2 = cdOff;
+  if(count > ZIP_MAX_FILES) throw new Error('الملف فيه ' + count + ' ملف — أكبر من المسموح (' + ZIP_MAX_FILES + ')');
+  if(cdOff + cdSize > u8.length) throw new Error('الملف مقطوع — دليل الملفات بره حجم الملف');
+  var out = [], p2 = cdOff, total = 0;
   for(var n = 0; n < count; n++){
-    if(dv.getUint32(p2, true) !== 0x02014b50) break;
+    if(p2 + 46 > u8.length || dv.getUint32(p2, true) !== 0x02014b50) throw new Error('دليل ملفات ZIP تالف');
     var method = dv.getUint16(p2 + 10, true);
+    var crc = dv.getUint32(p2 + 16, true);
     var csize = dv.getUint32(p2 + 20, true);
+    var usize = dv.getUint32(p2 + 24, true);
     var nameLen = dv.getUint16(p2 + 28, true);
     var extraLen = dv.getUint16(p2 + 30, true);
     var cmtLen = dv.getUint16(p2 + 32, true);
     var locOff = dv.getUint32(p2 + 42, true);
     var name = new TextDecoder().decode(u8.subarray(p2 + 46, p2 + 46 + nameLen));
+    if(!name || name.indexOf('..') >= 0 || name.charAt(0) === '/' || name.indexOf('\\') >= 0 || /^[a-zA-Z]:/.test(name)){
+      throw new Error('اسم ملف غريب جوه النسخة: ' + name.slice(0, 40));
+    }
+    if(locOff + 30 > u8.length || dv.getUint32(locOff, true) !== 0x04034b50) throw new Error('رأس ملف ZIP تالف: ' + name.slice(0, 40));
     var lnameLen = dv.getUint16(locOff + 26, true);
     var lextraLen = dv.getUint16(locOff + 28, true);
     var dataStart = locOff + 30 + lnameLen + lextraLen;
+    if(dataStart + csize > u8.length) throw new Error('الملف مقطوع: ' + name.slice(0, 40));
+    if(method !== 0) throw new Error('الملف مضغوط — اعمله من التطبيق نفسه');
+    if(usize !== csize) throw new Error('حجم غير متطابق: ' + name.slice(0, 40));
     var data = u8.subarray(dataStart, dataStart + csize);
-    if(method === 8){ throw new Error('الملف مضغوط — اعمله من التطبيق نفسه'); }
+    if(crc32(data) !== crc) throw new Error('بيانات تالفة (فحص CRC): ' + name.slice(0, 40));
+    total += csize;
+    if(total > ZIP_MAX_BYTES) throw new Error('النسخة أكبر من المسموح');
     out.push({name: name, data: data});
     p2 += 46 + nameLen + extraLen + cmtLen;
   }
   return out;
 }
+/* حدود النسخة: حماية من ملف ضخم أو ملف مفتعل */
+var ZIP_MAX_FILES = 5000, ZIP_MAX_BYTES = 400 * 1024 * 1024, PHOTO_MAX_BYTES = 15 * 1024 * 1024;
+/* فحص محتوى البيانات قبل الدمج: الشكل، الأنواع، والحجم */
+function backupCheckData(obj){
+  var problems = [];
+  if(!obj || typeof obj !== 'object') return {ok: false, problems: ['الملف مش فيه بيانات']};
+  if(obj.app && obj.app !== 'usta') problems.push('الملف مش بتاع أسطى');
+  var d = obj.db || obj;
+  if(!d || typeof d !== 'object' || !Array.isArray(d.jobs)) return {ok: false, problems: ['الملف مش فيه مشاريع']};
+  if(d.jobs.length > 5000) problems.push('عدد المشاريع في الملف أكبر من المسموح');
+  var badJobs = 0, badRooms = 0;
+  d.jobs.forEach(function(j){
+    if(!j || typeof j !== 'object' || typeof j.id !== 'string' || !j.id) { badJobs++; return; }
+    if(j.rooms != null && !Array.isArray(j.rooms)) badRooms++;
+    if(j.rooms) j.rooms.forEach(function(r){ if(!r || typeof r !== 'object' || typeof r.id !== 'string') badRooms++; });
+  });
+  if(badJobs) problems.push(badJobs + ' مشروع في الملف شكله غلط');
+  if(badRooms) problems.push(badRooms + ' أوضة في الملف شكلها غلط');
+  ['workers', 'templates', 'accounts'].forEach(function(k){
+    if(d[k] != null && !Array.isArray(d[k])) problems.push(k + ' في الملف مش قايمة');
+  });
+  if(d.profile != null && (typeof d.profile !== 'object' || Array.isArray(d.profile))) problems.push('بيانات الحساب في الملف شكلها غلط');
+  return {ok: problems.length === 0, db: d, problems: problems};
+}
+/* فحص صورة جوه النسخة: الامتداد والحجم والنوع */
+function backupCheckPhoto(entry){
+  var id = String(entry.name || '').replace(/^photos\//, '').replace(/\.jpg$/i, '');
+  if(!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return {ok: false, id: id, why: 'اسم صورة غريب'};
+  var size = entry.data ? entry.data.length : 0;
+  if(size < 100) return {ok: false, id: id, why: 'صورة فاضية'};
+  if(size > PHOTO_MAX_BYTES) return {ok: false, id: id, why: 'صورة أكبر من المسموح'};
+  if(!(entry.data[0] === 0xFF && entry.data[1] === 0xD8)) return {ok: false, id: id, why: 'مش صورة JPG'};
+  return {ok: true, id: id, size: size};
+}
+
 
 /* ================= النسخة الاحتياطية: ZIP فيه البيانات والصور ================= */
 function allPhotos(){
@@ -6720,6 +6769,7 @@ function mergeBackup(incoming){
 function importBackup(file){
   if(!file) return;
   var name = String(file.name || '');
+  if(file.size > ZIP_MAX_BYTES){ toast('الملف أكبر من المسموح (' + fmtBytes(ZIP_MAX_BYTES) + ')'); return; }
   var reader = new FileReader();
   reader.onload = function(){
     var buf = reader.result;
@@ -6732,28 +6782,34 @@ function importBackup(file){
     if(!dataEntry){ toast('الملف مش فيه بيانات أسطى'); return; }
     var obj;
     try{ obj = JSON.parse(new TextDecoder().decode(dataEntry.data)); }
-    catch(e){ toast('ملف البيانات فيه مشكلة'); return; }
-    var d = obj.db || obj;
-    if(!d || !d.jobs){ toast('الملف مش فيه مشاريع'); return; }
+    catch(e){ toast('ملف البيانات فيه مشكلة — مش JSON سليم'); return; }
+    var chk = backupCheckData(obj);
+    if(!chk.ok){ toast('الملف مش سليم: ' + chk.problems[0]); return; }
+    var d = chk.db;
     if(!confirm('هنضيف كل حاجة في الملف دي للي عندك. اللي موجود على الموبايل مش هيتشال.')) return;
     var st = mergeBackup(d);
     var meta = photoMetaIndex(d);
     var photos = entries.filter(function(e){ return /^photos\//.test(e.name); });
+    var skipped = 0, why = [];
     var done = 0;
     var chain = Promise.resolve();
     photos.forEach(function(e){
-      var id = e.name.replace(/^photos\//, '').replace(/\.jpg$/i, '');
+      var chkP = backupCheckPhoto(e);
+      if(!chkP.ok){ skipped++; if(why.length < 3) why.push(chkP.why); return; }
+      var id = chkP.id;
       chain = chain.then(function(){
         return photoGet(id).then(function(exist){
           if(exist) return null;
           var m = meta[id] || {jobId:'', kind:'before', ts:0};
           return photoPut({id:id, jobId:m.jobId, kind:m.kind, ts:m.ts, blob:new Blob([e.data], {type:'image/jpeg'})}).then(function(){ done++; });
-        }).catch(function(){});
+        }).catch(function(){ skipped++; });
       });
     });
     chain.then(function(){
       saveNow();
-      toast('اتضاف: ' + st.jobs + ' مشروع، ' + done + ' صورة، ' + st.workers + ' عامل');
+      var msg = 'اتضاف: ' + st.jobs + ' مشروع، ' + done + ' صورة، ' + st.workers + ' عامل';
+      if(skipped) msg += ' — ' + skipped + ' صورة مش سليمة اتشالت' + (why.length ? ' (' + why.join('، ') + ')' : '');
+      toast(msg);
       setTimeout(function(){ location.hash = '#/'; render(); }, 600);
     });
   };
