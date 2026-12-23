@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.37.1';
+var APP_VERSION = '1.38.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -9175,7 +9175,7 @@ function wsRoll(m, rollLen){
   var n = wsCeil(mm / L);
   return {n: n, m: mm, len: L, left: Math.round((n*L - mm)*100)/100};
 }
-function wsElecCalc(st, R, A){
+function wsElecCalc(st, R, A, j){
   var lamp = Math.max(0, Math.round(num(st.lamp)));
   var sw   = Math.max(0, Math.round(num(st.switch)));
   var sock = Math.max(0, Math.round(num(st.sock)));
@@ -9185,6 +9185,8 @@ function wsElecCalc(st, R, A){
   var warn = [], rows = [], totals = [];
   var light = lamp + sw, total = light + sock + ac + heat + data;
   if(!(total > 0)) return {rows: [], totals: [], warn: ['اكتب عدد النقاط الأول — الدواير والسلك كله بيتحسب منهم.']};
+  var _nRooms = ((j && j.rooms) || []).length;
+  var _suggNote = _nRooms ? ('النقاط بدأت مقترحة من أوض المشروع (' + wsN(_nRooms) + ' أوضة × ٣ لمبات ومفتاح و٤ برايز) — عدّلها زي ما تحب.') : '';
   if(num(R('perSockCircuit')) > 10) warn.push('دايرة البريزة بحد أقصى ١٠ مخارج — انت كاتب ' + wsN(R('perSockCircuit')) + '. خليها ١٠ أو أقل.');
 
   var p = [];
@@ -9260,7 +9262,7 @@ function wsElecCalc(st, R, A){
   totals.push({k:'labor', label:'مصنعية كهربا (بالنقطة)', qty: total, unit:'نقطة', expr: 'مصنعية ' + total + ' نقطة من ورشة الكهربا'});
 
   var note = 'قاعدة الأمان: تيار الجهاز ≤ القاطع ≤ تحمل السلك. الأرضي مع كل دايرة. قاطع ٣٢ أمبير على سلك ٢٫٥ معناه السلك هيسخن قبل ما القاطع يفصل.';
-  return {rows: rows, totals: totals, warn: warn, note: note};
+  return {rows: rows, totals: totals, warn: warn, note: (_suggNote ? (_suggNote + (note ? ' ' + note : '')) : note)};
 }
 
 /* ---------- سيراميك: كراتين ووزرة وخامات ---------- */
@@ -9756,6 +9758,14 @@ function wsRich(t){
   return esc(t).replace(/&lt;b&gt;/g, '<b>').replace(/&lt;\/b&gt;/g, '</b>');
 }
 /* مساحات المشروع من غير ما نلف على ورشة (عشان ما يحصلش دوران) */
+/* اقتراح نقاط الكهربا من أوض المشروع — ٣ لمبات ومفتاح و٤ برايز لكل أوضة */
+function wsSuggest(j, k, fk){
+  if(k !== 'elec') return null;
+  var n = ((j && j.rooms) || []).length;
+  if(!n) return null;
+  var map = {lamp: n*3, switch: n, sock: n*4, acsock: Math.max(1, Math.round(n/2)), hsock: 1, data: 1};
+  return (map[fk] != null) ? map[fk] : null;
+}
 function wsBaseAreas(j){
   var rooms = (j && j.rooms) || [];
   var floor = unionFloorArea(rooms);
@@ -9782,6 +9792,9 @@ function wsOf(j, k){
       if(!A) A = wsBaseAreas(j);
       var v = num(A[f.from]);
       st[f.k] = v > 0 ? Math.round(v*100)/100 : 0;
+    } else if(wsSuggest(j, k, f.k) != null){
+      st[f.k] = wsSuggest(j, k, f.k);
+      return;   /* الاقتراح بيتحدث مع أوض المشروع لحد ما هو يعدّله بنفسه */
     } else {
       st[f.k] = num(f.def);
     }
