@@ -577,7 +577,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.48.0';
+var APP_VERSION = '1.48.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7091,8 +7091,8 @@ function viewCost(id){
     '<div class="muted small" style="margin-bottom:8px">الصافي من المقاسات، والهالك نسبة زيادة، واللي بتشتريه هو الرقم الكبير. دوس على النسبة تكتب نسبتك.</div>' +
     lines.map(function(l){
       return '<div class="costline">' +
-        '<div class="row"><div style="flex:1"><b>' + l.label + '</b>' +
-          '<div class="muted small">' + l.expr + '</div></div>' +
+        '<div class="row"><div style="flex:1"><b>' + esc(l.label) + '</b>' +
+          '<div class="muted small">' + esc(l.expr) + '</div></div>' +
           '<div class="money">' + money(l.total) + '</div></div>' +
         '<div class="wastebar">' +
           '<span class="wnet">صافي <b>' + wsUnitTxt(l.qty, l.unit) + '</b></span>' +
@@ -8276,10 +8276,10 @@ function viewAlu(id){
   } else {
     html += '<div class="alucut">' + m.rows.map(function(r){
         return '<div class="alucutrow">' +
-          '<div class="alucuthead"><b>' + r.name + '</b>' +
+          '<div class="alucuthead"><b>' + esc(r.name) + '</b>' +
             '<span class="alucutlen">' + aluNum(r.len) + ' سم</span>' +
             '<span class="alucutqty">× ' + r.qty + '</span></div>' +
-          '<div class="muted small">' + r.expr + '</div>' +
+          '<div class="muted small">' + esc(r.expr) + '</div>' +
         '</div>';
       }).join('') + '</div>' +
       '<div class="alutotal"><span>إجمالي القطاعات</span><b>' + aluM2(m.aluM) + ' م</b></div>' +
@@ -9976,7 +9976,7 @@ function viewWorker(id){
   var d = workerDays(id), owed = workerOwed(id), paid = workerPaid(id), due = workerDue(id);
   var piece = workerKind(w) === 'piece';
   var qty = piece ? pieceQty(id) : 0;
-  var html = topbar(esc(w.name), (w.trade || '') + (piece ? ' · بالكمية' : ' · باليومية'), true);
+  var html = topbar(w.name, (w.trade || '') + (piece ? ' · بالكمية' : ' · باليومية'), true);
   html += '<div class="card"><h2>الحساب</h2>' +
     '<div class="calc">' +
       (piece
