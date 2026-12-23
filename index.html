@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.36.0';
+var APP_VERSION = '1.36.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1337,6 +1337,10 @@ function adminPinSave(pin){ try{ localStorage.setItem(ADMIN_PIN_KEY, adminPinHas
 function adminPinOk(pin){ try{ var v = localStorage.getItem(ADMIN_PIN_KEY); return !!v && v === adminPinHash(pin); }catch(e){ return false; } }
 function isAdmin(){ return !!(LOCK && LOCK.role === ADMIN_ROLE); }
 function adminTrade(){ return (DB && DB.admin && DB.admin.trade) || ''; }
+function tradeLabel(){
+  if(isAdmin()) return adminTrade() ? canonTrade(adminTrade()) : 'كل المهن';
+  return canonTrade(DB && DB.profile && DB.profile.trade) || '';
+}
 /* الحسابات: سجل حسابات المهن. الأدمن مش جوه السجل ده — عشان كده مفيش طريق يمسحه. */
 function workerCountTxt(n){
   n = Math.round(num(n) || 0);
@@ -1580,7 +1584,7 @@ function viewHome(){
   var html = '<div class="hero">' +
       '<div class="avatar" id="heroavatar">' + ICON.user + '</div>' +
       '<div class="who"><div class="ttl">تطبيق الصنايعية</div>' +
-        '<div class="sub">' + (p.name ? 'الأسطى ' + esc(p.name) : 'أسطى') + (p.trade ? ' · ' + esc(p.trade) : '') + '</div></div>' +
+        '<div class="sub">' + (p.name ? 'الأسطى ' + esc(p.name) : 'أسطى') + (tradeLabel() ? ' · ' + esc(tradeLabel()) : '') + '</div></div>' +
       (navigator.onLine ? '<span class="offline offinfo">بيشتغل من غير نت</span>'
                         : '<span class="offline"><i></i>أوفلاين</span>') +
     '</div>';
@@ -1635,7 +1639,7 @@ function viewHome(){
       '</div>' +
       '<div class="money-line">' +
         '<span>المدفوع: <b>' + money(pd) + '</b></span>' +
-        '<span>المتبقي: <b>' + (pr>0 ? money(due) : '—') + '</b></span>' +
+        '<span>المتبقي: <b>' + money(due) + '</b></span>' +
       '</div>' +
       '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="jobact">' +
@@ -1751,7 +1755,7 @@ function viewReports(){
 /* ================= المزيد ================= */
 function viewMore(){
   var p = DB.profile || {};
-  var html = topbar('المزيد', (p.name || 'أسطى') + (p.trade ? ' · ' + p.trade : ''));
+  var html = topbar('المزيد', (p.name || 'أسطى') + (tradeLabel() ? ' · ' + tradeLabel() : ''));
   html += '<div class="morelist">' +
     '<a href="#/templates"><span class="ic">' + ICON.plan + '</span><span>القوالب<small>شغل جاهز تبدأ منه وتغيّر مقاساته</small></span></a>' +
     '<a href="#/workers"><span class="ic">' + ICON.user + '</span><span>العمال والحضور<small>حضور يومي، يوميات، والباقي لكل عامل</small></span></a>' +
@@ -1885,7 +1889,7 @@ function viewJob(id){
   var html = topbar('تفاصيل مشروع: ' + (j.clientName || j.title || ''), j.title || '', true);
 
   html += '<div class="mstrip">' +
-      '<span>المتبقي: <b>' + (price>0 ? money(due) : '—') + '</b></span>' +
+      '<span>المتبقي: <b>' + money(due) + '</b></span>' +
       '<span>المدفوع: <b>' + money(paid) + '</b></span>' +
     '</div>';
 
@@ -6970,11 +6974,13 @@ function viewSettings(){
   var html = topbar('الإعدادات', 'بياناتك محفوظة على الموبايل');
   html += '<div class="card"><h2>بياناتك</h2><form novalidate onsubmit="return saveProfile(event)">' +
     '<label>الاسم</label><input name="name" value="' + esc(p.name) + '" placeholder="اسمك">' +
-    '<label>المهنة</label><select name="trade">' +
-      TRADES.map(function(t){
-        return '<option value="' + t + '"' + (p.trade===t?' selected':'') + '>' + t + '</option>'; }).join('') +
-    '</select>' +
-    '<div class="muted small" style="margin:-6px 0 10px">كل مهنة عالم لوحدها: مشاريعها وأسعارها وتقاريرها وورشتها. العمال وسجل الحضور والمدفوعات بتوع المهنة دي بس — كل مهنة ليها عمالها وسجلها لوحدها. لو غيّرت المهنة، بيانات كل مهنة بتفضل محفوظة.</div>' +
+    '<label>الاسم</label><input name="name" value="' + esc(p.name) + '" placeholder="اسمك">' +
+    (isAdmin()
+      ? '<label>المهنة</label><div class="muted" style="margin:-4px 0 10px">إنت داخل كأدمن — بتنقل بين المهن من الشريط اللي فوق في الرئيسية.</div>'
+      : '<label>المهنة</label><select name="trade">' +
+        TRADES.map(function(t){ return '<option value="' + t + '"' + (p.trade===t?' selected':'') + '>' + t + '</option>'; }).join('') +
+        '</select>' +
+        '<div class="muted small" style="margin:-6px 0 10px">كل مهنة عالم لوحدها: مشاريعها وأسعارها وتقاريرها وورشتها. العمال وسجل الحضور والمدفوعات بتوع المهنة دي بس. لو غيّرت المهنة، بيانات كل مهنة بتفضل محفوظة.</div>') +
     '<label>التليفون</label><input name="phone" type="tel" inputmode="tel" value="' + esc(p.phone) + '" placeholder="01xxxxxxxxx">' +
     '<button class="btn" type="submit">حفظ</button></form></div>';
 
@@ -10535,7 +10541,7 @@ function viewReport(jobId){
     (d.price > 0 ? '<div class="tot grand"><span>المتبقي</span><b>' + money(d.due) + '</b></div>' : '') +
     '<div class="divider"></div>' +
     '<div class="k">' + d.notes + ' نوتة · ' + d.symbols + ' رمز على المخطط</div>' +
-    '<div class="k" style="margin-top:10px">' + esc(d.owner) + (d.ownerPhone ? ' · ' + esc(d.ownerPhone) : '') + ' — ' + fmtDate(todayISO()) + '</div>' +
+    '<div class="k" style="margin-top:10px">' + esc(d.owner) + (tradeLabel() ? ' · ' + esc(tradeLabel()) : '') + (d.ownerPhone ? ' · ' + esc(d.ownerPhone) : '') + ' — ' + fmtDate(todayISO()) + '</div>' +
   '</div>';
   afterRender = function(){ fillReportPhotos(j.id); };
   return html;
