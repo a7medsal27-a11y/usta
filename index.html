@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.42.1';
+var APP_VERSION = '1.42.2';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7070,15 +7070,18 @@ function photoCap(j){
   var c = num((j && j.photos && j.photos.cap));
   return c > 0 ? c : PHOTO_MAX;
 }
-function photoBytesAll(){
+function photoBytesAll(ids){
   return allPhotos().then(function(recs){
-    var total = 0, byJob = {};
+    var allow = null;
+    if(ids){ allow = {}; ids.forEach(function(i){ allow[i] = 1; }); }
+    var total = 0, byJob = {}, count = 0;
     recs.forEach(function(r){
+      if(allow && !allow[r.jobId]) return;
       var sz = (r.blob && r.blob.size) || 0;
-      total += sz;
+      total += sz; count++;
       byJob[r.jobId] = (byJob[r.jobId] || 0) + sz;
     });
-    return {total: total, byJob: byJob, count: recs.length};
+    return {total: total, byJob: byJob, count: count};
   });
 }
 function compressBlob(blob, edge, q){
@@ -7176,22 +7179,23 @@ var PH_SPACE = null;
 function loadPhotoSpace(){
   var el = document.getElementById('phspace');
   if(!el) return;
-  photoBytesAll().then(function(t){
-    var jobs = jobsOf().filter(function(j){ return photoCount(j) > 0; });
+  var mine = tradeJobIds();
+  var jobsN = jobsOf().filter(function(j){ return photoCount(j) > 0; }).length;
+  photoBytesAll(mine).then(function(t){
     var pct = 0, usageTxt = '', quotaTxt = '';
     if(navigator.storage && navigator.storage.estimate){
       return navigator.storage.estimate().then(function(est){
         var usage = num(est.usage), quota = num(est.quota);
         pct = quota ? Math.min(100, Math.round(usage / quota * 100)) : 0;
         usageTxt = fmtBytes(usage); quotaTxt = fmtBytes(quota);
-        return {t: t, pct: pct, usageTxt: usageTxt, quotaTxt: quotaTxt};
+        return {t: t, pct: pct, usageTxt: usageTxt, quotaTxt: quotaTxt, jobsN: jobsN};
       });
     }
-    return {t: t, pct: 0, usageTxt: '', quotaTxt: ''};
+    return {t: t, pct: 0, usageTxt: '', quotaTxt: '', jobsN: jobsN};
   }).then(function(res){
     var t = res.t;
     var html = '<div style="font-weight:800;font-size:15px">الصور واخدة ' + fmtBytes(t.total) + '</div>' +
-      '<div class="muted small">' + t.count + ' صورة في ' + jobs.length + ' مشروع</div>';
+      '<div class="muted small">' + t.count + ' صورة في ' + res.jobsN + ' مشروع</div>';
     if(res.quotaTxt){
       html += '<div style="height:8px;background:#e9eeeb;border-radius:99px;margin-top:10px;overflow:hidden">' +
         '<div style="height:8px;width:' + Math.max(2, res.pct) + '%;background:' + (res.pct > 80 ? '#c2410c' : '#0f766e') + '"></div></div>' +
@@ -7218,7 +7222,7 @@ function viewPhotos(){
 function loadPhotoJobs(){
   var box = document.getElementById('phjobs');
   if(!box) return;
-  photoBytesAll().then(function(t){
+  photoBytesAll(tradeJobIds()).then(function(t){
     var jobs = jobsOf().filter(function(j){ return photoCount(j) > 0; });
     if(!jobs.length){ box.innerHTML = '<div class="muted small">مفيش صور</div>'; return; }
     box.innerHTML = jobs.map(function(j){
