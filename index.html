@@ -151,6 +151,10 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 .navfab{position:absolute;left:50%;top:-22px;transform:translateX(-50%);width:58px;height:58px;border-radius:50%;
   background:var(--brand);color:#fff;border:4px solid #fff;display:flex;align-items:center;justify-content:center;
   box-shadow:0 6px 16px rgba(15,118,110,.4);text-decoration:none}
+.admchip{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:999px;padding:6px 10px;
+  font-size:11.5px;font-weight:700;font-family:inherit;display:inline-flex;align-items:center;gap:4px;max-width:38vw;cursor:pointer}
+.admchip b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px}
+.admchip .car{font-size:9px;opacity:.85}
 .admtrade{position:fixed;bottom:92px;right:14px;z-index:36;display:flex;align-items:center;gap:6px;
   background:#0b3d36;color:#fff;border:0;border-radius:999px;padding:9px 13px;font-size:13px;font-weight:700;
   box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:pointer;max-width:62vw;font-family:inherit}
@@ -586,7 +590,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.43.0';
+var APP_VERSION = '1.43.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1325,7 +1329,9 @@ function back(){
 function topbar(title, sub, withBack){
   return '<div class="topbar">' +
     (withBack ? '<button class="iconbtn" onclick="back()" aria-label="رجوع">' + ICON.back + '</button>' : '') +
-    '<h1>' + esc(title) + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '</h1></div>';
+    '<h1>' + esc(title) + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '</h1>' +
+    (isAdmin() && LOCK.ok ? '<button class="admchip" onclick="openTradeSheet()" aria-label="غيّر المهنة"><b>' + esc(tradeLabel() || 'كل المهن') + '</b><span class="car">▾</span></button>' : '') +
+    '</div>';
 }
 function navBar(active){
   var items=[['#/','الرئيسية',ICON.home],['#/clients','العملاء',ICON.user],
@@ -7353,7 +7359,8 @@ function adminTradePill(){
     return;
   }
   var h = location.hash || '';
-  var hide = /view3d|#\/alu|#\/photo|#\/land/.test(h);
+  var hasChip = !!document.querySelector('#app .admchip');
+  var hide = hasChip || /view3d|#\/alu|#\/photo|#\/land/.test(h);
   if(!el){
     el = document.createElement('button');
     el.id = 'admtrade';
