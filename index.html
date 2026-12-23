@@ -151,6 +151,20 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 .navfab{position:absolute;left:50%;top:-22px;transform:translateX(-50%);width:58px;height:58px;border-radius:50%;
   background:var(--brand);color:#fff;border:4px solid #fff;display:flex;align-items:center;justify-content:center;
   box-shadow:0 6px 16px rgba(15,118,110,.4);text-decoration:none}
+.admtrade{position:fixed;bottom:92px;right:14px;z-index:36;display:flex;align-items:center;gap:6px;
+  background:#0b3d36;color:#fff;border:0;border-radius:999px;padding:9px 13px;font-size:13px;font-weight:700;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:pointer;max-width:62vw;font-family:inherit}
+.admtrade .lbl{opacity:.75;font-weight:400}
+.admtrade .car{font-size:11px;opacity:.8}
+.admtrade b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tsheet{position:fixed;inset:0;z-index:160;background:rgba(6,20,18,.55);display:flex;align-items:flex-end;justify-content:center}
+.tsheet .panel{background:#fff;width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px 14px 22px;max-height:82vh;overflow:auto}
+.tsheet h3{margin:0 0 4px;font-size:17px}
+.tsheet .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.tsheet .opt{border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 8px;font-size:14px;font-weight:700;
+  color:#243b36;font-family:inherit;cursor:pointer;text-align:center;line-height:1.35}
+.tsheet .opt.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.tsheet .opt.all{grid-column:1 / -1}
 .fab{position:fixed;bottom:86px;left:16px;z-index:35;width:60px;height:60px;border-radius:50%;
   background:var(--brand);color:#fff;border:0;font-size:32px;line-height:1;cursor:pointer;
   box-shadow:0 4px 12px rgba(0,0,0,.25)}
@@ -572,7 +586,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.42.4';
+var APP_VERSION = '1.43.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1539,6 +1553,7 @@ function render(){
   else if(parts[0]==='search'){ app.innerHTML = viewSearch(); nav.innerHTML = navBar('#/'); var _sq = document.getElementById('sq'); if(_sq){ try{ _sq.focus(); }catch(e){} } }
   else if(parts[0]==='settings'){ app.innerHTML = viewSettings(); nav.innerHTML = navBar('#/settings'); }
   else { app.innerHTML = viewHome(); nav.innerHTML = navBar('#/'); }
+  adminTradePill();
   if(nav) nav.style.display = nav.innerHTML ? '' : 'none';
   window.scrollTo(0,0);
   if(typeof afterRender==='function'){ var f=afterRender; afterRender=null; f(); }
@@ -1763,6 +1778,12 @@ function viewReports(){
 function viewMore(){
   var p = DB.profile || {};
   var html = topbar('المزيد', (p.name || 'أسطى') + (tradeLabel() ? ' · ' + tradeLabel() : ''));
+  if(isAdmin()){
+    html += '<div class="card"><h2>المهنة اللي شغال عليها</h2>' +
+      '<div class="row"><div style="flex:1"><b style="font-size:16px">' + esc(tradeLabel() || 'كل المهن') + '</b>' +
+      '<div class="muted small">كل مهنة لوحدها: مشاريعها وعمالها وأسعارها وتقاريرها.</div></div></div>' +
+      '<button class="btn sec" style="margin-top:10px" onclick="openTradeSheet()">غيّر المهنة</button></div>';
+  }
   html += '<div class="morelist">' +
     '<a href="#/templates"><span class="ic">' + ICON.plan + '</span><span>القوالب<small>شغل جاهز تبدأ منه وتغيّر مقاساته</small></span></a>' +
     '<a href="#/workers"><span class="ic">' + ICON.user + '</span><span>العمال والحضور<small>حضور يومي، يوميات، والباقي لكل عامل</small></span></a>' +
@@ -7038,7 +7059,7 @@ function viewSettings(){
       (accs.length ? '' : '<div class="muted small">مفيش حسابات مهن لسه.</div>') +
       '</div></div>';
     html += '<div class="card" style="border:1px solid #0f6b46"><h2>الأدمن</h2>' +
-      '<div class="muted small">إنت داخل كأدمن: بتشوف كل المهن وتتنقل بينها من شريط فوق في الرئيسية. حساب الأدمن مش بيتشال ولا بيتغيّر اسمه، والـPIN هو الطريق الوحيد لفتحه.</div>' +
+      '<div class="muted small">إنت داخل كأدمن: بتشوف كل المهن. فيه زرار «المهنة» تحت على اليمين في كل شاشة — دوس عليه واختار المهنة اللي عايزها (أو «كل المهن»)، وكذلك من «المزيد». حساب الأدمن مش بيتشال ولا بيتغيّر اسمه، والـPIN هو الطريق الوحيد لفتحه.</div>' +
       '<button class="btn sec" style="margin-top:10px" onclick="changeAdminPin()">غيّر الـPIN</button></div>';
   }
   html += '<div class="card"><h2>مسح</h2><button class="btn danger" onclick="wipeAll()">مسح كل البيانات</button></div>';
@@ -7284,6 +7305,65 @@ function compressOne(jobId){
     toast(r.n ? ('اتضغطت ' + r.n + ' صورة واتوفّر ' + fmtBytes(r.saved)) : 'الصور أصغر من كده خلاص');
     loadPhotoSpace(); loadPhotoJobs();
   });
+}
+
+
+/* ================= مبدّل المهنة للأدمن ================= */
+function setAdminTrade(t){
+  DB.admin = DB.admin || {};
+  DB.admin.trade = t ? canonTrade(t) : '';
+  saveNow();
+  closeTradeSheet();
+  toast(t ? ('بقيت في ' + t) : 'بقيت في كل المهن');
+  if((location.hash || '#/') === '#/'){ render(); } else { go('#/'); }
+}
+function adminTradeOpts(){
+  var opts = [{t: '', label: 'كل المهن'}];
+  TRADES.forEach(function(t){ opts.push({t: t, label: t}); });
+  return opts;
+}
+function openTradeSheet(){
+  closeTradeSheet();
+  var cur = adminTrade() ? canonTrade(adminTrade()) : '';
+  var box = document.createElement('div');
+  box.className = 'tsheet';
+  box.id = 'tsheet';
+  box.onclick = function(e){ if(e.target === box) closeTradeSheet(); };
+  box.innerHTML = '<div class="panel">' +
+    '<h3>إنت شغال في أي مهنة؟</h3>' +
+    '<div class="muted small">اختار مهنة وهتشوف مشاريعها وعمالها وأسعارها وتقاريرها هي بس.</div>' +
+    '<div class="opts">' +
+      adminTradeOpts().map(function(o){
+        var on = (o.t ? canonTrade(o.t) : '') === cur;
+        return '<button class="opt' + (o.t ? '' : ' all') + (on ? ' on' : '') + '" onclick="setAdminTrade(\'' + esc(o.t) + '\')">' + esc(o.label) + '</button>';
+      }).join('') +
+    '</div>' +
+    '<button class="btn sec" style="margin-top:14px" onclick="closeTradeSheet()">إلغاء</button>' +
+  '</div>';
+  document.body.appendChild(box);
+}
+function closeTradeSheet(){
+  var b = document.getElementById('tsheet');
+  if(b) b.remove();
+}
+function adminTradePill(){
+  var el = document.getElementById('admtrade');
+  if(!isAdmin() || !LOCK.ok){
+    if(el) el.remove();
+    return;
+  }
+  var h = location.hash || '';
+  var hide = /view3d|#\/alu|#\/photo|#\/land/.test(h);
+  if(!el){
+    el = document.createElement('button');
+    el.id = 'admtrade';
+    el.className = 'admtrade';
+    el.type = 'button';
+    el.onclick = openTradeSheet;
+    document.body.appendChild(el);
+  }
+  el.style.display = hide ? 'none' : 'flex';
+  el.innerHTML = '<span class="lbl">المهنة</span><b>' + esc(tradeLabel() || 'كل المهن') + '</b><span class="car">▾</span>';
 }
 
 /* ================= كشف حساب العمال بالشهر ================= */
