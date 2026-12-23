@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.35.1';
+var APP_VERSION = '1.36.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1412,17 +1412,42 @@ function viewLock(){
   return '<div class="welcome">' +
     '<div class="logo"><img id="locklogo" alt="أسطى"></div>' +
     '<h1>أسطى</h1>' +
-    '<p>' + (pinSet ? 'التطبيق مقفول. افتح بالـPIN بتاع الأدمن، أو كمّل كصنايعي.' : 'أول مرة: اعمل PIN للأدمن، وبعدها التطبيق بيفتح بيه.') + '</p>' +
-    '<form novalidate onsubmit="return openAdmin(event)" style="width:100%;max-width:420px;text-align:right">' +
-      '<label>' + (pinSet ? 'PIN الأدمن' : 'PIN جديد للأدمن (٤ أرقام أو أكتر)') + '</label>' +
-      '<input name="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">' +
-      (!pinSet ? '<label>تأكيد الـPIN</label><input name="pin2" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">' : '') +
-      '<div id="lockerr" class="ferr" style="display:none;margin-top:8px"></div>' +
-      '<button class="btn" type="submit" style="margin-top:12px">' + (pinSet ? 'فتح كأدمن' : 'احفظ الـPIN وافتح كأدمن') + '</button>' +
-    '</form>' +
-    '<button class="btn ghost" type="button" style="margin-top:10px;max-width:420px;width:100%" onclick="enterAsUser()">متابعة كصنايعي</button>' +
-    '<div class="muted small" style="margin-top:16px;max-width:360px">الأدمن بيشوف كل المهن ويتنقل بينها من غير ما يغيّر الحساب. الـPIN بيتحفظ مشفّر على الجهاز، ومسح بيانات المشاريع مش بيمسحه.</div>' +
+    '<p>مين اللي بيفتح التطبيق؟</p>' +
+    '<div style="width:100%;max-width:420px;text-align:right">' +
+      '<div class="card" style="margin-bottom:10px">' +
+        '<div class="row"><b>أنا الأدمن</b><span class="muted small">' + (pinSet ? 'بيدخل بالـPIN' : 'أول مرة: هتعمل PIN') + '</span></div>' +
+        '<div class="muted small" style="margin:6px 0 10px">مفيش اسم مستخدم. الأدمن بيدخل بالـPIN بس' + (pinSet ? ' اللي عملته أول مرة.' : '، وهتعمله دلوقتي في الخطوة اللي جاية.') + '</div>' +
+        '<button class="btn" type="button" onclick="showPinBox()">' + (pinSet ? 'اكتب الـPIN وافتح' : 'اعمل PIN وافتح كأدمن') + '</button>' +
+      '</div>' +
+      '<div id="pinbox" style="display:none">' +
+        '<form novalidate onsubmit="return openAdmin(event)">' +
+          '<label>' + (pinSet ? 'PIN الأدمن' : 'PIN جديد للأدمن (٤ أرقام أو أكتر)') + '</label>' +
+          '<input name="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" style="text-align:center;font-size:20px;letter-spacing:4px">' +
+          (!pinSet ? '<label>اكتب نفس الرقم تاني</label><input name="pin2" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" style="text-align:center;font-size:20px;letter-spacing:4px">' : '') +
+          '<div id="lockerr" class="ferr" style="display:none;margin-top:8px"></div>' +
+          '<button class="btn" type="submit" style="margin-top:12px">' + (pinSet ? 'فتح كأدمن' : 'احفظ الـPIN وافتح') + '</button>' +
+        '</form>' +
+      '</div>' +
+      '<button class="btn ghost" type="button" style="width:100%" onclick="enterAsUser()">أنا صنايعي — متابعة</button>' +
+      '<div class="muted small" style="margin-top:14px;text-align:center">الإصدار <span class="ltr">v' + APP_VERSION + '</span> · <a href="#" onclick="forceUpdate();return false">حدّث التطبيق</a></div>' +
+    '</div>' +
   '</div>';
+}
+function showPinBox(){
+  var b = document.getElementById('pinbox');
+  if(!b) return;
+  b.style.display = 'block';
+  var inp = b.querySelector('input[name=pin]');
+  if(inp){ try{ inp.focus(); }catch(e){} }
+}
+function forceUpdate(){
+  try{
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); });
+    }
+    if(window.caches && caches.keys){ caches.keys().then(function(ks){ ks.forEach(function(k){ caches.delete(k); }); }); }
+  }catch(e){}
+  setTimeout(function(){ location.reload(); }, 400);
 }
 function openAdmin(e){
   e.preventDefault();
@@ -1432,7 +1457,8 @@ function openAdmin(e){
   if(pin.length < 4) return fail('الـPIN لازم ٤ أرقام على الأقل.');
   if(!adminPinSet()){
     var pin2 = String(f.pin2.value || '').trim();
-    if(pin !== pin2) return fail('الـPIN والتأكيد مش زي بعض.');
+    if(!pin2) return fail('اكتب نفس الرقم تاني في الخانة التانية.');
+    if(pin !== pin2) return fail('الرقمين مش زي بعض. جرب تاني.');
     if(!adminPinSave(pin)) return fail('مش قادر أحفظ الـPIN على الجهاز ده.');
   } else if(!adminPinOk(pin)) {
     return fail('الـPIN غلط. جرب تاني.');
