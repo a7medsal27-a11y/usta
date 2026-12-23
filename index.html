@@ -590,7 +590,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.43.1';
+var APP_VERSION = '1.43.3';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7314,6 +7314,38 @@ function compressOne(jobId){
 }
 
 
+
+function changeAdminPin(){
+  if(!isAdmin()) return;
+  var a = prompt('PIN جديد (٤ أرقام أو أكتر)');
+  if(a === null) return;
+  a = String(a).trim();
+  if(a.length < 4){ toast('الـPIN لازم ٤ أرقام على الأقل'); return; }
+  var b = prompt('تأكيد الـPIN الجديد');
+  if(b === null) return;
+  if(String(b).trim() !== a){ toast('التأكيد مش زي الـPIN'); return; }
+  if(adminPinSave(a)) toast('الـPIN اتغيّر'); else toast('مش قادر أحفظ الـPIN');
+}
+function wipeAll(){
+  if(!confirm('هيتم مسح كل المشاريع نهائياً. متأكد؟')) return;
+  DB = freshDB(); saveNow(); go('#/'); toast('اتمسح كله');
+}
+/* شريط الأدمن في الرئيسية: بيشوف كل المهن ويتنقل بينها */
+function adminBarHtml(){
+  var cur = adminTrade() ? canonTrade(adminTrade()) : '';
+  var opts = [['', 'كل المهن']].concat(TRADES.map(function(t){ return [t, t]; }));
+  return '<div class="card adbar" style="border:1px solid #0f6b46;background:#eef5f1">' +
+    '<div class="row"><b style="color:#0f6b46">وضع الأدمن</b><span class="muted small">بيشوف كل المهن</span></div>' +
+    '<div class="wrap" style="gap:6px;margin-top:8px">' +
+      opts.map(function(o){
+        var on = (o[0] ? canonTrade(o[0]) : '') === cur;
+        return '<button class="chip' + (on ? ' green on' : '') + '" onclick="setAdminTrade(\'' + esc(o[0]) + '\')">' + esc(o[1]) + '</button>';
+      }).join('') +
+    '</div></div>';
+}
+var __viewHomeBase = viewHome;
+viewHome = function(){ var h = __viewHomeBase.apply(null, arguments); return (isAdmin() && LOCK.ok) ? adminBarHtml() + h : h; };
+
 /* ================= مبدّل المهنة للأدمن ================= */
 function setAdminTrade(t){
   DB.admin = DB.admin || {};
@@ -7359,7 +7391,7 @@ function adminTradePill(){
     return;
   }
   var h = location.hash || '';
-  var hasChip = !!document.querySelector('#app .admchip');
+  var hasChip = !!(document.querySelector('#app .admchip') || document.querySelector('#app .adbar'));
   var hide = hasChip || /view3d|#\/alu|#\/photo|#\/land/.test(h);
   if(!el){
     el = document.createElement('button');
