@@ -596,7 +596,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.44.1';
+var APP_VERSION = '1.45.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1860,7 +1860,7 @@ function viewNew(editId){
       '<div class="muted small" id="landhint"></div>' +
     '</div>' +
     '<div id="landcustombox" style="display:none"><div class="muted small">بعد الحفظ هتفتح شاشة الأرض: اسحب الزوايا أو اكتب طول أي ضلع.</div></div>' +
-    '<button type="button" class="btn sec" id="sketchbtn" style="margin-top:10px" onclick="sketchWant()">📷 صوّر مخطط وأنا أقراه</button>' +
+    '<button type="button" class="btn sec" id="sketchbtn" style="margin-top:10px" onclick="sketchWant()">✏️ اكتب الأوض والمقاسات بإيدك</button>' +
     '<div class="muted small" id="sketchhint">تصوّر المخطط بإيدك، والتطبيق يقرا الأوض والمقاسات ويحطها — بعد الحفظ.</div>') +
     '<label>ملاحظات (اختياري)</label><textarea name="desc" placeholder="أي تفاصيل تحب تفتكرها">' + v('desc') + '</textarea>' +
     '<button class="btn" type="submit">' + (j ? 'حفظ التعديل' : 'احفظ المشروع') + '</button>' +
@@ -1874,10 +1874,9 @@ function viewNew(editId){
   return html;
 }
 function sketchWant(){
-  SKETCH.afterSave = !SKETCH.afterSave;
-  var b = document.getElementById('sketchbtn'), h = document.getElementById('sketchhint');
-  if(b) b.textContent = SKETCH.afterSave ? '✓ هيفتح بعد الحفظ' : '📷 صوّر مخطط وأنا أقراه';
-  if(h) h.textContent = SKETCH.afterSave ? 'احفظ المشروع، وبعدها الكاميرا هتفتح على طول.' : 'تصوّر المخطط بإيدك، والتطبيق يقرا الأوض والمقاسات ويحطها — بعد الحفظ.';
+  var box = document.getElementById('manualroom');
+  if(box){ box.open = true; box.scrollIntoView({behavior:'smooth', block:'center'}); return; }
+  toast('الإدخال اليدوي جوه شاشة المشروع — تحت القياسات');
 }
 function landPick(mode){
   var h = document.getElementById('landmode'); if(h) h.value = mode;
@@ -2372,25 +2371,19 @@ function sketchPrompt(){
 
 function sketchSheet(jobId){
   var j = job(jobId); if(!j) return;
-  SKETCH.jobId = jobId; SKETCH.rooms = []; SKETCH.photo = ''; SKETCH.busy = false;
   var old = document.getElementById('sketchsheet'); if(old) old.remove();
   var d = document.createElement('div');
   d.id = 'sketchsheet';
   d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:135;display:flex;align-items:center;justify-content:center;padding:16px';
   d.innerHTML = '<div style="background:#fff;width:100%;max-width:430px;border-radius:16px;padding:16px;max-height:92vh;overflow:auto">' +
-    '<h2 style="margin:0 0 6px;font-size:18px">صوّر مخطط</h2>' +
-    '<div class="muted small">صوّر المخطط اللي مرسوم بإيدك، وأنا أقرا الأوض والمقاسات وأحطها في المشروع. أنت بتراجع وتعدّل قبل ما تتضاف.</div>' +
-    '<div class="two" style="gap:8px;margin-top:12px">' +
-      '<button class="btn" onclick="sketchPick(1)">📷 صوّر بالكاميرا</button>' +
-      '<button class="btn sec" onclick="sketchPick(0)">🖼️ من المعرض</button>' +
-    '</div>' +
-    '<div id="sketchbody" style="margin-top:10px"></div>' +
-    '<button class="btn ghost" style="margin-top:12px" onclick="closeSheet(\'sketchsheet\')">قفل</button>' +
-    '<div class="muted small" style="margin-top:8px">محتاج مفتاح Groq من الإعدادات. لو المفتاح مش بيقرا صور، الكتابة بإيدك شغالة عادي.</div>' +
+    '<h2 style="margin:0 0 6px;font-size:18px">أوض ومقاسات</h2>' +
+    '<div class="muted small">المقاسات بتتكتب بإيدك — أسرع وأدق حاجة، ومش محتاجة نت. صورة المخطط تقدر تحطها في صور المشروع عشان تفضل معاك.</div>' +
+    '<button class="btn" style="margin-top:12px" onclick="closeSheet(\'sketchsheet\');sketchWant()">✏️ اكتب الأوض والمقاسات</button>' +
+    '<button class="btn sec" style="margin-top:8px" onclick="closeSheet(\'sketchsheet\');go(\'#/job/' + jobId + '\')">افتح المشروع وحط صورة المخطط في الصور</button>' +
+    '<button class="btn ghost" style="margin-top:8px" onclick="closeSheet(\'sketchsheet\')">قفل</button>' +
   '</div>';
   document.body.appendChild(d);
 }
-
 function sketchPick(cam){
   var inp = document.createElement('input');
   inp.type = 'file'; inp.accept = 'image/*';
@@ -2451,62 +2444,9 @@ function sketchHandleFile(file){
 }
 
 function sketchSend(dataUrl){
-  var key = aiKeyOf('groq');
-  if(!key){ sketchErr('مفيش مفتاح Groq على التطبيق. حطّه من الإعدادات (المفتاح مجاني)، أو اكتب الأوض بإيدك من شاشة المشروع.', false); return; }
-  if(navigator && navigator.onLine === false){ sketchErr('مفيش نت دلوقتي. جرّب لما النت يرجع، أو اكتب الأوض بإيدك.', true); return; }
-  sketchBusy('بقرا المخطط... ممكن ياخد ثواني.');
-  var body = {
-    model: 'qwen/qwen3.8-27b',
-    temperature: 0.1,
-    max_completion_tokens: 1500,
-    response_format: {type: 'json_object'},
-    messages: [{
-      role: 'user',
-      content: [
-        {type: 'text', text: sketchPrompt()},
-        {type: 'image_url', image_url: {url: dataUrl}}
-      ]
-    }]
-  };
-  var ctrl = null, timer = null;
-  try{ if(typeof AbortController !== 'undefined') ctrl = new AbortController(); }catch(e){ ctrl = null; }
-  var opt = {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer ' + key}, body: JSON.stringify(body)};
-  if(ctrl){ opt.signal = ctrl.signal; timer = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 45000); }
-  fetch('https://api.groq.com/openai/v1/chat/completions', opt).then(function(r){
-    if(timer) clearTimeout(timer);
-    return r.text().then(function(t){ return {status:r.status, body:t}; });
-  }).then(function(res){
-    if(res.status === 200){
-      var txt = '';
-      try{
-        var o = JSON.parse(res.body);
-        txt = (o.choices && o.choices[0] && o.choices[0].message && o.choices[0].message.content) || '';
-      }catch(e){ txt = ''; }
-      var parsed = sketchParse(txt);
-      if(!parsed || !parsed.rooms || !parsed.rooms.length){
-        sketchErr('مقدرتش أطلع أوض من الصورة دي. جرّب صورة أوضح وأقرب للمخطط، أو اكتب الأوض بإيدك.', true);
-        return;
-      }
-      SKETCH.rooms = parsed.rooms;
-      sketchReview(parsed.note || '');
-      return;
-    }
-    var msg = String(res.body || '');
-    if(res.status === 401){ sketchErr('المفتاح مش شغال — راجع مفتاح Groq من الإعدادات.', false); return; }
-    if(res.status === 403 || res.status === 404 || /model|not found|decommission|not available/i.test(msg)){
-      sketchErr('قراءة الصور محتاجة موديل مفتاحك مش مسموح له بيه دلوقتي. قياس الكاميرا وإدخال المقاسات بإيدك شغالين عادي.', false);
-      return;
-    }
-    if(res.status === 413){ sketchErr('الصورة كبيرة على القراءة — جرّب صورة أصغر.', true); return; }
-    if(res.status === 429){ sketchErr('الطلبات كتير على المفتاح — استنى دقيقة وجرّب تاني.', true); return; }
-    if(res.status >= 500){ sketchErr('خدمة القراءة واقعة دلوقتي — جرّب بعد شوية، أو اكتب الأوض بإيدك.', true); return; }
-    sketchErr('مقدرتش أقرا المخطط (' + res.status + '). جرّب صورة تانية أو اكتب الأوض بإيدك.', true);
-  }).catch(function(e){
-    if(timer) clearTimeout(timer);
-    sketchErr('الاتصال اتقطع أو النت فصل — جرّب تاني، أو اكتب الأوض بإيدك.', true);
-  });
+  /* القراءة من صورة اتشالت — الإدخال بيده */
+  sketchErr('قراءة المخطط من صورة اتشالت من التطبيق. اكتب الأوض والمقاسات بإيدك — أسرع وأدق، ومش محتاجة نت.', false);
 }
-
 function sketchParse(txt){
   var s = String(txt || '').trim();
   if(!s) return null;
@@ -3568,7 +3508,7 @@ function viewPlan(id){
     (landArea(j) > 0 ? '<div class="muted small" id="plandsum" style="margin-top:6px">' + landSummary(j) + '</div>' : '') +
     '<div class="wrap" style="gap:6px;margin-top:8px">' +
       '<button class="btn sm sec" onclick="go(\'#/land/' + id + '\')">' + (landArea(j) > 0 ? 'عدّل الأرض' : 'حدد مساحة الأرض') + '</button>' +
-      '<button class="btn sm sec" onclick="sketchSheet(\'' + id + '\')">📷 صوّر مخطط</button>' +
+      '<button class="btn sm sec" onclick="sketchSheet(\'' + id + '\')">✏️ إدخال يدوي للأوض</button>' +
     '</div>' +
     '<div id="roompad" style="display:none;margin-top:8px"></div>' +
     '<div class="planwrap" id="planwrap" style="margin-top:10px">' +
@@ -5966,11 +5906,9 @@ function render3DAI(){
     b.setAttribute('data-built','1');
     b.innerHTML = '<input id="aiq" type="text" autocomplete="off" spellcheck="false" placeholder="اكتب اللي عايزه… مثال: ركّب الحوض جنب الباب" onkeydown="if(event.key===\'Enter\'){event.preventDefault();aiSend();}">' +
       '<button class="keybtn" id="aiundo" style="display:none" onclick="aiUndo()">تراجع</button>' +
-      '<button class="keybtn" id="aikey" onclick="aiKeySheet()" aria-label="مفتاح Groq">مفتاح</button>' +
+      
       '<button class="aibtn" id="aigo" onclick="aiSend()">ابعت</button>';
   }
-  var kb = document.getElementById('aikey');
-  if(kb) kb.className = 'keybtn' + (aiKeyGet() ? '' : ' warn');
   var ub = document.getElementById('aiundo');
   if(ub) ub.style.display = AI_UNDO ? '' : 'none';
   var inp = document.getElementById('aiq');
@@ -5979,28 +5917,7 @@ function render3DAI(){
 
 var AI_SHEET_PROVIDER = 'groq';
 function aiKeySheet(msg){
-  var old = document.getElementById('aikeybox'); if(old) old.remove();
-  AI_SHEET_PROVIDER = 'groq';
-  var k = aiKeyOf('groq');
-  var oldG = aiOldGeminiKey();
-  var d = document.createElement('div');
-  d.id = 'aikeybox';
-  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:90;display:flex;align-items:flex-end';
-  d.innerHTML = '<div class="aicard">' +
-    '<div class="row" style="align-items:center"><h2 style="flex:1">مفتاح Groq</h2>' +
-    '<button class="iconbtn" style="background:#eee;color:#333;flex:0 0 auto" onclick="closeSheet(\'aikeybox\')" aria-label="قفل">' + ICON.close + '</button></div>' +
-    (msg ? '<div class="muted small" style="margin:6px 0 10px;color:#c2410c">' + esc(msg) + '</div>'
-         : '<div class="muted small" style="margin:6px 0 10px">المفتاح بيتحفظ على الموبايل بس، ومش بيروح في النسخة الاحتياطية ولا في أي مشاركة.</div>') +
-    '<label>الصق مفتاح Groq هنا</label>' +
-    '<input id="aikeyin" type="text" autocomplete="off" spellcheck="false" placeholder="' + esc(k ? aiKeyMask(k) : 'gsk_...') + '">' +
-    '<div class="muted small" style="margin-top:6px">' + (k ? 'مسجل دلوقتي: ' + esc(aiKeyMask(k)) : 'لسه مفيش مفتاح.') + '</div>' +
-    '<div class="row"><button class="btn sec" onclick="aiKeyClear()">امسح المفتاح</button>' +
-    '<button class="btn" onclick="aiKeySaveFromSheet()">حفظ المفتاح</button></div>' +
-    (oldG ? '<div class="muted small" style="margin-top:12px;color:#c2410c">في مفتاح Gemini قديم متسجل على الموبايل ومش مستخدم.</div>' +
-            '<button class="btn ghost" style="margin-top:6px" onclick="aiOldGeminiClear();aiKeySheet(\'مفتاح Gemini القديم اتمسح\')">امسح مفتاح Gemini القديم</button>' : '') +
-    '<div class="muted small" style="margin-top:10px">تجيب المفتاح من console.groq.com/keys — بحساب جوجل أو إيميل، من غير كارت ولا فلوس.</div>' +
-    '</div>';
-  document.body.appendChild(d);
+  toast('المساعد بقى شغال على الجهاز بس — مفيش مفاتيح ولا نت');
 }
 function aiKeySaveFromSheet(){
   var inp = document.getElementById('aikeyin');
@@ -6087,14 +6004,8 @@ function aiFetchWithTimeout(url, opt){
 
 /* Groq: OpenAI-compatible chat completions */
 function aiPostGroq(model, body){
-  var key = aiKeyOf('groq');
-  return aiFetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key},
-    body: JSON.stringify(body)
-  });
+  return Promise.reject(new Error('offline-only'));
 }
-
 function aiPost(model, body){
   return aiPostGroq(model, body);
 }
@@ -6257,7 +6168,7 @@ function aiScopeSheet(){
     '<div class="row" style="align-items:center"><h2 style="flex:1">المساعد</h2>' +
     '<button class="iconbtn" style="background:#eee;color:#333;flex:0 0 auto" onclick="closeSheet(\'aihelpbox\')" aria-label="قفل">' + ICON.close + '</button></div>' +
     '<div style="margin:8px 0 2px;font-size:14.5px">' + esc(line) + '</div>' +
-    '<div class="muted small">مثال: «حطي جميع الأدوات في جميع الغرف» أو «ضيف أوضة نوم 3×4». المقاسات بتتظبط من «إدخال يدوي» في المشروع أو من «صوّر مخطط».</div>' +
+    '<div class="muted small">المساعد بيشتغل على الجهاز من غير نت: يفهم أوامر زي «حطي كل الأدوات في كل الأوض» و«ضيف أوضة نوم 3×4»، وبيسألك تأكيد قبل التنفيذ. اللي مش من الأوامر دي بيقولك إنه مش فاهمه — مفيش تخمين. المقاسات بتتظبط من «إدخال يدوي» في المشروع.</div>' +
     '<div class="row"><button class="btn sec" onclick="closeSheet(\'aihelpbox\')">تمام</button>' +
     (V3D_JOB && V3D_JOB.id ? '<button class="btn" onclick="closeSheet(\'aihelpbox\');go(\'#/job/' + V3D_JOB.id + '\')">افتح المشروع</button>' : '') + '</div></div>';
   document.body.appendChild(d);
@@ -6795,75 +6706,11 @@ function aiSend(){
   if(!j || !room){ toast('افتح أوضة في التصميم الأول.'); return; }
   AI_LASTQ = q;
   ['aihelpbox', 'aibox', 'aierrbox'].forEach(function(x){ var el = document.getElementById(x); if(el) el.remove(); });
-  /* من غير مفتاح: المساعد المحلي بيشتغل من غير نت */
-  if(!aiKeyGet()){
-    var lp = localPlan(q);
-    if(!lp.ok){ aiLocalHelp(lp.msg, lp.examples); return; }
-    AI_PENDING = {actions: lp.actions, say: lp.say};
-    aiConfirmSheet();
-    return;
-  }
-  if(navigator.onLine === false){ toast('مفيش نت. المساعد محتاج نت لحظة الأمر بس، وباقي التطبيق شغال عادي.'); return; }
-  AI_BUSY = true; AI_LASTQ = q;
-  var go = document.getElementById('aigo');
-  if(go){ go.textContent = '…'; go.disabled = true; }
-  aiAsk(j, room, q).then(function(res){
-    AI_BUSY = false;
-    var g2 = document.getElementById('aigo');
-    if(g2){ g2.textContent = 'ابعت'; g2.disabled = false; }
-    if(!res.ok){
-      if(res.needKey){ aiKeySheet(res.msg); return; }
-      /* قبل أي رسالة فشل: المساعد المحلي بيحاول */
-      var lp = localPlan(q);
-      if(lp.ok){ AI_PENDING = {actions: lp.actions, say: lp.say}; aiConfirmSheet(); return; }
-      if(res.empty){ aiScopeSheet(); return; }
-      aiErrorSheet(res.msg, res.detail || '');
-      return;
-    }
-    AI_PENDING = {actions: res.actions, say: res.say};
-    aiConfirmSheet();
-  }).catch(function(){
-    AI_BUSY = false;
-    var g3 = document.getElementById('aigo');
-    if(g3){ g3.textContent = 'ابعت'; g3.disabled = false; }
-    toast('حصلت مشكلة في الاتصال. جرّب تاني.');
-  });
+  var lp = localPlan(q);
+  if(!lp.ok){ aiLocalHelp(lp.msg, lp.examples); return; }
+  AI_PENDING = {actions: lp.actions, say: lp.say};
+  aiConfirmSheet();
 }
-
-function aiName(id){
-  var s = (V3D_JOB && (V3D_JOB.symbols || []).filter(function(x){ return x.id === id; })[0]) || null;
-  if(!s) return 'قطعة';
-  var d = SYMS[s.kind] || {};
-  return d.name || s.kind;
-}
-function aiLine(a){
-  var r = aiTargetRoom(a), open = aiOpenRoom();
-  var inRoom = (r && r !== open) ? (' في «' + (r.name || '') + '»') : '';
-  if(a.op === 'room'){
-    var nm2 = String(a.name || '').trim() || 'مكان';
-    var t2 = roomTypeOf({name: nm2});
-    var df2 = ROOM_DEFAULT_SIZE[t2] || [3.0, 3.0];
-    var w2 = num(a.w) > 0 ? num(a.w) : df2[0];
-    var d2 = num(a.d) > 0 ? num(a.d) : df2[1];
-    return 'أضيف مكان «' + nm2 + '» ' + m2(w2) + '×' + m2(d2) + ' م' + (num(a.w) > 0 ? '' : ' (مقاس مبدئي)') + ' وأفرشه';
-  }
-  if(a.op === 'group'){
-    var gk = aiGroupKinds(V3D_JOB, a.group).map(function(k){ return (SYMS[k] || {}).name || k; });
-    var where = (a.scope === 'all') ? ('كل الأماكن (' + aiRooms().length + ')') : ('«' + ((r && r.name) || '') + '»');
-    return 'أضيف ' + (gk.join('، ') || a.group) + ' في ' + where;
-  }
-  if(a.op === 'sym'){ var sd = SYMS[a.kind] || {}; return 'أضيف ' + (sd.name || String(a.kind || '')) + inRoom; }
-  if(a.op === 'add'){ var d = SYMS[a.kind] || {}; return 'أضيف ' + (d.name || String(a.kind || '')) + inRoom; }
-  if(a.op === 'move') return 'أنقل ' + aiName(a.id) + ' لمكان تاني';
-  if(a.op === 'rotate') return 'ألفّ ' + aiName(a.id);
-  if(a.op === 'remove') return 'أشيل ' + aiName(a.id);
-  if(a.op === 'layout'){
-    var L = (LAYOUTS || []).filter(function(x){ return x.id === a.layout; })[0];
-    return 'أطبّق تخطيط ' + (L ? L.name : String(a.layout || '')) + inRoom;
-  }
-  return '';
-}
-
 function aiConfirmSheet(){
   var p = AI_PENDING; if(!p) return;
   var old = document.getElementById('aibox'); if(old) old.remove();
@@ -8048,6 +7895,7 @@ function importBackup(file){
 if(document.querySelector('link[rel="manifest"]') && ('serviceWorker' in navigator) && /^https?:$/.test(location.protocol)){
   try{ navigator.serviceWorker.register('sw.js').catch(function(){}); }catch(e){}
 }
+try{ localStorage.removeItem('usta_groq_key'); localStorage.removeItem('usta_gemini_key'); }catch(e){}
 window.addEventListener('hashchange', render);
 function netChanged(){ var h = location.hash || '#/home'; if(h === '#/home' || h === '#' || h === '') render(); }
 window.addEventListener('online', netChanged);
