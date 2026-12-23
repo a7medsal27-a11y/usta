@@ -596,7 +596,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.44.0';
+var APP_VERSION = '1.44.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -10963,6 +10963,7 @@ function viewWs(jobId, k){
   var html = topbar(T.name, (j.title || '') + (j.clientName ? ' · ' + j.clientName : ''), true);
 
   html += '<div class="card"><div class="muted small">' + esc(T.sub) + '</div></div>';
+  if(needsReview(trade)) html += reviewBanner();
 
   html += '<div class="card"><h2>' + (++n) + '. المدخلات</h2>' +
     '<div class="muted small" style="margin-bottom:8px">دي أرقامك إنت. اللي جاي من القياس مكتوب عليه «من القياس»، وتقدر تعدّله.</div>' +
@@ -10974,7 +10975,6 @@ function viewWs(jobId, k){
       wsRatesHtml(jobId, k, T) + '</div>';
   }
 
-  if(needsReview(trade)) html += reviewBanner();
   html += '<div class="card"><h2>' + (++n) + '. الحساب</h2>' +
     (res && res.rows && res.rows.length
       ? '<div class="muted small" style="margin-bottom:8px">كل بند وكميته، وتحته الحساب عشان تراجعه.</div>' + wsRowsHtml(res)
