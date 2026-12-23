@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.34.2';
+var APP_VERSION = '1.34.3';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7018,7 +7018,7 @@ function viewSettings(){
       '<div class="calc"><div>الأدمن: <b>كل المهن</b> — ' + jobCountTxt((DB.jobs||[]).length) + ' · ' + workerCountTxt((DB.workers||[]).length) + '</div>' +
       accs.map(function(a){
         var st = tradeStats(a.trade);
-        return '<div>' + esc(a.name) + ' — <b>' + esc(a.trade) + '</b> · ' + jobCountTxt(st.jobs) + ' · ' + st.workers + ' عامل</div>';
+        return '<div>' + esc(a.name) + ' — <b>' + esc(a.trade) + '</b> · ' + jobCountTxt(st.jobs) + ' · ' + workerCountTxt(st.workers) + '</div>';
       }).join('') +
       (accs.length ? '' : '<div class="muted small">مفيش حسابات مهن لسه.</div>') +
       '</div></div>';
