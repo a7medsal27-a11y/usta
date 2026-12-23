@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.33.0';
+var APP_VERSION = '1.34.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1286,8 +1286,8 @@ function tradeFams(t){
   if(c === 'كهرباء') return ['كهرباء','كهربا'];
   return [c];
 }
-function activeTrade(){ return (DB && DB.profile) ? canonTrade(DB.profile.trade) : ''; }
-function inTrade(r){ var a = activeTrade(); if(!a) return false; return canonTrade(r && r.trade) === a; }
+function activeTrade(){ if(isAdmin()) return canonTrade(adminTrade()); return (DB && DB.profile) ? canonTrade(DB.profile.trade) : ''; }
+function inTrade(r){ if(isAdmin() && !adminTrade()) return true; var a = activeTrade(); if(!a) return false; return canonTrade(r && r.trade) === a; }
 function jobsOf(){ return (DB && DB.jobs ? DB.jobs : []).filter(inTrade); }
 function workersOf(){ return (DB && DB.workers ? DB.workers : []).filter(inTrade); }
 function tradeJobIds(){ return jobsOf().map(function(j){ return j.id; }); }
@@ -1324,6 +1324,19 @@ var LOCK_SALT = 'usta|lock|v1|';
 var LOCK_HASH = '0822d9b9380be64b7a66ceda498e4eefa43063de31b46de12b2c35ac31ee1574';
 var LOCK_USERS = ['admin', 'ادمن'];
 var LOCK = {ok:false, err:'', role:''};
+/* ===== حساب الأدمن =====
+   الأدمن مش سجل جوه البيانات: هو دور ثابت في التطبيق.
+   مفيش أي دالة بتشيله أو بتغيّر اسمه أو بتوقفله الحساب — مفيش حساب يتشال من الأساس.
+   الطريق الوحيد للدخول كأدمن هو PIN بيتحفظ كـhash في الجهاز، ومش بيتشال مع مسح بيانات المشاريع. */
+var ADMIN_PIN_KEY = 'usta_admin_pin_v1';
+var ADMIN_SALT = 'usta|pin|v1|';
+var ADMIN_ROLE = 'admin';
+function adminPinHash(pin){ return sha256Hex(ADMIN_SALT + String(pin)); }
+function adminPinSet(){ try{ return !!localStorage.getItem(ADMIN_PIN_KEY); }catch(e){ return false; } }
+function adminPinSave(pin){ try{ localStorage.setItem(ADMIN_PIN_KEY, adminPinHash(pin)); return true; }catch(e){ return false; } }
+function adminPinOk(pin){ try{ var v = localStorage.getItem(ADMIN_PIN_KEY); return !!v && v === adminPinHash(pin); }catch(e){ return false; } }
+function isAdmin(){ return !!(LOCK && LOCK.role === ADMIN_ROLE); }
+function adminTrade(){ return (DB && DB.admin && DB.admin.trade) || ''; }
 
 function utf8Bytes(str){
   var out = [], i, c;
@@ -1380,19 +1393,39 @@ function sha256Hex(str){
   return H.map(function(x){ return ('00000000' + ((x>>>0).toString(16))).slice(-8); }).join('');
 }
 function viewLock(){
+  var pinSet = adminPinSet();
   return '<div class="welcome">' +
     '<div class="logo"><img id="locklogo" alt="أسطى"></div>' +
     '<h1>أسطى</h1>' +
-    '<p>التطبيق مقفول. اكتب اسمك وكلمة السر عشان تفتحه.</p>' +
-    '<form novalidate onsubmit="return unlockApp(event)" style="width:100%;max-width:420px;text-align:right">' +
-      '<label>اسم المستخدم</label><input name="u" autocapitalize="none" autocorrect="off" autocomplete="username" placeholder="اسم المستخدم">' +
-      '<label>كلمة السر</label><input name="p" type="password" inputmode="numeric" autocomplete="current-password" placeholder="كلمة السر">' +
+    '<p>' + (pinSet ? 'التطبيق مقفول. افتح بالـPIN بتاع الأدمن، أو كمّل كصنايعي.' : 'أول مرة: اعمل PIN للأدمن، وبعدها التطبيق بيفتح بيه.') + '</p>' +
+    '<form novalidate onsubmit="return openAdmin(event)" style="width:100%;max-width:420px;text-align:right">' +
+      '<label>' + (pinSet ? 'PIN الأدمن' : 'PIN جديد للأدمن (٤ أرقام أو أكتر)') + '</label>' +
+      '<input name="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">' +
+      (!pinSet ? '<label>تأكيد الـPIN</label><input name="pin2" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">' : '') +
       '<div id="lockerr" class="ferr" style="display:none;margin-top:8px"></div>' +
-      '<button class="btn" type="submit" style="margin-top:12px">فتح</button>' +
-      '<button class="btn ghost" type="button" style="margin-top:10px" onclick="enterAsUser()">متابعة كصنايعي</button>' +
+      '<button class="btn" type="submit" style="margin-top:12px">' + (pinSet ? 'فتح كأدمن' : 'احفظ الـPIN وافتح كأدمن') + '</button>' +
     '</form>' +
-    '<div class="muted small" style="margin-top:16px;max-width:360px">لو نسيت البيانات، مش هتقدر تفتح التطبيق.</div>' +
+    '<button class="btn ghost" type="button" style="margin-top:10px;max-width:420px;width:100%" onclick="enterAsUser()">متابعة كصنايعي</button>' +
+    '<div class="muted small" style="margin-top:16px;max-width:360px">الأدمن بيشوف كل المهن ويتنقل بينها من غير ما يغيّر الحساب. الـPIN بيتحفظ مشفّر على الجهاز، ومسح بيانات المشاريع مش بيمسحه.</div>' +
   '</div>';
+}
+function openAdmin(e){
+  e.preventDefault();
+  var f = e.target, err = document.getElementById('lockerr');
+  var pin = String(f.pin.value || '').trim();
+  function fail(msg){ if(err){ err.style.display='block'; err.textContent = msg; } f.pin.value=''; try{ f.pin.focus(); }catch(x){} return false; }
+  if(pin.length < 4) return fail('الـPIN لازم ٤ أرقام على الأقل.');
+  if(!adminPinSet()){
+    var pin2 = String(f.pin2.value || '').trim();
+    if(pin !== pin2) return fail('الـPIN والتأكيد مش زي بعض.');
+    if(!adminPinSave(pin)) return fail('مش قادر أحفظ الـPIN على الجهاز ده.');
+  } else if(!adminPinOk(pin)) {
+    return fail('الـPIN غلط. جرب تاني.');
+  }
+  if(err){ err.style.display='none'; err.textContent=''; }
+  LOCK.ok = true; LOCK.role = ADMIN_ROLE;
+  render();
+  return false;
 }
 function unlockApp(e){
   e.preventDefault();
@@ -1448,7 +1481,7 @@ function render(){
     if(lg && lk && lk.href) lg.src = lk.href;
     return;
   }
-  if(!activeTrade() && parts[0] !== 'welcome'){
+  if(!isAdmin() && !activeTrade() && parts[0] !== 'welcome'){
     app.innerHTML = viewWelcome(); nav.innerHTML = ''; if(nav) nav.style.display='none'; window.scrollTo(0,0); return;
   }
   if(parts[0]===''){ app.innerHTML = viewHome(); nav.innerHTML = navBar('#/'); }
@@ -6959,6 +6992,11 @@ function viewSettings(){
   html += '<div class="card"><h2>قفل</h2>' +
     '<button class="btn sec" onclick="lockApp()">قفل التطبيق</button>' +
     '<div class="muted small" style="margin-top:8px">هيرجع شاشة القفل على طول، وهيتقفل لوحده كل مرة تفتح التطبيق من جديد.</div></div>';
+  if(isAdmin()){
+    html += '<div class="card" style="border:1px solid #0f6b46"><h2>الأدمن</h2>' +
+      '<div class="muted small">إنت داخل كأدمن: بتشوف كل المهن وتتنقل بينها من شريط فوق في الرئيسية. حساب الأدمن مش بيتشال ولا بيتغيّر اسمه، والـPIN هو الطريق الوحيد لفتحه.</div>' +
+      '<button class="btn sec" style="margin-top:10px" onclick="changeAdminPin()">غيّر الـPIN</button></div>';
+  }
   html += '<div class="card"><h2>مسح</h2><button class="btn danger" onclick="wipeAll()">مسح كل البيانات</button></div>';
   html += '<div style="height:20px"></div>';
   return html;
@@ -7001,6 +7039,39 @@ function importData(e){
   fr.readAsText(file);
   e.target.value = '';
 }
+function changeAdminPin(){
+  if(!isAdmin()) return;
+  var a = prompt('PIN جديد (٤ أرقام أو أكتر)');
+  if(a === null) return;
+  a = String(a).trim();
+  if(a.length < 4){ toast('الـPIN لازم ٤ أرقام على الأقل'); return; }
+  var b = prompt('تأكيد الـPIN الجديد');
+  if(b === null) return;
+  if(String(b).trim() !== a){ toast('التأكيد مش زي الـPIN'); return; }
+  if(adminPinSave(a)) toast('الـPIN اتغيّر'); else toast('مش قادر أحفظ الـPIN');
+}
+
+/* ===== شريط الأدمن: بيشوف كل المهن ويتنقل بينها ===== */
+function setAdminTrade(t){
+  if(!isAdmin()) return;
+  DB.admin = DB.admin || {};
+  DB.admin.trade = canonTrade(t) || '';
+  saveNow(); render();
+}
+function adminBarHtml(){
+  var cur = adminTrade();
+  var opts = [['','كل المهن']].concat(TRADE_PICK.map(function(t){ return [t, t]; }));
+  return '<div class="card" style="border:1px solid #0f6b46;background:#eef5f1">' +
+    '<div class="row"><b style="color:#0f6b46">وضع الأدمن</b><span class="muted small">بيشوف كل المهن</span></div>' +
+    '<div class="wrap" style="gap:6px;margin-top:8px">' +
+      opts.map(function(o){
+        return '<button class="chip' + (cur === o[0] ? ' green on' : '') + '" onclick="setAdminTrade(\'' + o[0] + '\')">' + o[1] + '</button>';
+      }).join('') +
+    '</div></div>';
+}
+var __viewHomeBase = viewHome;
+viewHome = function(){ var h = __viewHomeBase.apply(null, arguments); return isAdmin() ? adminBarHtml() + h : h; };
+
 function wipeAll(){
   if(!confirm('هيتم مسح كل المشاريع نهائياً. متأكد؟')) return;
   DB = freshDB(); saveNow(); go('#/'); toast('اتمسح كله');
