@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.39.0';
+var APP_VERSION = '1.39.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -7051,29 +7051,25 @@ function saveProfile(e){
 function viewPrices(){
   var trade = activeTrade();
   var items = tradeItems(trade);
-  var known = {};
-  items.forEach(function(it){ known[it.k] = it; });
   var rows = items.map(function(it){
     return {k: it.k, label: it.label, unit: it.unit, price: priceRemembered(trade, it.k)};
   });
-  var extra = Object.keys(DB.prices || {}).filter(function(key){
-    return key.indexOf(trade + '|') === 0 && !known[key.slice(trade.length + 1)];
-  }).map(function(key){
-    var k = key.slice(trade.length + 1);
-    return {k: k, label: k, unit: '', price: num(DB.prices[key])};
-  });
-  rows = rows.concat(extra);
   var priced = rows.filter(function(r){ return r.price != null; });
+  var ptxt = priced.length === 0 ? 'مفيش ولا سعر محفوظ لسه'
+    : priced.length === 1 ? 'سعر واحد محفوظ'
+    : priced.length === 2 ? 'سعرين محفوظين'
+    : (priced.length <= 10 ? priced.length + ' أسعار محفوظة' : priced.length + ' سعر محفوظ');
   var html = topbar('أسعار مهنتي', trade || '');
-  html += '<div class="card"><div class="muted small">دي الأسعار اللي كتبتها في مهنة <b>' + esc(trade || '—') + '</b>. أي سعر تعدّله هنا بيبدأ بيه أي مشروع جديد في نفس المهنة. سيب الخانة فاضية لو مش عايز سعر محفوظ.</div>' +
-    '<div class="muted small" style="margin-top:6px">محفوظ عندك: <b>' + priced.length + '</b> سعر من ' + rows.length + ' بند.</div></div>';
+  html += '<div class="card"><div class="muted small">دي الأسعار اللي كتبتها في مهنة <b>' + esc(trade || '—') + '</b>. أي سعر تعدّله هنا، أي مشروع جديد في نفس المهنة بيبدأ بيه. سيب الخانة فاضية لو مش عايز تحفظ سعر.</div>' +
+    '<div class="muted small" style="margin-top:6px">' + ptxt + ' من ' + rows.length + ' بند في المهنة.</div>' +
+    '<div class="muted small" style="margin-top:4px">المشاريع اللي عملتها قبل كده بتحتفظ بالسعر اللي كتبته فيها.</div></div>';
   html += '<div class="card"><h2>البنود</h2>' +
     rows.map(function(r){
-      return '<div class="alucutrow" style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eef1ef">' +
-        '<div style="flex:1;min-width:0"><b style="font-size:13.5px">' + esc(r.label) + '</b>' +
-          (r.unit ? '<div class="muted small">' + esc(r.unit) + '</div>' : '') + '</div>' +
-        '<input type="number" inputmode="decimal" min="0" step="1" style="width:96px;text-align:center" value="' + (r.price == null ? '' : r.price) + '" placeholder="—" onchange="setTradePrice(\'' + esc(r.k) + '\', this.value)">' +
-        '<button class="btn ghost sm" onclick="setTradePrice(\'' + esc(r.k) + '\', \'\')">✕</button>' +
+      return '<div style="display:flex;align-items:center;gap:6px;padding:9px 0;border-bottom:1px solid #eef1ef">' +
+        '<div style="flex:1;min-width:0;font-size:13px;font-weight:700;line-height:1.4">' + esc(r.label) +
+          (r.unit ? ' <span class="muted small" style="font-weight:400">· ' + esc(r.unit) + '</span>' : '') + '</div>' +
+        '<input type="number" inputmode="decimal" min="0" step="1" style="width:82px;text-align:center;padding:7px 4px;font-size:14px" value="' + (r.price == null ? '' : r.price) + '" placeholder="—" onchange="setTradePrice(\'' + esc(r.k) + '\', this.value)">' +
+        '<button class="btn ghost sm" style="width:34px;min-width:34px;padding:6px 0" onclick="setTradePrice(\'' + esc(r.k) + '\', \'\')" title="امسح السعر">✕</button>' +
       '</div>';
     }).join('') + '</div>';
   html += '<div class="card"><button class="btn ghost" onclick="clearTradePrices()">امسح كل أسعار المهنة</button></div>';
