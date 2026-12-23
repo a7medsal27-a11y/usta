@@ -577,7 +577,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.48.3';
+var APP_VERSION = '1.48.4';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -6213,7 +6213,7 @@ function __typeCancel(){
 
 /* ================= تنبيه المراجعة (كهربا/تكييف/مقاولات) ================= */
 var REVIEW_TRADES = {'كهرباء':1, 'تكييف':1, 'مقاولات':1};
-var REVIEW_TXT = 'تقدير مبدئي — لازم فني أو مهندس معتمد يراجع قبل التنفيذ';
+var REVIEW_TXT = 'تقدير مبدئي — فني معتمد يراجع قبل التنفيذ';
 function needsReview(trade){
   var t = canonTrade(trade || '');
   return !!REVIEW_TRADES[t];
@@ -7143,6 +7143,7 @@ function viewCost(id){
       '<div>مساحة الدهان (جدران + سقف): <b>' + m2(a.paint) + ' م²</b></div>' +
     '</div></div>';
 
+  if(needsReview(trade)) html += reviewBanner();
   html += '<div class="card"><h2>الخامات</h2>' +
     '<div class="muted small" style="margin-bottom:8px">الصافي من المقاسات، والهالك نسبة زيادة، واللي بتشتريه هو الرقم الكبير. دوس على النسبة تكتب نسبتك.</div>' +
     lines.map(function(l){
