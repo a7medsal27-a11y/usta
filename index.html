@@ -155,6 +155,12 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
   font-size:11.5px;font-weight:700;font-family:inherit;display:inline-flex;align-items:center;gap:4px;max-width:38vw;cursor:pointer}
 .admchip b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px}
 .admchip .car{font-size:9px;opacity:.85}
+.tsheet .btn.danger{background:#b91c1c;color:#fff}
+.tsheet #typein{border:1px solid var(--line);border-radius:10px;font-family:inherit}
+.revban{display:flex;gap:8px;align-items:flex-start;background:#fff4e5;border:1px solid #e0a458;
+  border-radius:12px;padding:10px 12px;margin:10px 0;color:#7a4a00;font-size:12.5px;font-weight:700;line-height:1.5}
+.revban svg{flex:0 0 auto;margin-top:2px}
+.revrep{border:2px solid #b45309;background:#fff4e5;color:#7a4a00;font-weight:700;padding:8px 10px;border-radius:8px;margin:10px 0;font-size:11pt}
 .admtrade{position:fixed;bottom:92px;right:14px;z-index:36;display:flex;align-items:center;gap:6px;
   background:#0b3d36;color:#fff;border:0;border-radius:999px;padding:9px 13px;font-size:13px;font-weight:700;
   box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:pointer;max-width:62vw;font-family:inherit}
@@ -590,7 +596,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.43.4';
+var APP_VERSION = '1.44.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1453,7 +1459,17 @@ function viewLock(){
           '<button class="btn" type="submit" style="margin-top:12px">' + (pinSet ? 'فتح كأدمن' : 'احفظ الـPIN وافتح') + '</button>' +
         '</form>' +
       '</div>' +
-      '<button class="btn ghost" type="button" style="width:100%" onclick="enterAsUser()">أنا صنايعي — متابعة</button>' +
+      (userPinSet()
+        ? '<button class="btn ghost" type="button" style="width:100%" onclick="showUserPinBox()">أنا صنايعي — اكتب الـPIN</button>' +
+          '<div id="upinbox" style="display:none;margin-top:10px">' +
+            '<form novalidate onsubmit="return openUserPin(event)">' +
+              '<label>PIN الصنايعي</label>' +
+              '<input name="upin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" style="text-align:center;font-size:20px;letter-spacing:4px">' +
+              '<div id="upinerr2" class="ferr" style="display:none;margin-top:8px"></div>' +
+              '<button class="btn" type="submit" style="margin-top:12px">افتح</button>' +
+            '</form>' +
+          '</div>'
+        : '<button class="btn ghost" type="button" style="width:100%" onclick="enterAsUser()">أنا صنايعي — متابعة</button>') +
       '<div class="muted small" style="margin-top:14px;text-align:center">الإصدار <span class="ltr">v' + APP_VERSION + '</span> · <a href="#" onclick="forceUpdate();return false">حدّث التطبيق</a></div>' +
     '</div>' +
   '</div>';
@@ -1463,6 +1479,13 @@ function showPinBox(){
   if(!b) return;
   b.style.display = 'block';
   var inp = b.querySelector('input[name=pin]');
+  if(inp){ try{ inp.focus(); }catch(e){} }
+}
+function showUserPinBox(){
+  var b = document.getElementById('upinbox');
+  if(!b) return;
+  b.style.display = 'block';
+  var inp = b.querySelector('input[name=upin]');
   if(inp){ try{ inp.focus(); }catch(e){} }
 }
 function forceUpdate(){
@@ -2307,7 +2330,10 @@ function delRoom(id, rid){
 }
 function delJob(id){
   var j=job(id); if(!j) return;
-  if(!confirm('تمسح المشروع ده كله؟')) return;
+  askType({title:'مسح المشروع', msg:'هتمسح «' + (j.title||'المشروع') + '» وكل قياساته ونوتاته ومدفوعاته' + (photoCount(j) ? ' و' + photoCountTxt(photoCount(j)) : '') + '. مش هيرجع تاني.', word:'امسح', ok:'امسح المشروع', onOk:function(){ delJobNow(id); }});
+}
+function delJobNow(id){
+  var j=job(id); if(!j) return;
   var gone = (j.photos && j.photos.items) || [];
   photosDeleteJob(id).catch(function(){});
   gone.forEach(function(it){ if(PHOTO_URLS[it.id]){ URL.revokeObjectURL(PHOTO_URLS[it.id]); delete PHOTO_URLS[it.id]; } });
@@ -7050,6 +7076,18 @@ function viewSettings(){
     '<div class="row" style="margin-top:6px"><span class="muted">إصدار البيانات</span><b class="ltr">' + (DB.schema || SCHEMA) + '</b></div>' +
     '<div class="muted small" style="margin-top:8px">لو حصلت مشكلة، اكتب الرقم ده. تحديث التطبيق بيفتح بياناتك زي ما هي، ومش بيمسحها — ولو حصل حاجة، ارجع نسخة احتياطية من فوق.</div></div>';
 
+  if(!isAdmin()){
+    var upin = userPinSet();
+    html += '<div class="card"><h2>PIN حسابك</h2>' +
+      (upin
+        ? '<div class="row"><div style="flex:1"><b>حسابك مقفول بـPIN</b><div class="muted small">التطبيق بيسأل عليه كل مرة يتفتح.</div></div><span class="pill paid">مقفول</span></div>' +
+          '<button class="btn sec" style="margin-top:10px" onclick="userPinSheet(\'change\')">غيّر الـPIN</button>' +
+          '<button class="btn ghost" style="margin-top:8px" onclick="userPinRemove()">شيل الـPIN</button>'
+        : '<div class="row"><div style="flex:1"><b>مفيش PIN على حسابك</b><div class="muted small">أي حد شايل الموبايل مفتوح يقدر يفتح التطبيق ويشوف كل بياناتك: المشاريع والعملاء والفلوس.</div></div></div>' +
+          '<button class="btn sec" style="margin-top:10px" onclick="userPinSheet()">حط PIN لحسابك</button>' +
+          '<div class="muted small" style="margin-top:8px">اختياري — لو حبيت، التطبيق بيسأل عليه كل مرة يتفتح.</div>') +
+    '</div>';
+  }
   html += '<div class="card"><h2>قفل</h2>' +
     '<button class="btn sec" onclick="lockApp()">قفل التطبيق</button>' +
     '<div class="muted small" style="margin-top:8px">هيرجع شاشة القفل على طول، وهيتقفل لوحده كل مرة تفتح التطبيق من جديد.</div></div>';
@@ -7184,7 +7222,11 @@ function clearJobPhotos(jobId){
   if(!j) return;
   var n = photoCount(j);
   if(!n) return;
-  if(!confirm('هتمسح ' + photoCountTxt(n) + ' بتاعة «' + (j.title || 'المشروع') + '» من الموبايل. مش هترجع تاني.')) return;
+  askType({title:'مسح صور المشروع', msg:'هتمسح ' + photoCountTxt(n) + ' بتاعة «' + (j.title || 'المشروع') + '» من الموبايل. مش هترجع تاني.', word:'امسح', ok:'امسح الصور', onOk:function(){ clearJobPhotosNow(jobId); }});
+}
+function clearJobPhotosNow(jobId){
+  var j = job(jobId);
+  if(!j) return;
   var chain = Promise.resolve();
   ((j.photos || {}).items || []).forEach(function(it){
     chain = chain.then(function(){
@@ -7247,7 +7289,11 @@ function cleanOrphanPhotos(){
   photoOrphans().then(function(list){
     if(!list.length){ toast('مفيش صور متروكة'); return; }
     var sz = list.reduce(function(s, r){ return s + ((r.blob && r.blob.size) || 0); }, 0);
-    if(!confirm('هتمسح ' + photoCountTxt(list.length) + ' (' + fmtBytes(sz) + ') مش مربوطة بأي مشروع. مش هترجع تاني.')) return;
+    askType({title:'مسح الصور المتروكة', msg:'هتمسح ' + photoCountTxt(list.length) + ' (' + fmtBytes(sz) + ') مش مربوطة بأي مشروع. مش هترجع تاني.', word:'امسح', ok:'امسحهم', onOk:function(){ cleanOrphanPhotosNow(list); }});
+    return;
+  });
+}
+function cleanOrphanPhotosNow(list){
     var chain = Promise.resolve();
     list.forEach(function(r){
       chain = chain.then(function(){
@@ -7256,7 +7302,6 @@ function cleanOrphanPhotos(){
       });
     });
     chain.then(function(){ toast('اتمسحت ' + photoCountTxt(list.length)); loadPhotoSpace(); loadPhotoJobs(); });
-  });
 }
 function loadPhotoOrphans(){
   var box = document.getElementById('phorph');
@@ -7327,8 +7372,9 @@ function changeAdminPin(){
   if(adminPinSave(a)) toast('الـPIN اتغيّر'); else toast('مش قادر أحفظ الـPIN');
 }
 function wipeAll(){
-  if(!confirm('هيتم مسح كل المشاريع نهائياً. متأكد؟')) return;
-  DB = freshDB(); saveNow(); go('#/'); toast('اتمسح كله');
+  askType({title:'مسح كل البيانات', msg:'هيتم مسح كل المشاريع والعمال والحضور والمدفوعات والأسعار والصور من الموبايل. مش هيرجع تاني غير من نسخة احتياطية.', word:'امسح', ok:'امسح كل حاجة', onOk:function(){
+    DB = freshDB(); saveNow(); go('#/'); toast('اتمسح كله');
+  }});
 }
 /* شريط الأدمن في الرئيسية: بيشوف كل المهن ويتنقل بينها */
 function adminBarHtml(){
@@ -7345,6 +7391,123 @@ function adminBarHtml(){
 }
 var __viewHomeBase = viewHome;
 viewHome = function(){ var h = __viewHomeBase.apply(null, arguments); return (isAdmin() && LOCK.ok) ? adminBarHtml() + h : h; };
+
+
+
+
+/* ================= PIN اختياري لحساب الصنايعي (مطفي افتراضيًا) ================= */
+var USER_PIN_KEY = 'usta_user_pin_v1';
+function userPinHash(pin){ return sha256Hex('usta|upin|v1|' + String(pin)); }
+function userPinSet(){ try{ return !!localStorage.getItem(USER_PIN_KEY); }catch(e){ return false; } }
+function userPinSave(pin){ try{ localStorage.setItem(USER_PIN_KEY, userPinHash(pin)); return true; }catch(e){ return false; } }
+function userPinOk(pin){ try{ var v = localStorage.getItem(USER_PIN_KEY); return !!v && v === userPinHash(pin); }catch(e){ return false; } }
+function userPinClear(){ try{ localStorage.removeItem(USER_PIN_KEY); return true; }catch(e){ return false; } }
+function userPinSheet(mode){
+  var old = document.getElementById('upinsheet');
+  if(old) old.remove();
+  var changing = (mode === 'change');
+  var box = document.createElement('div');
+  box.className = 'tsheet';
+  box.id = 'upinsheet';
+  box.onclick = function(e){ if(e.target === box) box.remove(); };
+  box.innerHTML = '<div class="panel">' +
+    '<h3>' + (changing ? 'غيّر PIN حسابك' : 'حط PIN لحسابك') + '</h3>' +
+    '<div class="muted small">الـPIN ده بيقفل حسابك إنت (مش الأدمن). من غير ما تكتبه، اللي شايل الموبايل مفتوح مش هيقدر يفتح التطبيق على بياناتك.</div>' +
+    '<label style="display:block;margin-top:12px">PIN جديد (٤ أرقام أو أكتر)</label>' +
+    '<input id="upin1" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" style="width:100%;padding:11px 12px;font-size:20px;letter-spacing:4px;text-align:center;border:1px solid var(--line);border-radius:10px;font-family:inherit">' +
+    '<label style="display:block;margin-top:10px">اكتبه تاني</label>' +
+    '<input id="upin2" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" style="width:100%;padding:11px 12px;font-size:20px;letter-spacing:4px;text-align:center;border:1px solid var(--line);border-radius:10px;font-family:inherit">' +
+    '<div id="upinerr" class="ferr" style="display:none;margin-top:8px"></div>' +
+    '<div class="wrap" style="margin-top:12px">' +
+      '<button class="btn" onclick="userPinSaveUI()">احفظ الـPIN</button>' +
+      '<button class="btn sec" onclick="document.getElementById(\'upinsheet\').remove()">إلغاء</button>' +
+    '</div>' +
+  '</div>';
+  document.body.appendChild(box);
+  setTimeout(function(){ try{ document.getElementById('upin1').focus(); }catch(e){} }, 60);
+}
+function userPinSaveUI(){
+  var a = String((document.getElementById('upin1')||{}).value || '').trim();
+  var b = String((document.getElementById('upin2')||{}).value || '').trim();
+  var err = document.getElementById('upinerr');
+  function fail(m){ if(err){ err.style.display='block'; err.textContent = m; } }
+  if(a.length < 4) return fail('الـPIN لازم ٤ أرقام على الأقل.');
+  if(a !== b) return fail('الرقمين مش زي بعض.');
+  if(!userPinSave(a)) return fail('مش قادر أحفظ الـPIN على الجهاز ده.');
+  var sh = document.getElementById('upinsheet'); if(sh) sh.remove();
+  toast('الـPIN اتحفظ — هيتطلب كل مرة تفتح التطبيق');
+  render();
+}
+function userPinRemove(){
+  if(!confirm('هتشيل الـPIN من حسابك؟ بعد كده أي حد يفتح التطبيق بيشوف كل بياناتك.')) return;
+  userPinClear();
+  toast('الـPIN اتشال');
+  render();
+}
+function openUserPin(e){
+  e.preventDefault();
+  var f = e.target, err = document.getElementById('upinerr2');
+  var pin = String(f.upin.value || '').trim();
+  function fail(m){ if(err){ err.style.display='block'; err.textContent = m; } f.upin.value=''; try{ f.upin.focus(); }catch(x){} return false; }
+  if(!userPinOk(pin)) return fail('الـPIN غلط. جرب تاني.');
+  if(err){ err.style.display='none'; err.textContent=''; }
+  enterAsUser();
+  return false;
+}
+
+/* ================= تأكيد بالكتابة قبل أي مسح ================= */
+function askType(opt){
+  var id = 'typesheet';
+  var old = document.getElementById(id);
+  if(old) old.remove();
+  var word = opt.word || 'امسح';
+  var box = document.createElement('div');
+  box.className = 'tsheet';
+  box.id = id;
+  box.innerHTML = '<div class="panel">' +
+    '<h3>' + esc(opt.title || 'متأكد؟') + '</h3>' +
+    '<div class="muted small">' + esc(opt.msg || '') + '</div>' +
+    '<div class="muted small" style="margin-top:10px">اكتب كلمة <b>' + esc(word) + '</b> في الخانة عشان تأكد. مش هينفع بضغطة واحدة.</div>' +
+    '<input id="typein" type="text" autocomplete="off" placeholder="' + esc(word) + '" style="width:100%;padding:11px 12px;font-size:16px;text-align:center;margin-top:8px">' +
+    '<div class="wrap" style="margin-top:12px">' +
+      '<button class="btn danger" id="typeok" disabled onclick="__typeOk()">' + esc(opt.ok || 'امسح') + '</button>' +
+      '<button class="btn sec" onclick="__typeCancel()">إلغاء</button>' +
+    '</div>' +
+  '</div>';
+  document.body.appendChild(box);
+  window.__TYPE_CB = opt.onOk || null;
+  window.__TYPE_WORD = word;
+  var inp = document.getElementById('typein');
+  inp.oninput = function(){
+    var ok = document.getElementById('typeok');
+    if(ok) ok.disabled = (arNorm(inp.value) !== arNorm(word));
+  };
+  setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 60);
+}
+function __typeOk(){
+  var cb = window.__TYPE_CB;
+  __typeCancel();
+  if(typeof cb === 'function') cb();
+}
+function __typeCancel(){
+  var b = document.getElementById('typesheet');
+  if(b) b.remove();
+  window.__TYPE_CB = null;
+}
+
+/* ================= تنبيه المراجعة (كهربا/تكييف/مقاولات) ================= */
+var REVIEW_TRADES = {'كهرباء':1, 'تكييف':1, 'مقاولات':1};
+var REVIEW_TXT = 'تقدير مبدئي — لازم فني أو مهندس معتمد يراجع قبل التنفيذ';
+function needsReview(trade){
+  var t = canonTrade(trade || '');
+  return !!REVIEW_TRADES[t];
+}
+function reviewBanner(){
+  return '<div class="revban">' + ICON.win + '<div>' + REVIEW_TXT + '</div></div>';
+}
+function reviewReportLine(){
+  return '<div class="revrep">' + REVIEW_TXT + '</div>';
+}
 
 /* ================= مبدّل المهنة للأدمن ================= */
 function setAdminTrade(t){
@@ -7613,9 +7776,10 @@ function setTradePrice(k, v){
 function clearTradePrices(){
   var trade = activeTrade();
   if(!trade) return;
-  if(!confirm('هتمسح كل أسعار مهنة ' + trade + '؟ المشاريع القديمة مش هتتأثر — بس المشاريع الجديدة هتبدأ من غير سعر.')) return;
-  Object.keys(DB.prices || {}).forEach(function(key){ if(key.indexOf(trade + '|') === 0) delete DB.prices[key]; });
-  saveNow(); toast('اتمسحت'); render();
+  askType({title:'مسح أسعار المهنة', msg:'هتمسح كل أسعار مهنة ' + trade + '. المشاريع القديمة مش هتتأثر — بس المشاريع الجديدة هتبدأ من غير سعر.', word:'امسح', ok:'امسح الأسعار', onOk:function(){
+    Object.keys(DB.prices || {}).forEach(function(key){ if(key.indexOf(trade + '|') === 0) delete DB.prices[key]; });
+    saveNow(); toast('اتمسحت'); render();
+  }});
 }
 
 /* ================= ZIP بسيط (store) للنسخة الاحتياطية ================= */
@@ -10810,6 +10974,7 @@ function viewWs(jobId, k){
       wsRatesHtml(jobId, k, T) + '</div>';
   }
 
+  if(needsReview(trade)) html += reviewBanner();
   html += '<div class="card"><h2>' + (++n) + '. الحساب</h2>' +
     (res && res.rows && res.rows.length
       ? '<div class="muted small" style="margin-bottom:8px">كل بند وكميته، وتحته الحساب عشان تراجعه.</div>' + wsRowsHtml(res)
@@ -11280,6 +11445,7 @@ function viewReport(jobId){
     '<div class="row"><span class="k">العنوان</span><span style="max-width:60%;text-align:left">' + esc(d.address) + '</span></div>' +
     '<div class="row"><span class="k">نوع الشغل</span><span>' + esc(d.trade) + '</span></div>' +
     '<div class="row"><span class="k">ميعاد الشغل</span><span>' + esc(d.date) + '</span></div>' +
+    (needsReview(d.trade) ? reviewReportLine() : '') +
     '<div class="divider"></div>' +
     '<h3>القياسات</h3>';
   if(!d.rooms.length) html += '<div class="k">مفيش قياسات مسجلة.</div>';
