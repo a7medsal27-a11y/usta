@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.41.0';
+var APP_VERSION = '1.42.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1534,6 +1534,7 @@ function render(){
   else if(parts[0]==='templates'){ app.innerHTML = viewTemplates(); nav.innerHTML = navBar('#/templates'); }
   else if(parts[0]==='check'){ app.innerHTML = viewCheck(); nav.innerHTML = navBar('#/check'); }
   else if(parts[0]==='prices'){ app.innerHTML = viewPrices(); nav.innerHTML = navBar('#/more'); }
+  else if(parts[0]==='photos'){ app.innerHTML = viewPhotos(); nav.innerHTML = navBar('#/more'); }
   else if(parts[0]==='labour'){ app.innerHTML = viewLabour(); nav.innerHTML = navBar('#/workers'); }
   else if(parts[0]==='search'){ app.innerHTML = viewSearch(); nav.innerHTML = navBar('#/'); var _sq = document.getElementById('sq'); if(_sq){ try{ _sq.focus(); }catch(e){} } }
   else if(parts[0]==='settings'){ app.innerHTML = viewSettings(); nav.innerHTML = navBar('#/settings'); }
@@ -1766,6 +1767,7 @@ function viewMore(){
     '<a href="#/templates"><span class="ic">' + ICON.plan + '</span><span>القوالب<small>شغل جاهز تبدأ منه وتغيّر مقاساته</small></span></a>' +
     '<a href="#/workers"><span class="ic">' + ICON.user + '</span><span>العمال والحضور<small>حضور يومي، يوميات، والباقي لكل عامل</small></span></a>' +
     '<a href="#/labour"><span class="ic">' + ICON.doc + '</span><span>كشف العمال بالشهر<small>مستحق كل عامل واتدفع له والباقي</small></span></a>' +
+    '<a href="#/photos"><span class="ic">' + ICON.image + '</span><span>صور الشغل<small>مساحة الصور، ضغط وتنضيف</small></span></a>' +
     '<a href="#/clients"><span class="ic">' + ICON.user + '</span><span>العملاء<small>كل عميل ومشاريعه والمتبقي عليه</small></span></a>' +
     '<a href="#/search"><span class="ic">' + ICON.search + '</span><span>بحث<small>مشروع أو عميل بالاسم أو التليفون</small></span></a>' +
     '<a href="#/prices"><span class="ic">' + ICON.box + '</span><span>أسعار مهنتي<small>كل سعر كتبته، تعدّله أو تشيله</small></span></a>' +
@@ -7056,6 +7058,191 @@ function saveProfile(e){
 
 
 
+
+/* ================= مساحة الصور ================= */
+function fmtBytes(n){
+  n = num(n);
+  if(n < 1024) return n + ' بايت';
+  if(n < 1024 * 1024) return (Math.round(n / 1024)) + ' كيلو';
+  return (Math.round(n / 1048576 * 10) / 10) + ' ميجا';
+}
+function photoCap(j){
+  var c = num((j && j.photos && j.photos.cap));
+  return c > 0 ? c : PHOTO_MAX;
+}
+function photoBytesAll(){
+  return allPhotos().then(function(recs){
+    var total = 0, byJob = {};
+    recs.forEach(function(r){
+      var sz = (r.blob && r.blob.size) || 0;
+      total += sz;
+      byJob[r.jobId] = (byJob[r.jobId] || 0) + sz;
+    });
+    return {total: total, byJob: byJob, count: recs.length};
+  });
+}
+function compressBlob(blob, edge, q){
+  return new Promise(function(res){
+    var img = new Image();
+    var url = URL.createObjectURL(blob);
+    img.onload = function(){
+      var k = Math.min(1, edge / Math.max(img.width, img.height));
+      var cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(img.width * k));
+      cv.height = Math.max(1, Math.round(img.height * k));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      cv.toBlob(function(b){
+        URL.revokeObjectURL(url);
+        if(!b) return res(null);
+        res({blob: b, w: cv.width, h: cv.height});
+      }, 'image/jpeg', q);
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); res(null); };
+    img.src = url;
+  });
+}
+function compressJobPhotos(jobId, edge, q){
+  var j = job(jobId);
+  if(!j) return Promise.resolve({saved: 0, n: 0});
+  var items = (j.photos && j.photos.items) || [];
+  var saved = 0, n = 0;
+  var chain = Promise.resolve();
+  items.forEach(function(it){
+    chain = chain.then(function(){
+      return photoGet(it.id).then(function(rec){
+        if(!rec || !rec.blob) return null;
+        var before = rec.blob.size;
+        return compressBlob(rec.blob, edge, q).then(function(out){
+          if(!out || out.blob.size >= before) return null;
+          rec.blob = out.blob; rec.w = out.w; rec.h = out.h;
+          it.w = out.w; it.h = out.h;
+          if(PHOTO_URLS[it.id]){ URL.revokeObjectURL(PHOTO_URLS[it.id]); delete PHOTO_URLS[it.id]; }
+          return photoPut(rec).then(function(){
+            saved += before - out.blob.size;
+            n++;
+          });
+        });
+      }).catch(function(){});
+    });
+  });
+  return chain.then(function(){
+    j.photos = j.photos || {};
+    j.photos.cap = Math.max(photoCap(j), PHOTO_MAX * 2);
+    saveNow();
+    return {saved: saved, n: n};
+  });
+}
+function compressAllPhotos(){
+  var list = jobsOf().filter(function(j){ return photoCount(j) > 0; });
+  if(!list.length){ toast('مفيش صور تتحفظ'); return; }
+  if(!confirm('هنضغط صور ' + list.length + ' مشروع. الصور هتفضل زي ما هي بالعين، بس الموبايل هيفضى شوية، وبعدها تقدر تحط صور أكتر لكل مشروع.')) return;
+  toast('بيضغط الصور…');
+  var saved = 0, done = 0;
+  var chain = Promise.resolve();
+  list.forEach(function(j){
+    chain = chain.then(function(){
+      return compressJobPhotos(j.id, 960, 0.5).then(function(r){ saved += r.saved; done += r.n; });
+    });
+  });
+  chain.then(function(){
+    toast(done ? ('اتضغطت ' + done + ' صورة واتوفّر ' + fmtBytes(saved)) : 'الصور أصغر من كده خلاص — مفيش حاجة اتغيرت');
+    render();
+  });
+}
+function clearJobPhotos(jobId){
+  var j = job(jobId);
+  if(!j) return;
+  var n = photoCount(j);
+  if(!n) return;
+  if(!confirm('هتمسح ' + photoCountTxt(n) + ' بتاعة «' + (j.title || 'المشروع') + '» من الموبايل. مش هترجع تاني.')) return;
+  var chain = Promise.resolve();
+  ((j.photos || {}).items || []).forEach(function(it){
+    chain = chain.then(function(){
+      if(PHOTO_URLS[it.id]){ URL.revokeObjectURL(PHOTO_URLS[it.id]); delete PHOTO_URLS[it.id]; }
+      return photoDel(it.id).catch(function(){});
+    });
+  });
+  chain.then(function(){
+    j.photos = j.photos || {};
+    j.photos.items = [];
+    delete j.photos.before;
+    delete j.photos.after;
+    saveNow();
+    toast('اتمسحت');
+    render();
+  });
+}
+var PH_SPACE = null;
+function loadPhotoSpace(){
+  var el = document.getElementById('phspace');
+  if(!el) return;
+  photoBytesAll().then(function(t){
+    var jobs = jobsOf().filter(function(j){ return photoCount(j) > 0; });
+    var pct = 0, usageTxt = '', quotaTxt = '';
+    if(navigator.storage && navigator.storage.estimate){
+      return navigator.storage.estimate().then(function(est){
+        var usage = num(est.usage), quota = num(est.quota);
+        pct = quota ? Math.min(100, Math.round(usage / quota * 100)) : 0;
+        usageTxt = fmtBytes(usage); quotaTxt = fmtBytes(quota);
+        return {t: t, pct: pct, usageTxt: usageTxt, quotaTxt: quotaTxt};
+      });
+    }
+    return {t: t, pct: 0, usageTxt: '', quotaTxt: ''};
+  }).then(function(res){
+    var t = res.t;
+    var html = '<div style="font-weight:800;font-size:15px">الصور واخدة ' + fmtBytes(t.total) + '</div>' +
+      '<div class="muted small">' + t.count + ' صورة في ' + jobs.length + ' مشروع</div>';
+    if(res.quotaTxt){
+      html += '<div style="height:8px;background:#e9eeeb;border-radius:99px;margin-top:10px;overflow:hidden">' +
+        '<div style="height:8px;width:' + Math.max(2, res.pct) + '%;background:' + (res.pct > 80 ? '#c2410c' : '#0f766e') + '"></div></div>' +
+        '<div class="muted small" style="margin-top:6px">التطبيق واخد ' + res.usageTxt + ' من ' + res.quotaTxt + ' متاحة للمتصفح (' + res.pct + '%)</div>';
+    }
+    el.innerHTML = html;
+  }).catch(function(){ el.innerHTML = '<div class="muted small">مش قادر أقرا المساحة</div>'; });
+}
+function viewPhotos(){
+  var jobs = jobsOf().filter(function(j){ return photoCount(j) > 0; });
+  var html = topbar('صور الشغل', tradeLabel() || '');
+  html += '<div class="card" id="phspace"><div class="muted small">بيحسب…</div></div>';
+  html += '<div class="card"><button class="btn sec" onclick="compressAllPhotos()">' + ICON.image + ' اضغط كل الصور وفضّي مساحة</button>' +
+    '<div class="muted small" style="margin-top:8px">الضغط بيصغّر الصورة لـ960 بكسل. الصورة بتفضل واضحة، والمساحة اللي بتتوفّر بتخليك تحط صور أكتر لكل مشروع.</div></div>';
+  if(!jobs.length){
+    html += '<div class="card"><div class="empty">مفيش صور في المهنة دي لسه.<br>صور «قبل وبعد» من داخل أي مشروع.</div></div>';
+  } else {
+    html += '<div class="card"><h2>لكل مشروع</h2><div id="phjobs"><div class="muted small">بيحسب…</div></div></div>';
+  }
+  html += '<div style="height:20px"></div>';
+  setTimeout(function(){ loadPhotoSpace(); loadPhotoJobs(); }, 30);
+  return html;
+}
+function loadPhotoJobs(){
+  var box = document.getElementById('phjobs');
+  if(!box) return;
+  photoBytesAll().then(function(t){
+    var jobs = jobsOf().filter(function(j){ return photoCount(j) > 0; });
+    if(!jobs.length){ box.innerHTML = '<div class="muted small">مفيش صور</div>'; return; }
+    box.innerHTML = jobs.map(function(j){
+      var n = photoCount(j), cap = photoCap(j), sz = t.byJob[j.id] || 0;
+      return '<div style="padding:10px 0;border-bottom:1px solid #eef1ef">' +
+        '<div class="row"><div style="flex:1;min-width:0"><b style="font-size:15px">' + esc(j.title || 'من غير اسم') + '</b>' +
+        '<div class="muted small">' + photoCountTxt(n) + ' · ' + fmtBytes(sz) + ' · الحد ' + cap + ' صورة</div></div>' +
+        '<span class="pill ' + (n >= cap ? 'late' : 'open') + '">' + n + '/' + cap + '</span></div>' +
+        '<div class="wrap" style="margin-top:8px">' +
+          '<button class="btn sec sm" onclick="compressOne(\'' + j.id + '\')">اضغط</button>' +
+          '<button class="btn ghost sm" onclick="clearJobPhotos(\'' + j.id + '\')">امسح الصور</button>' +
+          '<button class="btn sec sm" onclick="go(\'#/job/' + j.id + '\')">افتح المشروع</button>' +
+        '</div></div>';
+    }).join('');
+  }).catch(function(){ box.innerHTML = '<div class="muted small">مش قادر أقرا الصور</div>'; });
+}
+function compressOne(jobId){
+  toast('بيضغط…');
+  compressJobPhotos(jobId, 960, 0.5).then(function(r){
+    toast(r.n ? ('اتضغطت ' + r.n + ' صورة واتوفّر ' + fmtBytes(r.saved)) : 'الصور أصغر من كده خلاص');
+    loadPhotoSpace(); loadPhotoJobs();
+  });
+}
+
 /* ================= كشف حساب العمال بالشهر ================= */
 var LAB_M = '';
 var MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
@@ -8079,7 +8266,7 @@ function fmtPhotoTime(ts){
 /* زر «+ صورة قبل/بعد» بيفتح الكاميرا أو المعرض */
 function pickPhoto(id, kind){
   var j = job(id); if(!j) return;
-  if(photoCount(j) >= PHOTO_MAX){ toast('الحد الأقصى ' + PHOTO_MAX + ' صورة للمشروع — امسح صورة قديمة الأول'); return; }
+  if(photoCount(j) >= photoCap(j)){ toast('الحد الأقصى ' + photoCap(j) + ' صورة للمشروع — اضغط الصور من «صور الشغل» أو امسح صورة قديمة'); return; }
   PHOTO_PICK = {id: id, kind: kind};
   var inp = document.getElementById('phfile');
   if(!inp) return;
@@ -8093,7 +8280,7 @@ function setPhoto(e){
   e.target.value = '';
   if(!file || !pick) return;
   var j = job(pick.id); if(!j) return;
-  if(photoCount(j) >= PHOTO_MAX){ toast('الحد الأقصى ' + PHOTO_MAX + ' صورة للمشروع — امسح صورة قديمة الأول'); return; }
+  if(photoCount(j) >= photoCap(j)){ toast('الحد الأقصى ' + photoCap(j) + ' صورة للمشروع — اضغط الصور من «صور الشغل» أو امسح صورة قديمة'); return; }
   var fr = new FileReader();
   fr.onload = function(){
     var img = new Image();
