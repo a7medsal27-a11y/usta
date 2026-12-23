@@ -572,7 +572,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.37.0';
+var APP_VERSION = '1.37.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1958,7 +1958,7 @@ function tabMeas(j){
     '</div>' +
     '<div class="divider"></div>' +
     ((j.rooms||[]).length
-      ? '<div class="row"><span class="muted">تقدير الخامات</span><span class="money">' + (jobCostAny(j) ? money(jobCost(j)) : '—') + '</span></div>'
+      ? '<div class="row"><span class="muted">تقدير الخامات</span><span class="money">' + money(jobCost(j)) + '</span></div>'
       : '<div class="muted small">الخامات بتتحسب بعد أول قياس — قيس مكان الأول.</div>') +
     (j.address ? '<div class="muted small" style="margin-top:8px">' + esc(j.address) + '</div>' : '') +
   '</div>';
@@ -1982,7 +1982,7 @@ function tabPay(j){
   var paid = jobPaid(j), price = num(j.price), due = jobDue(j);
   var html = '<div class="card"><h2>الدفعات</h2>' +
     '<div class="row"><span class="muted">المدفوع</span><span class="money green">' + money(paid) + '</span></div>' +
-    '<div class="row" style="margin-top:6px"><span class="muted">المتبقي</span><span class="money ' + (due>0?'red':'') + '">' + (price>0 ? money(due) : '—') + '</span></div>' +
+    '<div class="row" style="margin-top:6px"><span class="muted">المتبقي</span><span class="money ' + (due>0?'red':'') + '">' + money(due) + '</span></div>' +
     (price<=0 ? '<div class="hint">مفيش سعر متفق عليه لسه. حدده من «تعديل» أو من تبويب التقارير.</div>' : '') +
     '<form novalidate onsubmit="return addPayForm(event,\'' + j.id + '\')" style="margin-top:12px">' +
       '<label>دفعة جديدة (ج.م)</label><input name="amount" type="number" inputmode="decimal" min="0" step="1" placeholder="0" required>' +
@@ -2050,11 +2050,11 @@ function tabRep(j){
 
   html += '<div class="card"><h2>تقرير المشروع</h2>' +
     (landArea(j) > 0 ? '<div class="row"><span class="muted">مساحة الأرض</span><span class="money">' + m2(landArea(j)) + ' م²</span></div>' : '') +
-    '<div class="row"><span class="muted">تقدير الخامات</span><span class="money">' + (costAny?money(cost):'—') + '</span></div>' +
+    '<div class="row"><span class="muted">تقدير الخامات</span><span class="money">' + money(cost) + '</span></div>' +
     (!(j.rooms||[]).length ? '<div class="hint">مفيش خامات لسه — الخامات بتتحسب من القياسات.</div>'
       : (costAny ? '' : '<div class="hint">الكميات محسوبة، بس لسه مفيش أسعار — اكتب سعر الوحدة في شاشة الخامات.</div>')) +
-    '<div class="row" style="margin-top:6px"><span class="muted">السعر المتفق عليه</span><span class="money">' + (price>0?money(price):'—') + '</span></div>' +
-    '<div class="row" style="margin-top:6px"><span class="muted">المدفوع / المتبقي</span><span class="money">' + money(paid) + ' / ' + (price>0?money(price-paid):'—') + '</span></div>' +
+    '<div class="row" style="margin-top:6px"><span class="muted">السعر المتفق عليه</span><span class="money">' + money(price) + '</span></div>' +
+    '<div class="row" style="margin-top:6px"><span class="muted">المدفوع / المتبقي</span><span class="money">' + money(paid) + ' / ' + money(Math.max(0, price - paid)) + '</span></div>' +
     '<button class="btn" style="margin-top:12px" onclick="go(\'#/report/' + j.id + '\')">' + ICON.doc + ' افتح التقرير واطبعه</button>' +
     '<button class="btn sec" style="margin-top:10px" onclick="saveTemplate(\'' + j.id + '\')">احفظ المشروع كقالب</button>' +
   '</div>';
