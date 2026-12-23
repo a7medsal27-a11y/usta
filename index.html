@@ -596,7 +596,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.45.1';
+var APP_VERSION = '1.45.2';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -6711,6 +6711,21 @@ function aiSend(){
   AI_PENDING = {actions: lp.actions, say: lp.say};
   aiConfirmSheet();
 }
+function aiLine(a){
+  if(!a) return '';
+  var op = a.op || '';
+  var nm = a.name || a.label || '';
+  if(op === 'room') return 'مكان جديد: ' + (nm || 'من غير اسم') + ((num(a.w) > 0 && num(a.d) > 0) ? ' — ' + a.w + ' × ' + a.d + ' م' : '');
+  if(op === 'group') return 'إضافة ' + (a.group || 'القطع') + ((a.scope === 'all') ? ' في كل الأماكن' : '');
+  if(op === 'layout') return 'تخطيط جاهز: ' + (a.layout || '');
+  if(op === 'remove') return 'شيل قطعة من الأوضة';
+  if(op === 'add') return 'إضافة ' + (nm || 'قطعة');
+  if(op === 'move') return 'تحريك ' + (nm || 'قطعة');
+  if(op === 'rotate') return 'لف ' + (nm || 'قطعة');
+  if(op === 'rename') return 'تغيير اسم المكان إلى ' + (nm || '');
+  return nm ? ('تعديل: ' + nm) : 'تعديل في الأوضة';
+}
+
 function aiConfirmSheet(){
   var p = AI_PENDING; if(!p) return;
   var old = document.getElementById('aibox'); if(old) old.remove();
