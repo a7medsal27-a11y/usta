@@ -239,7 +239,7 @@ audio{width:100%;margin-top:8px}
 .st-seg button{flex:1;border:0;background:transparent;border-radius:999px;padding:6px 3px;font-family:inherit;font-size:11.5px;font-weight:800;color:#41524e;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
 .st-seg button svg{width:15px;height:15px}
 .st-seg button.on{background:#1F6E6A;color:#fff}
-.st-canvas{position:relative;margin:6px 8px 0;border-radius:16px;border:1px solid #e7e2d7;overflow:hidden;height:calc(100vh - 300px);min-height:280px;background-color:#FBFAF6;background-image:linear-gradient(#eceee9 1px,transparent 1px),linear-gradient(90deg,#eceee9 1px,transparent 1px);background-size:26px 26px}
+.st-canvas{position:relative;margin:6px 8px 0;border-radius:16px;border:1px solid #e7e2d7;overflow:hidden;height:calc(100vh - 356px);min-height:260px;background-color:#FBFAF6;background-image:linear-gradient(#eceee9 1px,transparent 1px),linear-gradient(90deg,#eceee9 1px,transparent 1px);background-size:26px 26px}
 .st-canvas .plansvg{width:100%;height:100%;display:block;touch-action:none}
 .st-empty .btn{width:auto;flex:0 0 auto;padding:12px 18px}
 .st-tools{position:absolute;right:6px;top:10px;width:48px;display:flex;flex-direction:column;gap:2px;background:rgba(255,255,255,.97);border:1px solid #e7e2d7;border-radius:13px;padding:5px 3px;box-shadow:0 3px 12px rgba(16,40,36,.08);transition:opacity .18s}
@@ -4294,11 +4294,17 @@ function stFitView(){
   if(!svg || !wrap) return;
   var b = stRoomBounds(j);
   var cw = wrap.clientWidth || 370, ch = wrap.clientHeight || 500;
-  var W = Math.max(b.w, 0.6) / 0.55;
-  var H = W * (ch / cw);
-  var needH = b.h + 1.35;
-  if(H < needH){ H = needH; W = H * (cw / ch); }
-  var cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  var W0 = Math.max(b.w, 0.6) / 0.80;
+  var padR = 0.45;                       /* مساحة شريط الأدوات على اليمين */
+  var W = W0 + padR;
+  var needH = b.h + 1.15;
+  var fh = cw * (needH / W);             /* ارتفاع الكادر على قد الرسمة */
+  if(fh < 320){ fh = 320; }
+  if(fh > ch){ fh = ch; }
+  var H = W * (fh / cw);
+  var cvEl = wrap.parentNode;
+  if(cvEl && cvEl.classList && cvEl.classList.contains('st-canvas')) cvEl.style.height = Math.round(fh) + 'px';
+  var cx = b.x + b.w / 2 + padR / 2, cy = b.y + b.h / 2;
   var vb = {x: cx - W / 2, y: cy - H / 2, w: W, h: H};
   PLAN.vb = vb;
   svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
@@ -4379,17 +4385,17 @@ function stCenterSvg(r){
   }
   var fsD = Math.min(fs1, fs2);
   var showLines = (d >= 1.7);
-  var out = '<text pointer-events="none" x="' + cx + '" y="' + (cy - fsName * (showLines ? 1.0 : 0.2)) + '" font-size="' + fsName + '" text-anchor="middle" fill="#173c37" font-family="Tahoma, sans-serif" font-weight="800">' + esc(name) + '</text>';
+  var out = '<text pointer-events="none" x="' + cx + '" y="' + (cy - fsName * (showLines ? 1.0 : 0.2)) + '" font-size="' + fsName + '" text-anchor="middle" fill="#173c37" font-family="Tahoma, sans-serif" font-weight="800" paint-order="stroke" stroke="#fbfdfc" stroke-width="0.055" stroke-linejoin="round">' + esc(name) + '</text>';
   if(showLines){
-    out += '<text pointer-events="none" x="' + cx + '" y="' + (cy + fsName * 0.1) + '" font-size="' + fs1 + '" text-anchor="middle" fill="#5b6b66" font-family="Tahoma, sans-serif">' + l1 + '</text>' +
-      '<text pointer-events="none" x="' + cx + '" y="' + (cy + fsName * 0.1 + fsD * 1.9) + '" font-size="' + fs2 + '" text-anchor="middle" fill="#5b6b66" font-family="Tahoma, sans-serif">' + l2 + '</text>';
+    out += '<text pointer-events="none" x="' + cx + '" y="' + (cy + fsName * 0.1) + '" font-size="' + fs1 + '" text-anchor="middle" fill="#5b6b66" font-family="Tahoma, sans-serif" paint-order="stroke" stroke="#fbfdfc" stroke-width="0.045" stroke-linejoin="round">' + l1 + '</text>' +
+      '<text pointer-events="none" x="' + cx + '" y="' + (cy + fsName * 0.1 + fsD * 1.9) + '" font-size="' + fs2 + '" text-anchor="middle" fill="#5b6b66" font-family="Tahoma, sans-serif" paint-order="stroke" stroke="#fbfdfc" stroke-width="0.045" stroke-linejoin="round">' + l2 + '</text>';
   }
   return out;
 }
 function stDimsSvg(j){
   var rooms = j.rooms || [];
   if(!rooms.length) return '';
-  var gap = 0.42, out = '';
+  var gap = 0.3, out = '';
   function shared(r, side){
     return rooms.some(function(o){
       if(o.id === r.id) return false;
@@ -4454,10 +4460,30 @@ function stSideOf(r, x, y){
   ].sort(function(a, b){ return a.d - b.d; });
   return cands[0];
 }
+/* الليبل لازم يكون جوّه الوش الداخلي للحيطة — مش على الحيطة ولا برّاها */
+function stInnerRect(r){
+  var t = Math.min(0.11, Math.min(num(r.w), num(r.d)) / 8) + 0.03;
+  return {x0: num(r.x) + t, y0: num(r.y) + t, x1: num(r.x) + num(r.w) - t, y1: num(r.y) + num(r.d) - t};
+}
+function stLabelClamp(r, box){
+  var ir = stInnerRect(r);
+  var dx = 0, dy = 0;
+  if(box.x1 - box.x0 > ir.x1 - ir.x0) dx = (ir.x0 + ir.x1) / 2 - box.x;
+  else if(box.x0 < ir.x0) dx = ir.x0 - box.x0;
+  else if(box.x1 > ir.x1) dx = ir.x1 - box.x1;
+  if(box.y1 - box.y0 > ir.y1 - ir.y0) dy = (ir.y0 + ir.y1) / 2 - box.y;
+  else if(box.y0 < ir.y0) dy = ir.y0 - box.y0;
+  else if(box.y1 > ir.y1) dy = ir.y1 - box.y1;
+  var moved = Math.abs(dx) + Math.abs(dy);
+  if(!dx && !dy) return box;
+  var nb = stLabelBox(box.x + dx, box.y + dy, box.text, box.fs);
+  nb.moved = moved;
+  return nb;
+}
 function stLabelFits(rooms, box, placed){
   var ok = rooms.some(function(r){
-    var x0 = num(r.x) + 0.04, y0 = num(r.y) + 0.04, x1 = num(r.x) + num(r.w) - 0.04, y1 = num(r.y) + num(r.d) - 0.04;
-    return box.x0 >= x0 && box.x1 <= x1 && box.y0 >= y0 && box.y1 <= y1;
+    var ir = stInnerRect(r);
+    return box.x0 >= ir.x0 && box.x1 <= ir.x1 && box.y0 >= ir.y0 && box.y1 <= ir.y1;
   });
   if(!ok) return false;
   return !placed.some(function(p){
@@ -4465,43 +4491,59 @@ function stLabelFits(rooms, box, placed){
   });
 }
 function stLabelBox(x, y, text, fs){
-  var w = fs * 0.60 * String(text).length, h = fs * 1.2;
+  var w = fs * 0.66 * String(text).length, h = fs * 1.35;
   return {x: x, y: y, x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2, w: w, h: h, text: text, fs: fs};
 }
 /* بندوّر على مكان للّيبل جوّه الأوضة، ومش فوق ليبل تاني */
+/* الليبل جنب رمزه: تحت، فوق، يمين، شمال، وبعدين الأركان — وكلهم جوّه الحيطة */
 function stPlaceLabel(rooms, s, sz, text, placed){
   var x = num(s.x), y = num(s.y);
   var r = stRoomOf(rooms, x, y);
-  var fs = 0.14;
-  var cands = [];
-  if(r){
-    var cx = num(r.x) + num(r.w) / 2, cy = num(r.y) + num(r.d) / 2;
-    var vx = cx - x, vy = cy - y, L = Math.hypot(vx, vy) || 1;
-    vx /= L; vy /= L;
-    var d0 = sz.h / 2 + 0.18;
-    cands.push([x + vx * d0, y + vy * d0]);
-    cands.push([x + vx * d0 * 1.7, y + vy * d0 * 1.7]);
-    cands.push([x, y + sz.h / 2 + 0.18]);
-    cands.push([x, y - sz.h / 2 - 0.18]);
-    cands.push([x + sz.w / 2 + 0.3, y]);
-    cands.push([x - sz.w / 2 - 0.3, y]);
-  } else {
-    cands.push([x, y + sz.h / 2 + 0.18]);
+  var fs = 0.13;
+  var b0 = stLabelBox(x, y, text, fs);
+  var g = 0.09;
+  var hw = sz.w / 2, hh = sz.h / 2;
+  var cands = [
+    [x, y + hh + g + b0.h / 2],
+    [x, y - hh - g - b0.h / 2],
+    [x + hw + g + b0.w / 2, y],
+    [x - hw - g - b0.w / 2, y],
+    [x + hw + g + b0.w / 2, y + hh + g + b0.h / 2],
+    [x - hw - g - b0.w / 2, y - hh - g - b0.h / 2],
+    [x + hw + g + b0.w / 2, y - hh - g - b0.h / 2],
+    [x - hw - g - b0.w / 2, y + hh + g + b0.h / 2]
+  ];
+  /* للباب والشباك: جنب الفتحة على نفس الحيطة (بعيد عن نص الأوضة) */
+  if(r && (DOOR_KINDS2[s.kind] || WIN_KINDS2[s.kind])){
+    var sd = stSideOf(r, x, y);
+    var ax = -sd.ny, ay = sd.nx;
+    [0.55, -0.55, 0.9, -0.9].forEach(function(t){
+      cands.push([x + sd.nx * 0.35 + ax * t, y + sd.ny * 0.35 + ay * t]);
+    });
   }
-  var fallback = null;
+  var best = null, bestScore = 1e9;
   for(var i = 0; i < cands.length; i++){
     var box = stLabelBox(cands[i][0], cands[i][1], text, fs);
+    if(r) box = stLabelClamp(r, box);
     if(stLabelFits(rooms, box, placed)){ placed.push(box); return box; }
-    if(!fallback && r){
-      var inside = rooms.some(function(rr){
-        var x0 = num(rr.x) + 0.04, y0 = num(rr.y) + 0.04, x1 = num(rr.x) + num(rr.w) - 0.04, y1 = num(rr.y) + num(rr.d) - 0.04;
-        return box.x0 >= x0 && box.x1 <= x1 && box.y0 >= y0 && box.y1 <= y1;
-      });
-      if(inside) fallback = box;
-    }
+    var score = (box.moved || 0) * 3 + i * 0.02 + stLabelOverlap(box, placed) * 30;
+    if(score < bestScore){ bestScore = score; best = box; }
   }
-  if(fallback){ placed.push(fallback); return fallback; }
+  if(best && stLabelFits(rooms, best, placed) === false && best.moved === undefined && r){
+    var ir = stInnerRect(r);
+    if(!(best.x0 >= ir.x0 && best.x1 <= ir.x1 && best.y0 >= ir.y0 && best.y1 <= ir.y1)) return null;
+  }
+  if(best){ placed.push(best); return best; }
   return null;
+}
+function stLabelOverlap(box, placed){
+  var a = 0;
+  placed.forEach(function(p){
+    var w = Math.min(box.x1, p.x1) - Math.max(box.x0, p.x0);
+    var h = Math.min(box.y1, p.y1) - Math.max(box.y0, p.y0);
+    if(w > 0 && h > 0) a += w * h;
+  });
+  return a;
 }
 function stLabelSvg(b){
   if(!b) return '';
@@ -4519,19 +4561,19 @@ function stDoorSvg(rooms, s){
   var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
   var out = '';
   if(side.side === 't' || side.side === 'b'){
-    var wy = side.side === 't' ? y0 : y1;
+    var wy = side.side === 't' ? y0 + t / 2 : y1 - t / 2;   /* نص تخانة الحيطة */
     var iny = side.side === 't' ? 1 : -1;
-    var a = Math.min(Math.max(x - w / 2, x0 + 0.08), x1 - 0.08 - w);
+    var a = Math.min(Math.max(x - w / 2, x0 + t + 0.04), x1 - t - 0.04 - w);
     out += '<rect x="' + a + '" y="' + (wy - t / 2) + '" width="' + w + '" height="' + (t + 0.02) + '" fill="#ffffff"/>';
-    var hx = a, hy = wy + iny * (t / 2);
+    var hx = a, hy = wy;
     out += '<path d="M' + hx + ' ' + hy + 'L' + hx + ' ' + (hy + iny * w) + '" stroke="#0a5236" stroke-width="0.025"/>';
-    out += '<path d="M' + hx + ' ' + (hy + iny * w) + 'A' + w + ' ' + w + ' 0 0 ' + (iny > 0 ? 1 : 0) + ' ' + (hx + w) + ' ' + hy + '" fill="none" stroke="#0a5236" stroke-width="0.02" stroke-dasharray="0.1 0.06"/>';
+    out += '<path d="M' + hx + ' ' + (hy + iny * w) + 'A' + w + ' ' + w + ' 0 0 ' + (iny > 0 ? 0 : 1) + ' ' + (hx + w) + ' ' + hy + '" fill="none" stroke="#0a5236" stroke-width="0.02" stroke-dasharray="0.1 0.06"/>';
   } else {
-    var wx = side.side === 'l' ? x0 : x1;
+    var wx = side.side === 'l' ? x0 + t / 2 : x1 - t / 2;
     var inx = side.side === 'l' ? 1 : -1;
-    var b0 = Math.min(Math.max(y - w / 2, y0 + 0.08), y1 - 0.08 - w);
+    var b0 = Math.min(Math.max(y - w / 2, y0 + t + 0.04), y1 - t - 0.04 - w);
     out += '<rect x="' + (wx - t / 2) + '" y="' + b0 + '" width="' + (t + 0.02) + '" height="' + w + '" fill="#ffffff"/>';
-    var gx = wx + inx * (t / 2), gy = b0;
+    var gx = wx, gy = b0;
     out += '<path d="M' + gx + ' ' + gy + 'L' + (gx + inx * w) + ' ' + gy + '" stroke="#0a5236" stroke-width="0.025"/>';
     out += '<path d="M' + (gx + inx * w) + ' ' + gy + 'A' + w + ' ' + w + ' 0 0 ' + (inx > 0 ? 1 : 0) + ' ' + gx + ' ' + (gy + w) + '" fill="none" stroke="#0a5236" stroke-width="0.02" stroke-dasharray="0.1 0.06"/>';
   }
@@ -4548,15 +4590,15 @@ function stWindowSvg(rooms, s){
   var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
   var out = '';
   if(side.side === 't' || side.side === 'b'){
-    var wy = side.side === 't' ? y0 : y1;
-    var a = Math.min(Math.max(x - sz.w / 2, x0 + 0.08), x1 - 0.08 - sz.w);
+    var wy = side.side === 't' ? y0 + t / 2 : y1 - t / 2;
+    var a = Math.min(Math.max(x - sz.w / 2, x0 + t + 0.04), x1 - t - 0.04 - sz.w);
     out += '<rect x="' + a + '" y="' + (wy - t / 2) + '" width="' + sz.w + '" height="' + (t + 0.02) + '" fill="#ffffff"/>';
     [0.2, 0.5, 0.8].forEach(function(k){
       out += '<path d="M' + a + ' ' + (wy - t / 2 + t * k) + 'H' + (a + sz.w) + '" stroke="#0a5236" stroke-width="0.02"/>';
     });
   } else {
-    var wx = side.side === 'l' ? x0 : x1;
-    var b0 = Math.min(Math.max(y - sz.w / 2, y0 + 0.08), y1 - 0.08 - sz.w);
+    var wx = side.side === 'l' ? x0 + t / 2 : x1 - t / 2;
+    var b0 = Math.min(Math.max(y - sz.w / 2, y0 + t + 0.04), y1 - t - 0.04 - sz.w);
     out += '<rect x="' + (wx - t / 2) + '" y="' + b0 + '" width="' + (t + 0.02) + '" height="' + sz.w + '" fill="#ffffff"/>';
     [0.2, 0.5, 0.8].forEach(function(k){
       out += '<path d="M' + (wx - t / 2 + t * k) + ' ' + b0 + 'V' + (b0 + sz.w) + '" stroke="#0a5236" stroke-width="0.02"/>';
@@ -4564,50 +4606,58 @@ function stWindowSvg(rooms, s){
   }
   return out;
 }
+/* الرموز بترسم جوّه الوش الداخلي للحيطة: مفيش خط رمز بيعدّي الحيطة */
+function stSymDraw(rooms, s, sz){
+  var x = num(s.x), y = num(s.y);
+  var r = stRoomOf(rooms, x, y);
+  if(!r) return {x: x, y: y};
+  var ir = stInnerRect(r);
+  var hw = sz.w / 2, hh = sz.h / 2;
+  if(ir.x1 - ir.x0 > sz.w) x = Math.min(Math.max(x, ir.x0 + hw), ir.x1 - hw);
+  else x = (ir.x0 + ir.x1) / 2;
+  if(ir.y1 - ir.y0 > sz.h) y = Math.min(Math.max(y, ir.y0 + hh), ir.y1 - hh);
+  else y = (ir.y0 + ir.y1) / 2;
+  return {x: x, y: y};
+}
 function stSymbolsSvg(j){
   var rooms = j.rooms || [];
   var placed = [];
   /* نص الأوضة محجوز — الليبلات مش بتركب على الاسم والمساحة */
   rooms.forEach(function(r){
     var cx = num(r.x) + num(r.w) / 2, cy = num(r.y) + num(r.d) / 2;
-    var hw = num(r.w) * 0.44, hh = Math.min(0.5, num(r.d) * 0.24);
+    var l1 = 'المساحة: ' + m2(num(r.w) * num(r.d)) + ' م² · الارتفاع: ' + m2(num(r.h) || 2.8) + ' م';
+    var hw = Math.min(num(r.w) * 0.46, 0.17 * 0.55 * l1.length / 2 + 0.06);
+    var hh = Math.min(0.6, num(r.d) * 0.3);
     placed.push({x: cx, y: cy, x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh});
   });
-  var art = '', labels = '';
-  (j.symbols || []).forEach(function(s){
+  var items = (j.symbols || []).map(function(s){
     var sz = symSize(s.kind, s.r, s.k || 1, s);
-    var d = SYMS[s.kind] || {};
-    var nm = d.name || '';
-    if(DOOR_KINDS2[s.kind] || WIN_KINDS2[s.kind]){
+    var open = !!(DOOR_KINDS2[s.kind] || WIN_KINDS2[s.kind]);
+    var dp = open ? {x: num(s.x), y: num(s.y)} : stSymDraw(rooms, s, sz);
+    return {s: s, sz: sz, dp: dp, open: open, nm: (SYMS[s.kind] || {}).name || ''};
+  });
+  /* كل رموز المكان محجوزة الأول، فالليبلات مش بتركب على رمز تاني */
+  items.forEach(function(it){
+    placed.push({x: it.dp.x, y: it.dp.y, x0: it.dp.x - it.sz.w / 2, x1: it.dp.x + it.sz.w / 2,
+                 y0: it.dp.y - it.sz.h / 2, y1: it.dp.y + it.sz.h / 2});
+  });
+  var art = '';
+  items.forEach(function(it){
+    var s = it.s, sz = it.sz;
+    if(it.open){
       art += DOOR_KINDS2[s.kind] ? stDoorSvg(rooms, s) : stWindowSvg(rooms, s);
-      /* الليبل جوّه الأوضة جنب الفتحة */
-      var r = stRoomOf(rooms, num(s.x), num(s.y));
-      if(r && nm){
-        var side = stSideOf(r, num(s.x), num(s.y));
-        /* جنب الفتحة على الحيطة نفسها، جوه الأوضة — مش في نص الأوضة فوق الرموز */
-        var ax = side.ny, ay = side.nx;           /* اتجاه موازي للحيطة */
-        var off = sz.w / 2 + 0.28;
-        var cands = [
-          [num(s.x) + ax * off + side.nx * 0.3, num(s.y) + ay * off + side.ny * 0.3],
-          [num(s.x) - ax * off + side.nx * 0.3, num(s.y) - ay * off + side.ny * 0.3],
-          [num(s.x) + side.nx * 0.5, num(s.y) + side.ny * 0.5]
-        ];
-        var box = null;
-        for(var ci = 0; ci < cands.length && !box; ci++){
-          var bx = stLabelBox(cands[ci][0], cands[ci][1], nm, 0.13);
-          if(stLabelFits(rooms, bx, placed)){ placed.push(bx); box = bx; }
-        }
-        if(!box) box = stPlaceLabel(rooms, s, sz, nm, placed);
-        labels += stLabelSvg(box);
-      }
       return;
     }
     var col = (PLAN.hl === s.id) ? '#7c3aed' : '#0f6b46';
-    art += '<g class="plansym" data-id="' + s.id + '" transform="translate(' + num(s.x) + ',' + num(s.y) + ') rotate(' + (num(s.r) || 0) + ')" style="cursor:grab">' +
+    art += '<g class="plansym" data-id="' + s.id + '" transform="translate(' + it.dp.x + ',' + it.dp.y + ') rotate(' + (num(s.r) || 0) + ')" style="cursor:grab">' +
       '<rect x="' + (-sz.w / 2) + '" y="' + (-sz.h / 2) + '" width="' + sz.w + '" height="' + sz.h + '" fill="none" stroke="none" pointer-events="all"/>' +
       '<g fill="none" stroke="' + col + '" stroke-linejoin="round" stroke-linecap="round">' + symArt(s.kind, sz.w, sz.h, 0.02, col) + '</g>' +
     '</g>';
-    if(nm) labels += stLabelSvg(stPlaceLabel(rooms, s, sz, nm, placed));
+  });
+  var labels = '';
+  items.forEach(function(it){
+    if(!it.nm) return;
+    labels += stLabelSvg(stPlaceLabel(rooms, {x: it.dp.x, y: it.dp.y, kind: it.s.kind}, it.sz, it.nm, placed));
   });
   return art + '<g pointer-events="none">' + labels + '</g>';
 }
@@ -5144,11 +5194,18 @@ function layoutsOfPlace(trade, place){
 /* هل المهنة دي عندها تخطيطات أصلاً؟ (بتتسأل قبل ما نفتح الشيت) */
 function hasLayouts(trade){ return layoutsFor(trade).length > 0; }
 
-var LAY_PICK = {place:null, from:'3d'};
+var LAY_PICK = {place:null, from:'3d', trade:''};
+/* المهنة بتاعة المشروع نفسه — مش مهنة الحساب النشط */
+function layoutTrade(from){
+  var jb = (from === 'st') ? job(ST.jobId) : V3D_JOB;
+  var tr = (jb && canonTrade(jb.trade)) || curTrade();
+  return tr;
+}
 function openLayouts(from){
   LAY_PICK.from = from || '3d';
   LAY_PICK.place = null;
-  var tr = curTrade();
+  LAY_PICK.trade = layoutTrade(LAY_PICK.from);
+  var tr = LAY_PICK.trade;
   if(!hasLayouts(tr)){
     stSheet('تخطيطات جاهزة',
       '<div class="empty" style="padding:26px 10px">' +
@@ -5160,7 +5217,7 @@ function openLayouts(from){
   layoutsSheetPlaces(tr);
 }
 function layoutsSheetPlaces(tr){
-  tr = tr || curTrade();
+  tr = tr || LAY_PICK.trade || curTrade();
   var pls = layoutPlaces(tr);
   stSheet('تخطيطات جاهزة — ' + esc(tr),
     '<div class="muted small" style="margin-bottom:10px">اختار نوع المكان الأول، وبعدين المقاس اللي قريب من اللي عندك. التخطيط بيحط القطع بمقاساتها الحقيقية جوه المكان.</div>' +
@@ -5173,7 +5230,7 @@ function layoutsSheetPlaces(tr){
     '</div>');
 }
 function layoutsSheetSizes(place){
-  var tr = curTrade();
+  var tr = LAY_PICK.trade || curTrade();
   var list = layoutsOfPlace(tr, place);
   stSheet(placeName(place) + ' — المقاسات',
     '<button class="btn ghost sm" style="margin-bottom:10px" onclick="layoutsSheetPlaces()">‹ كل الأنواع</button>' +
