@@ -1239,7 +1239,7 @@ var SYM_DEFS = [
   ['water','نقطة مياه','سباكة','تركيبات',0.20,0.20,'M-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0'],
   ['sink','حوض','سباكة','تركيبات',0.60,0.45,'M-10-7h20v14h-20zM-6-3a3 3 0 1 0 6 0a3 3 0 1 0-6 0'],
   ['shower','دش','سباكة','تركيبات',0.90,0.90,'M-10-10h20v20h-20zM-6 6L6-6M-6-1L-1-6M1 6L6 1'],
-  ['toilet','تواليت','سباكة','تركيبات',0.40,0.65,'M-4.5-10h9v5h-9zM-5-5h10l-1.6 6a4 4 0 0 1-6.8 0z'],
+  ['toilet','قاعدة','سباكة','تركيبات',0.40,0.65,'M-4.5-10h9v5h-9zM-5-5h10l-1.6 6a4 4 0 0 1-6.8 0z'],
   ['bathtub','بانيو','سباكة','تركيبات',1.70,0.75,'M-11-6h22v12h-22zM-7-9v3M7-9v3'],
   ['heater','سخان','سباكة','تركيبات',0.50,0.90,'M-6-10h12v20h-12zM-3-4h6'],
   ['washer','غسالة','سباكة','تركيبات',0.60,0.60,'M-8-10h16v20h-16zM-4-6h4M0 3a4 4 0 1 0 0-8a4 4 0 0 0 0 8'],
@@ -4294,18 +4294,15 @@ function stFitView(){
   if(!svg || !wrap) return;
   var b = stRoomBounds(j);
   var cw = wrap.clientWidth || 370, ch = wrap.clientHeight || 500;
-  var W0 = Math.max(b.w, 0.6) / 0.74;
-  var padR = 0.45, padL = 0.32;          /* شريط الأدوات يمين + مساحة رقم البُعد شمال */
-  var W = W0 + padR + padL;
-  var needH = b.h + 1.15;
-  var fh = cw * (needH / W);             /* ارتفاع الكادر على قد الرسمة */
-  if(fh < 320){ fh = 320; }
-  if(fh > ch){ fh = ch; }
-  var H = W * (fh / cw);
-  var cvEl = wrap.parentNode;
-  if(cvEl && cvEl.classList && cvEl.classList.contains('st-canvas')) cvEl.style.height = Math.round(fh) + 'px';
-  var cx = b.x + b.w / 2 + (padR - padL) / 2, cy = b.y + b.h / 2;
-  var vb = {x: cx - W / 2, y: cy - H / 2, w: W, h: H};
+  var roomPx = cw * 0.60;                       /* عرض الأوضة ٦٠٪ من الكادر زي الموكاب */
+  var mL = cw * 0.085, mR = cw * 0.315;         /* شمال: رقم البُعد — يمين: رقم البُعد + شريط الأدوات */
+  var pxm = roomPx / Math.max(b.w, 0.6);
+  var W = b.w + (mL + mR) / pxm;
+  var H = W * (ch / cw);
+  var needH = b.h + 0.92;                        /* فوق وتحت: خط البُعد ورقمه */
+  if(H < needH){ H = needH; W = H * (cw / ch); }
+  var rcx = b.x + b.w / 2, rcy = b.y + b.h / 2;
+  var vb = {x: rcx - W * (mL + roomPx / 2) / cw, y: rcy - H / 2, w: W, h: H};
   PLAN.vb = vb;
   svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
 }
@@ -4360,9 +4357,21 @@ function stRoomBlock(j, r){
   return out;
 }
 
+function stTextDy(r){ return Math.min(0.06, num(r.d) * 0.03); }
+/* أوضة صغيرة مليانة رموز: بنسيب المساحة والمحيط بره الرسمة (موجودين تحت المخطط)
+   عشان الليبلات تلاقي مكان جنب رموزها */
+function stDenseRoom(r){
+  var j = job(PLAN.jobId); if(!j) return false;
+  var n = 0;
+  (j.symbols || []).forEach(function(s){
+    var rr = stRoomOf(j.rooms || [], num(s.x), num(s.y));
+    if(rr && rr.id === r.id) n++;
+  });
+  return n >= 3 && (num(r.w) * num(r.d)) < 8;
+}
 function stCenterSvg(r){
   var x = num(r.x), y = num(r.y), w = num(r.w), d = num(r.d);
-  var cx = x + w / 2, cy = y + d / 2;
+  var cx = x + w / 2, cy = y + d / 2 + stTextDy(r);
   var area = w * d, per = roomPerimeter(r), hh = num(r.h) || 2.8;
   var name = r.name || 'مكان';
   /* الخط بيتصغّر لحد ما السطر يدخل جوّه الأوضة — عشان مفيش كلام يطلع برّه ولا يركب على كلام */
@@ -4384,7 +4393,7 @@ function stCenterSvg(r){
     fs2 = fit(l2, 0.15, 0.15);
   }
   var fsD = Math.min(fs1, fs2);
-  var showLines = (d >= 1.7);
+  var showLines = (d >= 1.7) && !stDenseRoom(r);
   var out = '<text pointer-events="none" x="' + cx + '" y="' + (cy - fsName * (showLines ? 1.0 : 0.2)) + '" font-size="' + fsName + '" text-anchor="middle" fill="#173c37" font-family="Tahoma, sans-serif" font-weight="800" paint-order="stroke" stroke="#fbfdfc" stroke-width="0.055" stroke-linejoin="round">' + esc(name) + '</text>';
   if(showLines){
     out += '<text pointer-events="none" x="' + cx + '" y="' + (cy + fsName * 0.1) + '" font-size="' + fs1 + '" text-anchor="middle" fill="#5b6b66" font-family="Tahoma, sans-serif" paint-order="stroke" stroke="#fbfdfc" stroke-width="0.045" stroke-linejoin="round">' + l1 + '</text>' +
@@ -4503,6 +4512,8 @@ function stPlaceLabel(rooms, s, sz, text, placed){
   var b0 = stLabelBox(x, y, text, fs);
   var g = 0.09;
   var hw = sz.w / 2, hh = sz.h / 2;
+  /* الباب والشباك: الليبل بيلزق في الحيطة جنب الفتحة نفسها مش بعرض الفتحة */
+  if(r && (DOOR_KINDS2[s.kind] || WIN_KINDS2[s.kind])){ hw = 0.05; hh = 0.05; }
   var cands = [
     [x, y + hh + g + b0.h / 2],
     [x, y - hh - g - b0.h / 2],
@@ -4513,6 +4524,11 @@ function stPlaceLabel(rooms, s, sz, text, placed){
     [x + hw + g + b0.w / 2, y - hh - g - b0.h / 2],
     [x - hw - g - b0.w / 2, y + hh + g + b0.h / 2]
   ];
+  /* للباب والشباك: الأولوية للّيبل جوّه الأوضة قصاد الفتحة بالظبط */
+  if(r && (DOOR_KINDS2[s.kind] || WIN_KINDS2[s.kind])){
+    var sd1 = stSideOf(r, x, y);
+    cands.unshift([x + sd1.nx * (0.05 + g + b0.w / 2), y + sd1.ny * (0.05 + g + b0.h / 2)]);
+  }
   /* للباب والشباك: جنب الفتحة على نفس الحيطة (بعيد عن نص الأوضة) */
   if(r && (DOOR_KINDS2[s.kind] || WIN_KINDS2[s.kind])){
     var sd = stSideOf(r, x, y);
@@ -4522,7 +4538,7 @@ function stPlaceLabel(rooms, s, sz, text, placed){
     });
   }
   /* دايرة أوسع حوالين الرمز — لما أكتر من رمز يبقوا جنب بعض الليبل بيلاقي مكان فاضي */
-  [0.28, 0.5, 0.75, 1.05].forEach(function(rad){
+  [0.05, 0.16, 0.30, 0.55, 0.85].forEach(function(rad){
     for(var a = 0; a < 12; a++){
       var ang = a * Math.PI / 6;
       cands.push([x + Math.cos(ang) * (hw + g + b0.w / 2 + rad),
@@ -4615,7 +4631,7 @@ function stWindowSvg(rooms, s){
   return out;
 }
 /* الرموز بترسم جوّه الوش الداخلي للحيطة: مفيش خط رمز بيعدّي الحيطة */
-function stSymDraw(rooms, s, sz){
+function stSymDraw(rooms, s, sz, avoid){
   var x = num(s.x), y = num(s.y);
   var r = stRoomOf(rooms, x, y);
   if(!r) return {x: x, y: y};
@@ -4625,29 +4641,78 @@ function stSymDraw(rooms, s, sz){
   else x = (ir.x0 + ir.x1) / 2;
   if(ir.y1 - ir.y0 > sz.h) y = Math.min(Math.max(y, ir.y0 + hh), ir.y1 - hh);
   else y = (ir.y0 + ir.y1) / 2;
+  /* الرمز يبعد عن مستطيل اسم الأوضة والمساحة — الاسم مش بيلزق في رمز */
+  if(avoid && avoid.length){
+    for(var k = 0; k < avoid.length; k++){
+      var a = avoid[k];
+      if(x + hw <= a.x0 || x - hw >= a.x1 || y + hh <= a.y0 || y - hh >= a.y1) continue;
+      var upY = a.y0 - hh - 0.03, dnY = a.y1 + hh + 0.03;
+      var opts = [];
+      if(upY >= ir.y0 + hh) opts.push(upY);
+      if(dnY <= ir.y1 - hh) opts.push(dnY);
+      if(!opts.length) continue;
+      opts.sort(function(p, q){ return Math.abs(p - y) - Math.abs(q - y); });
+      y = Math.min(Math.max(opts[0], ir.y0 + hh), ir.y1 - hh);
+    }
+  }
   return {x: x, y: y};
 }
 function stSymbolsSvg(j){
   var rooms = j.rooms || [];
   var placed = [];
   /* نص الأوضة محجوز — الليبلات مش بتركب على الاسم والمساحة */
+  var textRects = [];
   rooms.forEach(function(r){
-    var cx = num(r.x) + num(r.w) / 2, cy = num(r.y) + num(r.d) / 2;
+    var cx = num(r.x) + num(r.w) / 2, cy = num(r.y) + num(r.d) / 2 + stTextDy(r);
     var l1 = 'المساحة: ' + m2(num(r.w) * num(r.d)) + ' م² · الارتفاع: ' + m2(num(r.h) || 2.8) + ' م';
-    var hw = Math.min(num(r.w) * 0.46, 0.17 * 0.55 * l1.length / 2 + 0.06);
-    var hh = Math.min(0.6, num(r.d) * 0.3);
-    placed.push({x: cx, y: cy, x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh});
+    var nm = String(r.name || 'مكان');
+    var dense = stDenseRoom(r);
+    var hw = Math.min(num(r.w) * 0.42, (dense ? 0.30 * 0.58 * nm.length : Math.max(0.17 * 0.55 * l1.length / 2, 0.30 * 0.58 * nm.length)) + 0.07);
+    var hh = dense ? Math.min(0.34, num(r.d) * 0.18) : Math.min(0.50, num(r.d) * 0.25);
+    var tb = {x: cx, y: cy, x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh};
+    textRects.push(tb); placed.push(tb);
   });
   var items = (j.symbols || []).map(function(s){
     var sz = symSize(s.kind, s.r, s.k || 1, s);
     var open = !!(DOOR_KINDS2[s.kind] || WIN_KINDS2[s.kind]);
-    var dp = open ? {x: num(s.x), y: num(s.y)} : stSymDraw(rooms, s, sz);
+    var dp = open ? {x: num(s.x), y: num(s.y)} : stSymDraw(rooms, s, sz, textRects);
     return {s: s, sz: sz, dp: dp, open: open, nm: (SYMS[s.kind] || {}).name || ''};
   });
+  /* رمزين مش بيركبو على بعض: بنزحزح التاني لأقرب مكان فاضي جوّه الأوضة */
+  for(var a1 = 0; a1 < items.length; a1++){
+    for(var b1 = a1 + 1; b1 < items.length; b1++){
+      var A = items[a1], B = items[b1];
+      var ax0 = A.dp.x - A.sz.w/2, ax1 = A.dp.x + A.sz.w/2, ay0 = A.dp.y - A.sz.h/2, ay1 = A.dp.y + A.sz.h/2;
+      var bx0 = B.dp.x - B.sz.w/2, bx1 = B.dp.x + B.sz.w/2, by0 = B.dp.y - B.sz.h/2, by1 = B.dp.y + B.sz.h/2;
+      if(bx1 <= ax0 || bx0 >= ax1 || by1 <= ay0 || by0 >= ay1) continue;
+      var rB = stRoomOf(rooms, B.dp.x, B.dp.y); if(!rB) continue;
+      var irB = stInnerRect(rB);
+      var dxo = (bx0 < ax1 && bx1 > ax0) ? Math.min(ax1 - bx0, bx1 - ax0) : 0;
+      var dyo = Math.min(ay1 - by0, by1 - ay0);
+      var opts = [];
+      if(dyo <= dxo){
+        opts.push([0, ay1 - by0 + 0.03]); opts.push([0, ay0 - by1 - 0.03]);
+      } else {
+        opts.push([ax1 - bx0 + 0.03, 0]); opts.push([ax0 - bx1 - 0.03, 0]);
+      }
+      var done = false;
+      for(var oi = 0; oi < opts.length && !done; oi++){
+        var nx = B.dp.x + opts[oi][0], ny = B.dp.y + opts[oi][1];
+        if(nx - B.sz.w/2 >= irB.x0 && nx + B.sz.w/2 <= irB.x1 && ny - B.sz.h/2 >= irB.y0 && ny + B.sz.h/2 <= irB.y1){
+          B.dp = {x: nx, y: ny}; done = true;
+        }
+      }
+    }
+  }
   /* كل رموز المكان محجوزة الأول، فالليبلات مش بتركب على رمز تاني */
   items.forEach(function(it){
-    placed.push({x: it.dp.x, y: it.dp.y, x0: it.dp.x - it.sz.w / 2, x1: it.dp.x + it.sz.w / 2,
-                 y0: it.dp.y - it.sz.h / 2, y1: it.dp.y + it.sz.h / 2});
+    var hx = it.sz.w / 2, hy = it.sz.h / 2;
+    /* الباب: مربع ضلفة الباب كامل — الليبل مش بيركب على خط الضلفة ولا القوس */
+    if(it.open && DOOR_KINDS2[it.s.kind]){ hx = Math.max(hx, it.sz.w * 0.45); hy = Math.max(hy, it.sz.w * 0.45); }
+    /* الشباك: شريط على الحيطة */
+    if(it.open && WIN_KINDS2[it.s.kind]){ hx += 0.06; hy += 0.06; }
+    placed.push({x: it.dp.x, y: it.dp.y, x0: it.dp.x - hx, x1: it.dp.x + hx,
+                 y0: it.dp.y - hy, y1: it.dp.y + hy});
   });
   var art = '';
   items.forEach(function(it){
@@ -4665,7 +4730,9 @@ function stSymbolsSvg(j){
   var labels = '';
   items.forEach(function(it){
     if(!it.nm) return;
-    labels += stLabelSvg(stPlaceLabel(rooms, {x: it.dp.x, y: it.dp.y, kind: it.s.kind}, it.sz, it.nm, placed));
+    var txt = it.nm;
+    if(it.open) txt = it.nm + ' ' + m2(it.sz.w);   /* «باب ٠.٨٥» — «شباك ٠.٦٠» زي الموكاب */
+    labels += stLabelSvg(stPlaceLabel(rooms, {x: it.dp.x, y: it.dp.y, kind: it.s.kind}, it.sz, txt, placed));
   });
   return art + '<g pointer-events="none">' + labels + '</g>';
 }
@@ -5461,7 +5528,8 @@ function isPlainSym(kind){ return !!SYMS[kind]; }
 function symArt(kind, w, h, sw, col){
   var x = -w/2, y = -h/2, W = w, H = h, o = Math.min(w, h);
   var c = col || '#0f6b46';
-  var s = n4(sw);
+  var THIN = {sink:1, shower:1, toilet:1, bathtub:1, ksink:1};
+  var s = n4(THIN[kind] ? sw * 0.6 : sw);
   var DA = ' stroke-dasharray="' + n4(o*0.40) + ' ' + n4(o*0.26) + '"';
   var DAF = ' stroke-dasharray="' + n4(o*0.30) + ' ' + n4(o*0.18) + '"';
   function fx(v){ return n4(x + W*v); }
@@ -5492,30 +5560,33 @@ function symArt(kind, w, h, sw, col){
     return C(0, 0, o*0.44) + CF(0, 0, o*0.15);
 
   case 'sink':
-    /* حوض: قصعة مدوّرة + صنبور على الحيطة + فتحة الصرف */
-    return R(fx(0), fy(0), W, H, Math.min(W,H)*0.18) +
-      E(0, fy(0.56), W*0.34, H*0.30) +
-      CF(0, fy(0.56), o*0.07) +
-      CF(0, fy(0.12), o*0.10) +
-      L(0, fy(0.12), 0, fy(0.26));
+    /* حوض: قصعة بيضاوية + صنبور على الحيطة + الصرف — خط رفيع زي الموكاب */
+    return E(0, fy(0.62), W*0.44, H*0.34) +
+      L(fx(0.50), fy(0.28), fx(0.50), fy(0.42)) +
+      L(fx(0.50), fy(0.28), fx(0.34), fy(0.28)) +
+      CF(0, fy(0.68), o*0.05);
 
   case 'shower':
-    /* دش: صينية مربعة + الصرف في النص */
-    var sm = o*0.05;
-    return R(fx(0)+sm, fy(0)+sm, W-2*sm, H-2*sm, 0.02) +
-      L(fx(0)+sm, fy(0)+sm, fx(1)-sm, fy(1)-sm) +
-      L(fx(1)-sm, fy(0)+sm, fx(0)+sm, fy(1)-sm) +
-      C(0, 0, o*0.09);
+    /* دش: رأس الرشاش + الرشّة + الخرطوم + الصرف — من غير صندوق زي الموكاب */
+    var sp = L(fx(0.50), fy(0.30), fx(0.50), fy(0.10)) +
+      R(fx(0.34), fy(0.02), W*0.32, H*0.09, 0.01) +
+      E(fx(0.50), fy(0.36), W*0.17, H*0.05);
+    [0.36, 0.50, 0.64].forEach(function(k){
+      sp += L(fx(k), fy(0.44), fx(k), fy(0.66));
+    });
+    sp += P('M' + fx(0.33) + ' ' + fy(0.34) + 'Q' + fx(0.06) + ' ' + fy(0.52) + ' ' + fx(0.14) + ' ' + fy(0.94));
+    sp += C(fx(0.62), fy(0.86), o*0.05);
+    return sp;
 
   case 'toilet':
-    /* تواليت: التانك على الحيطة + الحوض المدوّر قدامه */
-    var tank = Math.min(H*0.32, W*0.55);
+    /* قاعدة: التانك على الحيطة + القاعدة المدوّرة قدامه — خط رفيع */
+    var tank = Math.min(H*0.30, W*0.52);
     var zone = H - tank;
-    var trx = W*0.44, try_ = zone*0.48;
+    var trx = W*0.42, try_ = zone*0.46;
     var by = y + tank + try_;
-    return R(x, y, W, tank, W*0.06) +
+    return R(fx(0.10), y, W*0.80, tank, W*0.08) +
       E(0, by, trx, try_) +
-      E(0, by, trx*0.62, try_*0.60);
+      E(0, by, trx*0.58, try_*0.56);
 
   case 'bathtub':
     /* بانيو: الحوض الخارجي + القصعة الداخلية + الصرف + الخلاط */

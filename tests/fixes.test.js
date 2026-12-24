@@ -180,6 +180,38 @@ function runTests() {
   C.snapOpeningToWall(j, far);
   ok('باب بعيد عن أي أوضة بيلزق في أقرب حيطة', far.x === 0 || far.x === 3.4 || far.y === 0 || far.y === 2.8, JSON.stringify({ x: far.x, y: far.y }));
 
+  /* ===== لفّة الرسمة النهائية: الرمز بعيد عن نص الأوضة، الليبل جوّه وملزوق في رمزه ===== */
+  C = ctx();
+  run(C, ['stSymDraw', 'stRoomOf', 'stInnerRect', 'roomOfPointIn', 'num', 'stSideOf',
+          'stPlaceLabel', 'stLabelBox', 'stLabelFits', 'stLabelClamp', 'stTextDy', 'stDenseRoom'],
+    ['DOOR_KINDS2', 'WIN_KINDS2', 'PLAN']);
+  C.DOOR_KINDS2 = { door: 1, dooropen: 1 };
+  C.WIN_KINDS2 = { window: 1, windowopen: 1 };
+  C.PLAN = {};
+  const rm = { id: 'r1', name: 'حمام', x: 0, y: 0, w: 3.4, d: 2.8, h: 2.8 };
+  const rooms1 = [rm];
+  const textRect = { x0: 0.3, x1: 3.1, y0: 0.9, y1: 2.0 };
+  const moved = C.stSymDraw(rooms1, { x: 1.7, y: 1.45, kind: 'sink', r: 0 }, { w: 0.6, h: 0.45 }, [textRect]);
+  const outsideText = (moved.y + 0.225 <= textRect.y0) || (moved.y - 0.225 >= textRect.y1);
+  ok('الرمز بيتزحزح بره مستطيل اسم الأوضة', outsideText, JSON.stringify(moved));
+  const ir1 = C.stInnerRect(rm);
+  ok('الرمز بيفضل جوّه الأوضة بعد الزحزحة', moved.y - 0.225 >= ir1.y0 - 0.001 && moved.y + 0.225 <= ir1.y1 + 0.001, JSON.stringify(moved));
+  const stayed = C.stSymDraw(rooms1, { x: 0.5, y: 0.5, kind: 'sink', r: 0 }, { w: 0.6, h: 0.45 }, [textRect]);
+  ok('رمز بعيد عن النص ما بيتحركش', Math.abs(stayed.x - 0.5) < 0.001 && Math.abs(stayed.y - 0.5) < 0.001, JSON.stringify(stayed));
+
+  /* الليبل: جوّه الحيطة وملزوق في رمزه */
+  const placed1 = [{ x: 1.7, y: 1.45, x0: 1.4, x1: 2.0, y0: 1.225, y1: 1.675 }];
+  const lb = C.stPlaceLabel(rooms1, { x: 0.6, y: 0.6, kind: 'sink' }, { w: 0.6, h: 0.45 }, 'حوض', placed1);
+  const inside1 = lb && lb.x0 >= ir1.x0 - 0.001 && lb.x1 <= ir1.x1 + 0.001 && lb.y0 >= ir1.y0 - 0.001 && lb.y1 <= ir1.y1 + 0.001;
+  ok('الليبل محبوس جوّه الأوضة', !!inside1, JSON.stringify(lb));
+  const near = lb && Math.hypot(lb.x - 0.6, lb.y - 0.6) < 0.75;
+  ok('الليبل ملزوق في رمزه (أقل من ٠٫٧٥ م)', !!near, lb ? Math.hypot(lb.x - 0.6, lb.y - 0.6).toFixed(2) : 'null');
+
+  /* أوضة صغيرة مليانة رموز: نص المساحة بيسيب مكان لليبلات */
+  C.job = function (id) { return { rooms: [rm], symbols: [{ kind: 'sink', x: 0.6, y: 0.6 }, { kind: 'shower', x: 2.8, y: 0.6 }, { kind: 'toilet', x: 2.8, y: 2.2 }] }; };
+  ok('أوضة صغيرة فيها ٣ رموز تعتبر مليانة', C.stDenseRoom({ id: 'r1', x: 0, y: 0, w: 3.0, d: 2.4 }) === true);
+  ok('أوضة كبيرة مش مليانة', C.stDenseRoom({ id: 'r1', x: 0, y: 0, w: 4.5, d: 3.5 }) === false);
+
   return { pass, fail };
 }
 
