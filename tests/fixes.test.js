@@ -156,7 +156,10 @@ function runTests() {
   }));
   ok('النقاشة بتشوف رموز المحارة (كانت ضايعة)', C.groupsFor('محارة وجبس ونقاشة').indexOf('إنشائي') >= 0 &&
     C.symsFor('محارة وجبس ونقاشة', 'إنشائي').indexOf('column') >= 0, C.groupsFor('محارة وجبس ونقاشة').join(','));
-  ok('مهنة ألوميتال عندها باب وشباك بس', C.symsFor('ألوميتال', 'تركيبات').join(',') === 'door,window', C.symsFor('ألوميتال', 'تركيبات').join(','));
+  const aluTr = C.symsFor('ألوميتال', 'تركيبات');
+  ok('مهنة ألوميتال عندها الباب والشباك ورموزها (من ١.٥٤)',
+    aluTr.indexOf('door') >= 0 && aluTr.indexOf('window') >= 0 && aluTr.indexOf('winslide') >= 0 &&
+    aluTr.indexOf('sink') < 0 && aluTr.indexOf('socket') < 0, aluTr.join(','));
 
   /* ===== ٧. الباب والشباك على الحيطة دايماً ===== */
   C = ctx();

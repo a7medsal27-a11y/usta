@@ -262,6 +262,8 @@ audio{width:100%;margin-top:8px}
 .st-tabs button.on{background:#1F6E6A;color:#fff}
 .st-body{padding:10px 10px 90px}
 .st{padding-bottom:76px}
+.repplanbox{margin:6px 0 10px;text-align:center}
+.repplan{width:100%;max-height:230px;border:1px solid #e7e2d7;border-radius:12px;background:#FBFAF6}
 .st.st-fill{height:100vh;height:100dvh;overflow:hidden}
 .st-fill .st-canvas{flex:1 1 auto;height:auto;min-height:170px;margin-bottom:0}
 .st-fill .st-nums{flex:0 0 auto}
@@ -628,7 +630,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.53.0';
+var APP_VERSION = '1.54.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -815,7 +817,11 @@ function fmtDate(iso){
 function fmtTime(ts){ var d=new Date(ts); return d.getDate()+' '+MONTHS[d.getMonth()]+' — '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
 function toast(msg){ var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(t._h); t._h=setTimeout(function(){ t.classList.remove('show'); },2600); }
-function job(id){ return jobsOf().filter(function(j){ return j.id===id; })[0]; }
+function job(id){
+  var j = jobsOf().filter(function(x){ return x.id===id; })[0];
+  /* لينك مشروع من مهنة تانية بيفتح — القوايم لسه مقصورة على مهنته */
+  return j || (DB && DB.jobs ? DB.jobs.filter(function(x){ return x.id===id; })[0] : undefined);
+}
 
 /* ===== كل مكان ليه باب وشباك تلقائي ===== */
 var FIX_WALL = {toilet:1, sink:1, heater:1, ksink:1};
@@ -1303,6 +1309,17 @@ var SYM_DEFS = [
   ['beam','كمرة','محارة','إنشائي',2.00,0.25,'M-11-3h22v6h-22zM-6-3v6M6-3v6'],
   ['dooropen','فتحة باب','محارة','إنشائي',0.90,0.15,'M-11-2h22v4h-22zM-8-2v4M8-2v4'],
   ['windowopen','فتحة شباك','محارة','إنشائي',1.20,0.15,'M-11-2h22v4h-22zM-6-2v4M0-2v4M6-2v4'],
+  /* مقاولات — إنشائي وأدوات */
+  ['footing','قاعدة / لبشة','مقاولات','إنشائي',1.20,1.20,'M-10-10h20v20h-20zM-6-6h12v12h-12zM-10-10L-6-6M10-10L6-6M-10 10L-6 6M10 10L6 6'],
+  ['stairs','سلالم','مقاولات','إنشائي',1.00,2.60,'M-9-12h18v24h-18zM-9-6h18M-9-1h18M-9 4h18M-9 9h18M0-12v24'],
+  ['scaffoldc','سقالة مقاولات','مقاولات','أدوات',1.20,0.60,'M-11-8h22v16h-22zM-11-2h22M-11 2h22M-6-8v16M0-8v16M6-8v16'],
+  /* ألوميتال */
+  ['winslide','شباك سحاب','ألوميتال','تركيبات',1.20,0.15,'M-12-3h24v6h-24zM0-3v6M-12 0h12M0 0h12'],
+  ['winhinge','شباك مفصلي','ألوميتال','تركيبات',0.80,0.15,'M-10-3h20v6h-20zM-10 3A20 20 0 0 1 10 3'],
+  ['doorslide','باب سحاب','ألوميتال','تركيبات',1.60,0.15,'M-12-3h24v6h-24zM-6-3v6M6-3v6M-12 0h12M0 0h12'],
+  ['doorhinge','باب مفصلي','ألوميتال','تركيبات',0.90,0.15,'M-11-2h22v4h-22zM-8-2v4M8-2v4'],
+  ['fixpanel','ثابت / تندة','ألوميتال','تركيبات',1.00,0.15,'M-12-2h24v4h-24zM-6-2v4M0-2v4M6-2v4'],
+  ['profile','قطاع ألومنيوم','ألوميتال','أدوات',1.00,0.10,'M-12-2h24v4h-24zM-9-2v4M9-2v4'],
   /* عام */
   ['note','ملاحظة نصية','عام','أدوات المخطط',0.40,0.40,'M-8-8h16v12h-16zM-8 4l-3 4v-4zM-4-4h8M-4 0h5'],
   /* دهانات — أدوات */
@@ -1340,7 +1357,9 @@ function symsFor(trade, group){
     if(g !== group) return false;
     if(s.all) return true;                                        /* الباب والشباك لكل المهن */
     if(s.trade === 'عام') return g === 'أدوات المخطط';             /* أدوات الرسم في تابها بس */
-    return tradeFams(trade).indexOf(s.trade) >= 0;
+    if(tradeFams(trade).indexOf(s.trade) >= 0) return true;
+    /* رموز الإنشائي (عمود/كمرة/فتحة) بتشتغل للمقاولات كمان */
+    return canonTrade(trade) === 'مقاولات' && s.trade === 'محارة' && g === 'إنشائي';
   });
 }
 function groupsFor(trade){
@@ -1873,7 +1892,8 @@ function render(){
   else { app.innerHTML = viewHome(); nav.innerHTML = navBar('#/'); }
   adminTradePill();
   if(nav) nav.style.display = nav.innerHTML ? '' : 'none';
-  window.scrollTo(0,0);
+  if(KEEP_SCROLL){ window.scrollTo(0, KEEP_SCROLL); KEEP_SCROLL = 0; }
+  else window.scrollTo(0,0);
   if(typeof afterRender==='function'){ var f=afterRender; afterRender=null; f(); }
 }
 var afterRender = null;
@@ -2618,7 +2638,7 @@ function editRoom(id, rid){
       '<label>اسم المكان</label><input name="name" required value="' + esc(r.name) + '">' +
       '<label>الطول (م)</label><input name="w" type="number" inputmode="decimal" step="0.01" min="0" required value="' + (num(r.w)||'') + '">' +
       '<label>العرض (م)</label><input name="d" type="number" inputmode="decimal" step="0.01" min="0" required value="' + (num(r.d)||'') + '">' +
-      '<label>الارتفاع (م)</label><input name="h" type="number" inputmode="decimal" step="0.01" min="0" value="' + (num(r.h)||2.8) + '">' +
+      '<label>الارتفاع (م)</label><input name="h" type="number" inputmode="decimal" step="0.01" min="0" value="' + (Math.round((num(r.h)||2.8)*100)/100) + '">' +
       '<button class="btn" type="submit">حفظ التعديل</button>' +
       '<button class="btn ghost" type="button" style="margin-top:8px" onclick="closeRoomEdit()">إلغاء</button>' +
     '</form></div>';
@@ -4214,7 +4234,10 @@ function viewPlan(id, tab){
   if(!samePlan){ PLAN.zoom = 1; PLAN.tx = 0; PLAN.ty = 0; PLAN.selRoom = null; PLAN.undo = null; ST.tape = []; ST.tapeOn = false; ST.move = false; }
   PLAN.pending = null; PLAN.drag = null; PLAN.sel = null; PLAN.hl = null; clearGhost();
   var myT = curTrade();
-  if(myT){ PLAN.trade = myT; PLAN.group = null; }
+  var prevT = PLAN.trade;
+  if(myT) PLAN.trade = myT;
+  /* التاب المختار بيفضل مفتوح بعد الرندر — بيتصفّر بس لو المهنة اتغيّرت أو التاب مش موجود */
+  PLAN.group = stGroupAfterRender(prevT, PLAN.trade, PLAN.group, groupsFor(PLAN.trade));
 
   var rooms = j.rooms || [];
   var r0 = rooms.filter(function(r){ return r.id === PLAN.selRoom; })[0] || rooms[0] || null;
@@ -4342,7 +4365,7 @@ function stCanvas(j){
     '</div>' +
     '<div class="st-zoom" id="stzoom"></div>' +
     '<div class="st-tools">' +
-      '<button onclick="stAddSheet()">' + ICON.plus + '<span>إضافة حاتط / نقطة</span></button>' +
+      '<button onclick="stAddSheet()">' + ICON.plus + '<span>إضافة حائط / نقطة</span></button>' +
       '<button onclick="stDims()">' + ICON.pen + '<span>تعديل مقاس</span></button>' +
       '<button class="' + (ST.tapeOn ? 'on' : '') + '" onclick="stTape()">' + ICON.ruler + '<span>شريط قياس</span></button>' +
       '<button class="' + (ST.move ? 'on' : '') + '" onclick="stMove()">' + ST_MOVE_ICON + '<span>تحريك</span></button>' +
@@ -4849,7 +4872,7 @@ function stSheetClose(){ var d = document.getElementById('stsheet'); if(d) d.rem
 
 function stAddSheet(){
   var j = job(ST.jobId); if(!j) return;
-  stSheet('إضافة حاتط / نقطة',
+  stSheet('إضافة حائط / نقطة',
     '<div class="morelist">' +
       '<a href="#" onclick="stSheetClose();openManualRooms(\'' + j.id + '\');return false"><span class="ic">' + ICON.plus + '</span><span>أوضة جديدة<small>بتضيف حيوط المكان بمقاساته</small></span></a>' +
       '<a href="#" onclick="stSheetClose();stSymbolSheet();return false"><span class="ic">' + ICON.box + '</span><span>رمز / نقطة على المخطط<small>حوض، قاعدة، دش، باب، شباك…</small></span></a>' +
@@ -4864,8 +4887,8 @@ function stSymbolSheet(){
     (myT ? '' : '<div class="wrap trades" style="margin-bottom:8px">' + TRADES.map(function(t){
       return '<button class="pal-btn ' + (PLAN.trade === t ? 'on' : '') + '" style="flex-direction:row;min-width:auto" onclick="PLAN.trade=\'' + t + '\';PLAN.group=null;stSheetClose();stSymbolSheet()">' + t + '</button>';
     }).join('') + '</div>') +
-    '<div id="palette" onclick="palClick(event)">' + paletteSvg(PLAN.trade) + '</div>' +
-    '<div class="muted small" style="margin-top:8px">اختار رمز، اقفل الشيت، وبعدين دوس على المخطط في المكان اللي عايزه.</div>');
+    '<div id="symsheet" onclick="palClick(event)">' + paletteSvg(PLAN.trade) + '</div>' +
+    '<div class="muted small" style="margin-top:8px">اختار رمز، اقفل الشيت، وبعدين دوس جوه المكان اللي عايزه — الرمز بيتحط على طول.</div>');
 }
 
 function stToolsSheet(){
@@ -6135,7 +6158,25 @@ function paletteSvg(trade){
     '</div><div class="muted small" style="margin-bottom:6px">سيبه فاضي ياخد مقاسه الأصلي.</div>') : '';
   return tabs + sizeBox + '<div class="palette">' + grid + '</div>';
 }
-function setGroup(g){ PLAN.group = g; go('#/plan/' + PLAN.jobId); }
+/* إعادة رسم شيت الرموز بعد تغيير التاب — الشيت بيفضل مفتوح زي ما هو */
+function stSymRedraw(){
+  var box = document.getElementById('symsheet');
+  if(!box) return false;
+  box.innerHTML = paletteSvg(PLAN.trade);
+  return true;
+}
+function setGroup(g){
+  PLAN.group = g;
+  if(stSymRedraw()){ updatePlanHint('رموز «' + g + '»'); return; }
+  go('#/plan/' + PLAN.jobId);
+}
+/* التاب بيفضل مفتوح بعد الرندر: بيتصفّر بس لو المهنة اتغيّرت أو التاب بقى مش موجود */
+function stGroupAfterRender(prevTrade, newTrade, group, groups){
+  var g = group || null;
+  if(prevTrade !== newTrade) g = null;
+  if(g && (groups || []).indexOf(g) < 0) g = null;
+  return g;
+}
 function setTrade(t){ PLAN.trade = t; PLAN.sel = null; PLAN.group = null; go('#/plan/' + PLAN.jobId); }
 
 var PLAN_DOC_BOUND = false;
@@ -6264,6 +6305,8 @@ function bindRooms(){
         return;
       }
       if(PLAN.station && !ST.move){
+        /* رمز متختار من الشيت: الدوسة جوه المكان بتحطه على طول */
+        if(PLAN.sel){ placeSymbol(PLAN.sel, ev); return; }
         /* المحطة: اللمسة بتحدد المكان بس — التحريك لما «تحريك» يبقى شغال */
         if(PLAN.selRoom !== id){ PLAN.selRoom = id; redrawRooms(); }
         return;
@@ -7063,8 +7106,10 @@ function palClick(ev){
   clearGhost();
   PLAN.sel = kind;
   PLAN.pending = null;
-  var pal = document.getElementById('palette');
-  if(pal) pal.innerHTML = paletteSvg(PLAN.trade);   /* بيعيد رسم الشريط + خانة المقاس */
+  if(!stSymRedraw()){
+    var pal = document.getElementById('palette');
+    if(pal) pal.innerHTML = paletteSvg(PLAN.trade);   /* بيعيد رسم الشريط + خانة المقاس */
+  }
   updatePlanHint('اتختار ' + SYMS[kind].name + ' — دوس على المخطط في المكان اللي عايزه.');
   toast('اتختار ' + SYMS[kind].name + ' — دوس على المخطط');
 }
@@ -7108,6 +7153,11 @@ function placeSymbol(kind, ev){
   PLAN.lastPlace = {kind: kind, t: now, x: p.x, y: p.y};
   var ns = {kind:kind, w:parseLen(PLAN.size && PLAN.size.w) || 0, h:parseLen(PLAN.size && PLAN.size.h) || 0};
   var fp = fitPoint(j, p.x, p.y, kind, 0, ns);
+  /* الرمز بيتحط جوّه المكان على طول — نصه مش بيفضل برّه الحيطة */
+  if(!(DOOR_KINDS2[kind] || WIN_KINDS2[kind])){
+    var cl = stClampInRoom(j, fp.x, fp.y, kind, ns);
+    fp.x = cl.x; fp.y = cl.y;
+  }
   var nSym = {id:uid(), kind:kind, x:fp.x, y:fp.y, r:0, k:fp.k, w:ns.w||undefined, h:ns.h||undefined};
   snapOpeningToWall(j, nSym);
   j.symbols.push(nSym);
@@ -7122,6 +7172,21 @@ function placeSymbol(kind, ev){
   redrawSymbols();
   updatePlanHint('اتحط: ' + SYMS[kind].name + ' (' + (j.symbols||[]).length + ' رمز). اسحب أي رمز عشان تحركه، ودوس عليه عشان تمسحه.');
   toast('الرمز اتحط');
+}
+/* الرمز كامل جوّه الوش الداخلي للمكان اللي اتلمس */
+function stClampInRoom(j, x, y, kind, s){
+  var r = roomOfPointIn(j, x, y);
+  if(!r) return {x:x, y:y};
+  /* الدوسة برّه الأوض كلها: الرمز يتحط زي ما هو مش يتلزق في أوضة بعيدة */
+  if(x < num(r.x) - 0.02 || x > num(r.x) + num(r.w) + 0.02 || y < num(r.y) - 0.02 || y > num(r.y) + num(r.d) + 0.02) return {x:x, y:y};
+  var sz = symSize(kind, 0, 1, (s && s.kind) ? s : null);
+  var ir = stInnerRect(r);
+  var hw = sz.w / 2, hh = sz.h / 2, nx = x, ny = y;
+  if(ir.x1 - ir.x0 > sz.w) nx = Math.min(Math.max(x, ir.x0 + hw), ir.x1 - hw);
+  else nx = (ir.x0 + ir.x1) / 2;
+  if(ir.y1 - ir.y0 > sz.h) ny = Math.min(Math.max(y, ir.y0 + hh), ir.y1 - hh);
+  else ny = (ir.y0 + ir.y1) / 2;
+  return {x: Math.round(nx*100)/100, y: Math.round(ny*100)/100};
 }
 function parseLen(v){
   var t = String(v==null?'':v).trim();
@@ -8673,11 +8738,26 @@ function wallAreaOf(rooms){
   });
   return {wall: wall, sum: sum, shared: Math.max(0, sum - wall)};
 }
+/* فتحات المخطط: الباب والشباك — مساحة الفتح في الحيطة، ومحيطه لقطاعات الألوميتال */
+function openingsOf(j){
+  var area = 0, m = 0, glass = 0, n = 0;
+  (j.symbols||[]).forEach(function(s){
+    var door = !!DOOR_KINDS2[s.kind], win = !!WIN_KINDS2[s.kind];
+    if(!door && !win) return;
+    var sz = symSize(s.kind, s.r, s.k || 1, s);
+    var w = num(sz.w), h = door ? 2.1 : 1.4;
+    if(!(w > 0)) return;
+    area += w * h; m += 2 * (w + h); glass += w * h; n++;
+  });
+  return {area:area, m:m, glass:glass, n:n};
+}
 function jobAreas(j){
   var floor = unionFloorArea(j.rooms), per = 0;
   (j.rooms||[]).forEach(function(r){ per += 2*(num(r.w)+num(r.d)); });
   var wa = wallAreaOf(j.rooms);
-  var out = {floor:floor, wall:wa.wall, per:per, ceil:floor, paint:wa.wall+floor, wallSum:wa.sum, shared:wa.shared};
+  var op = openingsOf(j);
+  var out = {floor:floor, wall:wa.wall, per:per, ceil:floor, paint:wa.wall+floor, wallSum:wa.sum, shared:wa.shared,
+             open:op.area, openM:op.m, openGlass:op.glass, openN:op.n, wallNet:Math.max(0, wa.wall - op.area)};
   out.alu = (typeof aluTotals === 'function') ? aluTotals(j) : null;
   out.ws = (typeof wsFeed === 'function') ? wsFeed(j) : null;
   return out;
@@ -8715,7 +8795,11 @@ var TRADE_ITEMS = {
   ],
   'سيراميك': [
     /* من ورشة السيراميك: كراتين بالهالك والوزرة، وبعدها الأسمنت والرمل أو الغراء والترويبة */
-    {k:'tiles', label:'سيراميك (كرتونة)', unit:'كرتونة', price:null, calc:function(a){ return {v:Math.ceil(a.floor/1.44), f:'أرضية ' + m1(a.floor) + ' ÷ ١٫٤٤ م² للكرتونة (٦٠×٦٠)'}; }},
+    {k:'tiles', label:'سيراميك أرضية (كرتونة)', unit:'كرتونة', price:null, calc:function(a){ return {v:Math.ceil(a.floor/1.44), f:'أرضية ' + m1(a.floor) + ' ÷ ١٫٤٤ م² للكرتونة (٦٠×٦٠)'}; }},
+    {k:'tilewall', label:'بلاط حوائط (م²)', unit:'م²', price:null, calc:function(a){
+      return {v:Math.ceil(a.wallNet), f:'حوائط ' + m1(a.wall) + ' − فتحات ' + m1(a.open) + ' = ' + m1(a.wallNet) + ' م²'}; }},
+    {k:'skirt', label:'وزرة (م)', unit:'م', price:null, calc:function(a){
+      return {v:Math.round(a.per*100)/100, f:'محيط الأوض الفعلي من المخطط ' + m1(a.per) + ' م'}; }},
     {k:'cement', label:'أسمنت (شيكارة ٥٠ كجم)', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*12/50), f:'أرضية ' + m1(a.floor) + ' × ١٢ كجم ÷ ٥٠'}; }},
     {k:'sand', label:'رمل', unit:'م³', price:null, calc:function(a){ return {v:a.floor*0.03, f:'أرضية ' + m1(a.floor) + ' × 0.03 م³/م²'}; }},
     {k:'glue', label:'غراء بلاط (شيكارة ٢٠ كجم)', unit:'شيكارة', price:null, calc:function(a){ return {v:Math.ceil(a.floor*4.5/20), f:'أرضية ' + m1(a.floor) + ' × ٤٫٥ كجم ÷ ٢٠'}; }},
@@ -8740,10 +8824,18 @@ var TRADE_ITEMS = {
   ],
   'تكييف': [
     /* من ورشة التكييف: الحمل الحراري → قدرة تجارية → نحاس وصرف وحوامل */
-    {k:'copper', label:'مواسير نحاس', unit:'م', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.floor/6)), f:'أرضية ' + m1(a.floor) + ' ÷ ٦ م² لكل وحدة × ٤ م'}; }},
-    {k:'insul', label:'عزل مواسير (أرم فليكس ٩ مم)', unit:'م', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.floor/6)), f:'زي طول النحاس'}; }},
-    {k:'drainp', label:'خرطوم صرف', unit:'م', price:null, calc:function(a){ return {v:Math.max(3, Math.ceil(a.floor/8)), f:'أرضية ' + m1(a.floor) + ' ÷ ٨ × ٣ م'}; }},
-    {k:'bracket', label:'حوامل وكلامبات', unit:'حامل', price:null, calc:function(a){ return {v:Math.max(2, Math.ceil(a.floor/12)*2), f:'حاملين لكل وحدة'}; }},
+    {k:'copper', label:'مواسير نحاس', unit:'م', price:null, calc:function(a){
+      var u = Math.max(1, Math.ceil(a.floor/25));   /* وحدة تكييف لكل ٢٥ م² — نفس معادلة المصنعية */
+      return {v:u*4, f:'أرضية ' + m1(a.floor) + ' ÷ ٢٥ م² لكل وحدة = ' + u + ' وحدة × ٤ م نحاس = ' + (u*4) + ' م'}; }},
+    {k:'insul', label:'عزل مواسير (أرم فليكس ٩ مم)', unit:'م', price:null, calc:function(a){
+      var u = Math.max(1, Math.ceil(a.floor/25));
+      return {v:u*4, f:'زي طول النحاس = ' + u + ' وحدة × ٤ م = ' + (u*4) + ' م'}; }},
+    {k:'drainp', label:'خرطوم صرف', unit:'م', price:null, calc:function(a){
+      var u = Math.max(1, Math.ceil(a.floor/25));
+      return {v:u*3, f:u + ' وحدة × ٣ م صرف = ' + (u*3) + ' م'}; }},
+    {k:'bracket', label:'حوامل وكلامبات', unit:'حامل', price:null, calc:function(a){
+      var u = Math.max(1, Math.ceil(a.floor/25));
+      return {v:u*2, f:'حاملين لكل وحدة × ' + u + ' وحدة'}; }},
     {k:'labor', label:'مصنعية تركيب تكييف', unit:'وحدة', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor/25)), f:'أرضية ' + m1(a.floor) + ' ÷ ٢٥ م² لكل وحدة'}; }}
   ],
   'مقاولات': [
@@ -8768,20 +8860,27 @@ var TRADE_ITEMS = {
     /* لو فيه وحدة متسجلة في ورشة الألوميتال، الأرقام بتيجي من التقطيع مش من المساحة */
     {k:'alum', label:'قطاعات ألومنيوم', unit:'متر', price:null, calc:function(a){
       if(a.alu) return {v:a.alu.m, f:'من تقطيع ' + a.alu.typeName + ': ' + a.alu.pieces + ' قطعة = ' + m2(a.alu.m) + ' م'};
-      return {v:a.per*1.6, f:'محيط ' + m1(a.per) + ' × 1.6 (قطاع لكل متر محيط)'}; }},
+      if(a.openN) return {v:Math.ceil(a.openM*1.1), f:'تقدير من ' + a.openN + ' فتحة على المخطط: محيطها ' + m1(a.openM) + ' م × ١٫١ قص'};
+      return {v:0, f:'مفيش فتحات على المخطط — ارسم الباب والشباك أو سجّل الوحدة في ورشة الألوميتال'}; }},
     {k:'glass', label:'زجاج', unit:'م²', price:null, calc:function(a){
       if(a.alu) return {v:a.alu.glass, f:'مساحة الزجاج من الدرف = ' + m2(a.alu.glass) + ' م²'};
-      return {v:a.wall*0.18, f:'جدران ' + m1(a.wall) + ' × 0.18 (نسبة الفتحات المزججة)'}; }},
+      if(a.openN) return {v:Math.round(a.openGlass*100)/100, f:'تقدير من ' + a.openN + ' فتحة: مساحتها ' + m2(a.openGlass) + ' م²'};
+      return {v:0, f:'مفيش فتحات على المخطط'}; }},
     {k:'locks', label:'كوالين ومفصلات', unit:'عدد', price:null, calc:function(a){
       if(a.alu) return {v:a.alu.access, f:'كوالين ' + a.alu.locks + ' + مفصلات ' + a.alu.hinges};
-      return {v:Math.max(4, Math.ceil(a.per/4)), f:'محيط ' + m1(a.per) + ' ÷ 4 (طقم لكل 4 م)'}; }},
+      if(a.openN) return {v:a.openN*2, f:'تقدير: طقم لكل فتحة × ' + a.openN + ' فتحة'};
+      return {v:0, f:'مفيش فتحات على المخطط'}; }},
     {k:'screen', label:'سلك وسيليكون', unit:'عدد', price:null, calc:function(a){
       if(a.alu) return {v:a.alu.silicone, f:'سيلكون ' + a.alu.silicone + ' أنبوب (' + m2(a.alu.sealM) + ' م جلد ÷ 12)'};
-      return {v:Math.max(2, Math.ceil(a.per/6)), f:'محيط ' + m1(a.per) + ' ÷ 6 (طقم لكل 6 م)'}; }}
+      if(a.openN) return {v:Math.max(1, Math.ceil(a.openM/12)), f:'تقدير: جلد ' + m1(a.openM) + ' م ÷ ١٢ لكل أنبوب'};
+      return {v:0, f:'مفيش فتحات على المخطط'}; }}
   ],
   'نجارة': [
     /* من ورشة النجارة: مساحة الألواح المفرودة × ١٫١٢ ÷ ٢٫٩٧٦٨ م² للوح */
-    {k:'wood', label:'ألواح خشب ٢٤٤×١٢٢', unit:'لوح', price:null, calc:function(a){ return {v:Math.max(1, Math.ceil(a.floor*2.2/2.9768)), f:'أرضية ' + m1(a.floor) + ' × ٢٫٢ م² ألواح لكل م² ÷ ٢٫٩٧٦٨'}; }},
+    {k:'wood', label:'ألواح خشب ٢٤٤×١٢٢', unit:'لوح', price:null, calc:function(a){
+      /* لو القطع متسجلة في ورشة النجارة الأرقام بتيجي من التقطيع — ده تقدير احتياطي بس */
+      var est = Math.max(1, Math.ceil(a.floor*0.8/2.9768));
+      return {v:est, f:'تقدير — أرضية ' + m1(a.floor) + ' م² × ٠٫٨ م² ألواح لكل م² ÷ ٢٫٩٧٦٨. سجّل القطع في ورشة النجارة يبقى الرقم من التقطيع'}; }},
     {k:'edge', label:'شريط حافة', unit:'م', price:null, calc:function(a){ return {v:a.floor*4, f:'أرضية ' + m1(a.floor) + ' × ٤ م لكل م²'}; }},
     {k:'hinges', label:'مفصلات', unit:'مفصلة', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.floor/2)), f:'أرضية ' + m1(a.floor) + ' ÷ ٢ م² لكل باب × ٢ مفصلة'}; }},
     {k:'hardware', label:'خردوات ومجاري', unit:'قطعة', price:null, calc:function(a){ return {v:Math.max(4, Math.ceil(a.floor*0.8)), f:'أرضية ' + m1(a.floor) + ' × ٠٫٨ قطعة لكل م²'}; }},
@@ -9019,12 +9118,14 @@ function viewCost(id){
   '</div><div style="height:20px"></div>';
   return html;
 }
+var KEEP_SCROLL = 0;
 function setRate(id, key, val){
   var j = job(id); if(!j) return;
   var trade = j.trade || (DB.profile && DB.profile.trade) || 'سباكة';
   if(hasNum(val)){ jobRates(j)[key] = num(val); priceRemember(trade, key, val); }
   else { delete jobRates(j)[key]; priceRemember(trade, key, ''); }
   saveNow();
+  KEEP_SCROLL = window.scrollY || 0;   /* ما ترجعش لفوق لما تكتب سعر */
   render();
 }
 function shareCost(id){
@@ -12133,6 +12234,7 @@ function viewReport(jobId){
       '<div class="rep-total"><span>الإجمالي</span><b>أرضية ' + d.totalArea + ' · حوائط ' + d.totalWall + ' · سقف ' + d.totalCeil + ' م²</b></div>' +
       (d.sharedWall > 0.01 ? '<div class="k" style="margin-top:4px">الحوائط المشتركة بين الأوض: ' + m2(d.sharedWall) + ' م² — محسوبة مرة واحدة. مجموع حوائط الأوض لوحده ' + m2(d.wallSum) + ' م².</div>' : '');
   }
+  html += repPlanSvg(j);
   html += (typeof aluReportHtml === 'function' ? aluReportHtml(j) : '');
   html += (typeof wsReportHtml === 'function' ? wsReportHtml(j) : '');
   html += (typeof attReportHtml === 'function' ? attReportHtml(j) : '');
@@ -12165,10 +12267,27 @@ function viewReport(jobId){
     '<div class="k">' + d.notes + ' نوتة · ' + d.symbols + ' رمز على المخطط</div>' +
     '<div class="k" style="margin-top:10px">' + esc(d.owner) + (tradeLabel() ? ' · ' + esc(tradeLabel()) : '') + (d.ownerPhone ? ' · ' + esc(d.ownerPhone) : '') + ' — ' + fmtDate(todayISO()) + '</div>' +
   '</div>';
-  afterRender = function(){ fillReportPhotos(j.id); };
+  afterRender = function(){
+    try{ fillReportPhotos(j.id); }
+    catch(e){ var b = document.getElementById('repphotos'); if(b) b.innerHTML = '<div class="k">مش قادر يحمّل الصور.</div>'; }
+  };
   return html;
 }
 
+/* مخطط المشروع جوّه التقرير — نفس رسم المحطة، مش صورة متصوّرة */
+function repPlanSvg(j){
+  var rooms = (j && j.rooms) || [];
+  if(!rooms.length) return '';
+  var b = planBounds(j);
+  var pad = Math.max(b.w, b.h) * 0.10 + 0.25;
+  var inner = '';
+  /* رسم المحطة نفسه (حيط بخطين ومقاسات واسم) — أوضح من رسم المحرر في التقرير */
+  try{ inner += (typeof stRoomsSvg === 'function' ? stRoomsSvg(j) : planRoomsSvg(j)); }catch(e){ inner += planRoomsSvg(j); }
+  try{ if(typeof stSymbolsSvg === 'function') inner += stSymbolsSvg(j); }catch(e){}
+  if(!inner) return '';
+  return '<div class="divider"></div><h3>مخطط المشروع</h3>' +
+    '<div class="repplanbox"><svg class="repplan" viewBox="' + (b.x-pad) + ' ' + (b.y-pad) + ' ' + (b.w+2*pad) + ' ' + (b.h+2*pad) + '" preserveAspectRatio="xMidYMid meet">' + inner + '</svg></div>';
+}
 function printReport(jobId){
   var j = job(jobId); if(!j) return;
   fillReportPhotos(jobId);
@@ -12204,11 +12323,21 @@ function fillReportPhotos(jobId){
   box.innerHTML = '<div class="rep-phrow"><div class="k">قبل (' + (items.filter(function(x){ return x.kind === 'before'; }).length + legacy.filter(function(x){ return x.kind === 'before'; }).length) + ')</div><div class="rep-phgrid">' + (hb || '<div class="k">مفيش صور قبل.</div>') + '</div></div>' +
     '<div class="rep-phrow"><div class="k">بعد (' + (items.filter(function(x){ return x.kind === 'after'; }).length + legacy.filter(function(x){ return x.kind === 'after'; }).length) + ')</div><div class="rep-phgrid">' + (ha || '<div class="k">مفيش صور بعد.</div>') + '</div></div>';
   items.forEach(function(it){
-    photoURL(it.id).then(function(u){
-      var im = box.querySelector('[data-photo="' + it.id + '"] img');
-      if(im && u) im.src = u;
-    });
+    try{
+      photoURL(it.id).then(function(u){
+        var im = box.querySelector('[data-photo="' + it.id + '"] img');
+        if(im && u) im.src = u;
+      }).catch(function(){});
+    }catch(e){}
   });
+  /* شبكة أمان: لو مفيش صورة ظهرت، القسم ميفضلش عالق على «بيحمّل الصور…» */
+  setTimeout(function(){
+    if(!box || !document.body.contains(box)) return;
+    var ims = box.querySelectorAll('img');
+    var any = false;
+    for(var i=0;i<ims.length;i++){ if(ims[i].getAttribute('src')) any = true; }
+    if(!any) box.innerHTML = '<div class="k">مفيش صور محمّلة للمشروع ده.</div>';
+  }, 1600);
 }
 function shareReportWhats(jobId){
   var j = job(jobId); if(!j) return;

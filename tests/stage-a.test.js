@@ -1,0 +1,156 @@
+/* اختبارات المرحلة أ (١.٥٤.٠):
+   التابات الميتة، الرمز بالدوسة جوّه المكان، رموز المقاولات والألوميتال،
+   معادلات التكييف والنجارة والسيراميك والألوميتال، والإصلاحات الصغيرة. */
+'use strict';
+const vm = require('vm');
+const { bundle, readApp } = require('./extract');
+
+function ctx() {
+  const c = { console, Math, String, Number, Array, Object, JSON, parseFloat, parseInt, isNaN, Date, RegExp, setTimeout };
+  vm.createContext(c);
+  return c;
+}
+function run(C, names, vars) {
+  vm.runInContext(bundle(names || [], vars || []), C);
+  /* SYMS مبني من SYM_DEFS في حلقة — بنبنيه هنا بنفس الطريقة */
+  if (C.SYM_DEFS && C.SYMS && !Object.keys(C.SYMS).length) {
+    vm.runInContext("SYM_DEFS.forEach(function(d){ SYMS[d[0]] = {name:d[1], trade:d[2], group:d[3], w:d[4], h:d[5], g:'', all:!!d[7]}; });", C);
+  }
+}
+
+const AREA_FNS = ['num', 'm1', 'm2', 'symDims', 'symSize', 'openingsOf', 'unionFloorArea', 'wallRuns', 'wallAreaOf', 'jobAreas'];
+const AREA_VARS = ['DOOR_KINDS2', 'WIN_KINDS2', 'SYM_DEFS', 'SYMS'];
+
+function runTests() {
+  let pass = 0, fail = 0;
+  function ok(name, cond, extra) {
+    if (cond) { pass++; console.log('  ✔ ' + name); }
+    else { fail++; console.log('  ✘ ' + name + (extra !== undefined ? ' — ' + extra : '')); }
+  }
+
+  /* ===== ١) التاب المختار بيفضل مفتوح ===== */
+  let C = ctx();
+  run(C, ['stGroupAfterRender']);
+  ok('التاب بيفضل مفتوح لو نفس المهنة والتاب موجود',
+    C.stGroupAfterRender('سباكة', 'سباكة', 'أدوات', ['تركيبات', 'أدوات']) === 'أدوات');
+  ok('التاب بيتصفّر لو المهنة اتغيّرت',
+    C.stGroupAfterRender('سباكة', 'كهرباء', 'أدوات', ['تركيبات', 'أدوات']) === null);
+  ok('التاب بيتصفّر لو بقى مش موجود في المجموعات',
+    C.stGroupAfterRender('سباكة', 'سباكة', 'إنشائي', ['تركيبات', 'أدوات']) === null);
+  ok('مفيش تاب مختار = مفيش كسر', C.stGroupAfterRender('سباكة', 'سباكة', null, ['أدوات']) === null);
+
+  /* ===== ٢) الدوسة جوّه المكان بتحط الرمز جوّه ===== */
+  C = ctx();
+  run(C, ['num', 'symDims', 'symSize', 'stInnerRect', 'roomOfPointIn', 'stClampInRoom'], ['SYMS', 'SYM_DEFS']);
+  const rm = { id: 'r1', name: 'حمام', x: 0, y: 0, w: 3.4, d: 2.8, h: 2.8 };
+  const jj = { rooms: [rm], symbols: [] };
+  const ir = C.stInnerRect(rm);
+  const near = C.stClampInRoom(jj, 0.05, 0.05, 'sink', { w: 0, h: 0 });
+  const sz = C.symSize('sink', 0, 1, null);
+  ok('الدوسة على الحيطة بتحط الحوض جوّه الأوضة بالكامل',
+    near.x - sz.w / 2 >= ir.x0 - 0.001 && near.y - sz.h / 2 >= ir.y0 - 0.001, JSON.stringify(near));
+  ok('الدوسة في نص الأوضة ما بتتحركش', (function () {
+    const mid = C.stClampInRoom(jj, 1.7, 1.4, 'sink', { w: 0, h: 0 });
+    return Math.abs(mid.x - 1.7) < 0.001 && Math.abs(mid.y - 1.4) < 0.001;
+  })());
+  ok('الدوسة برّه أي أوضة ما بتلزقش في حاجة', (function () {
+    const out = C.stClampInRoom(jj, 9, 9, 'sink', { w: 0, h: 0 });
+    return out.x === 9 && out.y === 9;
+  })());
+
+  /* ===== ٣) رموز كل مهنة: تاب مفتوح وفيه رموز ===== */
+  C = ctx();
+  run(C, ['canonTrade', 'tradeFams', 'groupsFor', 'symsFor'],
+    ['SYM_DEFS', 'SYMS', 'SYM_GROUPS', 'TRADE_PICK', 'TRADE_ALIAS']);
+  const emptyTabs = [];
+  C.TRADE_PICK.forEach(function (t) {
+    const gs = C.groupsFor(t);
+    if (!gs.length) { emptyTabs.push(t + ':مفيش تابات'); return; }
+    gs.forEach(function (g) {
+      if (!C.symsFor(t, g).length) emptyTabs.push(t + '/' + g);
+    });
+  });
+  ok('كل مهنة عندها تاب مفتوح وفيه رموز', emptyTabs.length === 0, emptyTabs.join(' | '));
+  const conTabs = C.groupsFor('مقاولات');
+  ok('مقاولات عندها تاب إنشائي', conTabs.indexOf('إنشائي') >= 0, conTabs.join(','));
+  const conStruct = C.symsFor('مقاولات', 'إنشائي');
+  ok('التاب الإنشائي للمقاولات فيه ٥ رموز على الأقل', conStruct.length >= 5, conStruct.join(','));
+  ok('رموز المحارة الإنشائية ظاهرة للمقاولات', conStruct.indexOf('column') >= 0 && conStruct.indexOf('dooropen') >= 0);
+  const conOwn = conStruct.indexOf('footing') >= 0 && conStruct.indexOf('stairs') >= 0;
+  ok('مقاولات عندها رموزها (قاعدة/لبشة وسلالم)', conOwn, conStruct.join(','));
+  const alu = C.symsFor('ألوميتال', 'تركيبات');
+  ok('ألوميتال عندها ٥ رموز على الأقل', alu.length >= 5, alu.join(','));
+  ok('ألوميتال فيها شباك سحاب وباب مفصلي', alu.indexOf('winslide') >= 0 && alu.indexOf('doorhinge') >= 0, alu.join(','));
+
+  /* ===== ٤-٧) معادلات البنود ===== */
+  C = ctx();
+  run(C, AREA_FNS.concat(['tradeItems']), AREA_VARS.concat(['TRADE_ITEMS', 'TRADE_MAP']));
+  const room47 = { id: 'r1', name: 'شقة', x: 0, y: 0, w: 6.7, d: 7.0, h: 2.8 };
+  const job47 = { rooms: [room47], symbols: [{ id: 's1', kind: 'door', x: 3.3, y: 0 }, { id: 's2', kind: 'window', x: 0, y: 3.5 }] };
+  const a47 = C.jobAreas(job47);
+  function item(trade, k) {
+    return C.tradeItems(trade).filter(function (x) { return x.k === k; })[0];
+  }
+
+  /* التكييف: الناتج = عدد الوحدات × ٤ م، والليبل زي الرقم */
+  const acUnits = Math.max(1, Math.ceil(a47.floor / 25));
+  const copper = item('تكييف', 'copper').calc(a47);
+  const insul = item('تكييف', 'insul').calc(a47);
+  ok('نحاس التكييف = عدد الوحدات × ٤ م', copper.v === acUnits * 4, copper.v + ' / ' + (acUnits * 4));
+  ok('عزل التكييف زي النحاس', insul.v === copper.v, insul.v + ' / ' + copper.v);
+  ok('ليبل النحاس فيه نفس الرقم', String(copper.f).indexOf(String(acUnits * 4)) >= 0, copper.f);
+  const drainp = item('تكييف', 'drainp').calc(a47);
+  ok('خرطوم الصرف = عدد الوحدات × ٣ م', drainp.v === acUnits * 3, drainp.v);
+
+  /* النجارة: تقدير أقل من ٢٫٢ م²/م² ومكتوب عليه تقدير */
+  const wood = item('نجارة', 'wood').calc(a47);
+  const oldWood = Math.ceil(a47.floor * 2.2 / 2.9768);
+  ok('ألواح النجارة أقل من التقدير القديم', wood.v < oldWood, wood.v + ' / ' + oldWood);
+  ok('ألواح النجارة مكتوب عليها تقدير', /تقدير/.test(wood.f), wood.f);
+  ok('ألواح النجارة رقم واقعي لشقة ٤٧ م² (أقل من ٢٠ لوح)', wood.v <= 20, wood.v);
+
+  /* السيراميك: وزرة بمحيط الأوض الحقيقي + بلاط حوائط ناقص الفتحات */
+  const skirt = item('سيراميك', 'skirt').calc(a47);
+  ok('الوزرة = محيط الأوض الفعلي', Math.abs(skirt.v - a47.per) < 0.02, skirt.v + ' / ' + a47.per);
+  ok('الوزرة مش ٤×جذر المساحة', Math.abs(skirt.v - (4 * Math.sqrt(a47.floor) - 0.9)) > 0.2, skirt.v);
+  const tilewall = item('سيراميك', 'tilewall').calc(a47);
+  ok('بلاط الحوائط = الحوائط − الفتحات', Math.abs(tilewall.v - Math.ceil(a47.wallNet)) < 0.001, tilewall.v + ' / ' + a47.wallNet);
+  ok('مساحة الفتحات جاية من الباب والشباك على المخطط', a47.openN === 2 && a47.open > 0, JSON.stringify({ n: a47.openN, a: a47.open }));
+
+  /* الألوميتال: من الفتحات، ولو مفيش فتحات بيقول كده */
+  const alum = item('ألوميتال', 'alum').calc(a47);
+  ok('قطاعات الألوميتال من محيط الفتحات', alum.v === Math.ceil(a47.openM * 1.1), alum.v + ' / ' + (a47.openM * 1.1));
+  ok('ليبل الألوميتال بيقول تقدير من الفتحات', /فتحة/.test(alum.f) && /تقدير/.test(alum.f), alum.f);
+  const jobNoOpen = { rooms: [room47], symbols: [] };
+  const aNo = C.jobAreas(jobNoOpen);
+  ok('من غير فتحات الألومنيوم بيبقى صفر مش رقم من المساحة',
+    item('ألوميتال', 'alum').calc(aNo).v === 0, item('ألوميتال', 'alum').calc(aNo).v);
+  ok('الألوميتال بيطلب يرسم الفتحات', /مفيش فتحات/.test(item('ألوميتال', 'alum').calc(aNo).f));
+
+  /* ===== ٨) الإصلاحات الصغيرة (على المصدر) ===== */
+  const src = readApp();
+  ok('«حاتط» اتصلحت لـ«حائط»', src.indexOf('حاتط') < 0 && src.indexOf('حائط / نقطة') > 0);
+  ok('ارتفاع المكان بيتقرّب لخانتين في الخانة', /Math\.round\(\(num\(r\.h\)\|\|2\.8\)\*100\)\/100/.test(src));
+  ok('كتابة السعر بتحافظ على مكان الصفحة', /KEEP_SCROLL/.test(src) && /window\.scrollTo\(0, KEEP_SCROLL\)/.test(src));
+  ok('التقرير فيه مخطط المشروع', /function repPlanSvg/.test(src) && /html \+= repPlanSvg\(j\)/.test(src));
+  ok('صور الشغل ليها حالة فاضية بدل التحميل', /مفيش صور محمّلة للمشروع ده/.test(src));
+  ok('المشروع من مهنة تانية بيفتح من اللينك', /DB\.jobs\.filter\(function\(x\)\{ return x\.id===id; \}\)/.test(src));
+
+  /* المخطط في التقرير بيرجع SVG للمشروع اللي فيه أوض */
+  C = ctx();
+  run(C, ['repPlanSvg', 'planBounds', 'landBounds', 'landPts', 'num', 'm2', 'm1', 'symDims', 'symSize',
+          'stSymbolsSvg', 'stPlaceLabel', 'stLabelBox', 'stLabelFits', 'stLabelClamp', 'stTextDy', 'stDenseRoom',
+          'stInnerRect', 'roomOfPointIn', 'stRoomOf', 'stSideOf', 'stClampInRoom', 'stSegHitBox', 'stObstHit',
+          'stLabelOverlap', 'stSymDraw', 'stDoorSvg', 'stWindowSvg', 'planRoomsSvg', 'roomOutsideLand',
+          'roomClashName', 'stRoomBounds', 'roomArea', 'roomPerimeter', 'stDim', 'esc', 'stTapeSvg', 'symArt'],
+    ['SYMS', 'SYM_DEFS', 'DOOR_KINDS2', 'WIN_KINDS2', 'ST_OBST', 'PLAN', 'ICON']);
+  C.PLAN = { station: true };
+  C.ST_OBST = [];
+  const repSvg = C.repPlanSvg({ rooms: [rm], symbols: [] });
+  ok('مخطط التقرير بيطلع SVG فيه الأوضة', /<svg class="repplan"/.test(repSvg) && /<rect/.test(repSvg), repSvg.slice(0, 80));
+  ok('مخطط التقرير فاضي لو مفيش أوض', C.repPlanSvg({ rooms: [] }) === '');
+
+  return { pass, fail };
+}
+
+module.exports = { run: runTests };

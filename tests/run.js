@@ -7,6 +7,7 @@ const layout = require('./layout.test');
 const migrate = require('./migrate.test');
 const save = require('./save.test');
 const fixes = require('./fixes.test');
+const stageA = require('./stage-a.test');
 
 (async () => {
   console.log('— معادلات الورش —');
@@ -23,8 +24,10 @@ const fixes = require('./fixes.test');
   const sv = save.run();
   console.log('— إصلاحات ١.٥٣ —');
   const fx = fixes.run();
-  const fail = c.fail + p.fail + z.fail + l.fail + m.fail + sv.fail + fx.fail;
-  const pass = c.pass + p.pass + z.pass + l.pass + m.pass + sv.pass + fx.pass;
+  console.log('— المرحلة أ ١.٥٤ —');
+  const sa = stageA.run();
+  const fail = c.fail + p.fail + z.fail + l.fail + m.fail + sv.fail + fx.fail + sa.fail;
+  const pass = c.pass + p.pass + z.pass + l.pass + m.pass + sv.pass + fx.pass + sa.pass;
   console.log(`\nالإجمالي: ${pass} ناجح، ${fail} فاشل`);
   process.exit(fail ? 1 : 0);
 })();
