@@ -577,7 +577,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.49.1';
+var APP_VERSION = '1.49.2';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -2680,8 +2680,70 @@ function layoutApartment(j){
     }
   }
   applyLayoutMoves(j, moves);
+  retargetOpenings(j);
   res.moved = moves.length;
   return res;
+}
+/* أنوار وأبواب الأوض التلقائية: الباب على حيطة مشتركة (الممر أو الصالة الأول)،
+   والشباك على حيطة خارجية — مش باب على وش الشقة. */
+function roomSidesInfo(j, r){
+  var x0 = num(r.x), y0 = num(r.y), w = num(r.w), d = num(r.d);
+  var sides = [
+    {id:'top',    fixed:y0,     horiz:true,  a0:x0,     a1:x0 + w},
+    {id:'bottom', fixed:y0 + d, horiz:true,  a0:x0,     a1:x0 + w},
+    {id:'left',   fixed:x0,     horiz:false, a0:y0,     a1:y0 + d},
+    {id:'right',  fixed:x0 + w, horiz:false, a0:y0,     a1:y0 + d}
+  ];
+  sides.forEach(function(sd){
+    sd.room = null; sd.free = true; sd.ov = null;
+    (j.rooms || []).forEach(function(o){
+      if(o.id === r.id) return;
+      var ox0 = num(o.x), oy0 = num(o.y), ox1 = ox0 + num(o.w), oy1 = oy0 + num(o.d);
+      var a0, a1;
+      if(sd.horiz){
+        if(Math.abs(oy0 - sd.fixed) > 0.03 && Math.abs(oy1 - sd.fixed) > 0.03) return;
+        a0 = Math.max(sd.a0, ox0); a1 = Math.min(sd.a1, ox1);
+      } else {
+        if(Math.abs(ox0 - sd.fixed) > 0.03 && Math.abs(ox1 - sd.fixed) > 0.03) return;
+        a0 = Math.max(sd.a0, oy0); a1 = Math.min(sd.a1, oy1);
+      }
+      if(a1 - a0 < 0.05) return;
+      sd.free = false;
+      if(!sd.room || (a1 - a0) > (sd.ov[1] - sd.ov[0])){ sd.room = o; sd.ov = [a0, a1]; }
+    });
+  });
+  return sides;
+}
+/* نقطة على الحيطة عند مسافة t من أولها */
+function sidePoint(sd, t){
+  var along = (sd.ov ? (sd.ov[0] + (sd.ov[1] - sd.ov[0]) * t) : (sd.a0 + (sd.a1 - sd.a0) * t));
+  return sd.horiz ? {x:along, y:sd.fixed} : {x:sd.fixed, y:along};
+}
+function retargetOpenings(j){
+  var changed = 0;
+  (j.symbols || []).forEach(function(s){
+    if(!s.auto) return;
+    var isDoor = !!DOOR_KINDS2[s.kind], isWin = !!WIN_KINDS2[s.kind];
+    if(!isDoor && !isWin) return;
+    var r = roomOfPointIn(j, num(s.x), num(s.y));
+    if(!r) return;
+    var sides = roomSidesInfo(j, r);
+    var pick = null;
+    if(isDoor){
+      var rank = function(o){ var k = roomKindOf(o.name); return k === 'corridor' ? 0 : (k === 'hall' ? 1 : 2); };
+      sides.filter(function(sd){ return !!sd.room && (sd.ov[1] - sd.ov[0]) >= 0.9; })
+        .sort(function(a, b){ return rank(a.room) - rank(b.room); })
+        .forEach(function(sd){ if(!pick) pick = sd; });
+      if(!pick) return;                 /* المكان لوحده — بابه زي ما هو */
+    } else {
+      sides.forEach(function(sd){ if(!pick && sd.free) pick = sd; });
+      if(!pick) return;                 /* متحاصر بين أوض — مفيش حيطة خارجية */
+    }
+    var p = sidePoint(pick, 0.5);
+    s.x = r2(p.x); s.y = r2(p.y);
+    changed++;
+  });
+  return changed;
 }
 function layoutMsg(res){
   if(!res) return '';
@@ -5500,7 +5562,13 @@ function landMakeCustom(){
   LAND_ED.zoom = 1; LAND_ED.tx = 0; LAND_ED.ty = 0;
   saveNow(); render(); toast('ابدأ من المستطيل: زوّد زاوية أو اسحب أي زاوية');
 }
-function landDone(){ saveNow(); go('#/plan/' + LAND_ED.jobId); }
+function landDone(){
+  saveNow();
+  var j = job(LAND_ED.jobId);
+  var out = j ? (j.rooms || []).filter(function(r){ return roomOutsideLand(j, r); }).length : 0;
+  go('#/plan/' + LAND_ED.jobId);
+  if(out) toast(out + ' مكان بره الأرض — دوس «رتّب» عشان يترصوا جواها');
+}
 function landAskClear(){
   var j = job(LAND_ED.jobId); if(!j) return;
   var old = document.getElementById('landdel'); if(old) old.remove();

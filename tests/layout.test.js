@@ -9,8 +9,8 @@ const FNS = ['num', 'm2', 'r2', 'roomKindOf', 'layoutOrder', 'boxesOverlap', 'sh
   'freeSides', 'bboxOf', 'rectOnLandEdge', 'rectOkIn', 'spotScore', 'layoutCandidates',
   'layoutBlock', 'applyLayoutMoves', 'layoutApartment', 'layoutMsg', 'roomsArea',
   'landPts', 'landArea', 'landBounds', 'landInPoly', 'landSegX', 'rectInLand',
-  'landRectPts', 'rectPts4', 'roomOfPointIn', 'wallLinesOf'];
-const VARS = ['LAYOUT_RANK'];
+  'landRectPts', 'rectPts4', 'roomOfPointIn', 'wallLinesOf', 'roomSidesInfo', 'retargetOpenings', 'sidePoint'];
+const VARS = ['LAYOUT_RANK', 'DOOR_KINDS2', 'WIN_KINDS2'];
 
 function load() {
   const ctx = { console, Math, String, Number, Array, Object, JSON, parseFloat, parseInt, isNaN, Infinity, Date };
@@ -106,6 +106,33 @@ function run() {
     }
   }
   ok('الأرض الصغيرة: مفيش تراكب حتى في الأوض اللي ملقيتش مكان', !stageClash);
+
+  /* 7) الباب على حيطة مشتركة والشباك على حيطة خارجية (بعد ما الأوض تترص) */
+  const j4 = mk(FLAT, null);
+  j4.symbols = [];
+  C.layoutApartment(j4);
+  j4.rooms.forEach(function(r){
+    j4.symbols.push({id:'d' + r.id, kind:'door', x:C.num(r.x) + C.num(r.w) / 2, y:C.num(r.y), auto:1});
+    j4.symbols.push({id:'w' + r.id, kind:'window', x:C.num(r.x) + C.num(r.w) / 2, y:C.num(r.y) + C.num(r.d), auto:1});
+  });
+  C.retargetOpenings(j4);
+  function onEdge(r, p){
+    const x0 = C.num(r.x), y0 = C.num(r.y), x1 = x0 + C.num(r.w), y1 = y0 + C.num(r.d);
+    const near = function(a, b){ return Math.abs(a - b) < 0.03; };
+    const inX = p.x > x0 - 0.03 && p.x < x1 + 0.03, inY = p.y > y0 - 0.03 && p.y < y1 + 0.03;
+    return ((near(p.y, y0) || near(p.y, y1)) && inX) || ((near(p.x, x0) || near(p.x, x1)) && inY);
+  }
+  let badDoor = 0, badWin = 0;
+  j4.symbols.forEach(function(s){
+    const hits = j4.rooms.filter(function(r){ return onEdge(r, s); }).length;
+    const r0 = C.roomOfPointIn(j4, s.x, s.y);
+    const hasFree = r0 ? C.roomSidesInfo(j4, r0).some(function(sd){ return sd.free; }) : false;
+    if(s.kind === 'door' && hits < 2) badDoor++;
+    /* الأوضة اللي متحاصرة بين أوض ملهاش حيطة خارجية، فشباكها بيفضل مكانه */
+    if(s.kind === 'window' && hits !== 1 && hasFree) badWin++;
+  });
+  ok('الأبواب على حيوط مشتركة مش على وش الشقة', badDoor === 0, badDoor + ' باب غلط');
+  ok('الشبابيك على حيوط خارجية', badWin === 0, badWin + ' شباك غلط');
 
   return { pass: pass, fail: fail };
 }
