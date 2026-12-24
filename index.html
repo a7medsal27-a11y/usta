@@ -4294,9 +4294,9 @@ function stFitView(){
   if(!svg || !wrap) return;
   var b = stRoomBounds(j);
   var cw = wrap.clientWidth || 370, ch = wrap.clientHeight || 500;
-  var W0 = Math.max(b.w, 0.6) / 0.80;
-  var padR = 0.45;                       /* مساحة شريط الأدوات على اليمين */
-  var W = W0 + padR;
+  var W0 = Math.max(b.w, 0.6) / 0.74;
+  var padR = 0.45, padL = 0.32;          /* شريط الأدوات يمين + مساحة رقم البُعد شمال */
+  var W = W0 + padR + padL;
   var needH = b.h + 1.15;
   var fh = cw * (needH / W);             /* ارتفاع الكادر على قد الرسمة */
   if(fh < 320){ fh = 320; }
@@ -4304,7 +4304,7 @@ function stFitView(){
   var H = W * (fh / cw);
   var cvEl = wrap.parentNode;
   if(cvEl && cvEl.classList && cvEl.classList.contains('st-canvas')) cvEl.style.height = Math.round(fh) + 'px';
-  var cx = b.x + b.w / 2 + padR / 2, cy = b.y + b.h / 2;
+  var cx = b.x + b.w / 2 + (padR - padL) / 2, cy = b.y + b.h / 2;
   var vb = {x: cx - W / 2, y: cy - H / 2, w: W, h: H};
   PLAN.vb = vb;
   svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
