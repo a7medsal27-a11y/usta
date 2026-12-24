@@ -3,6 +3,7 @@
 const calc = require('./calc.test');
 const pin = require('./pin.test');
 const zip = require('./zip.test');
+const layout = require('./layout.test');
 
 (async () => {
   console.log('— معادلات الورش —');
@@ -11,8 +12,10 @@ const zip = require('./zip.test');
   const p = await pin.run();
   console.log('— النسخة الاحتياطية —');
   const z = await zip.run();
-  const fail = c.fail + p.fail + z.fail;
-  const pass = c.pass + p.pass + z.pass;
+  console.log('— رص الأوض —');
+  const l = layout.run();
+  const fail = c.fail + p.fail + z.fail + l.fail;
+  const pass = c.pass + p.pass + z.pass + l.pass;
   console.log(`\nالإجمالي: ${pass} ناجح، ${fail} فاشل`);
   process.exit(fail ? 1 : 0);
 })();

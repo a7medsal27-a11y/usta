@@ -577,7 +577,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.48.4';
+var APP_VERSION = '1.49.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -2441,9 +2441,10 @@ function addRoom(e, id){
   j.rooms.push(nr);
   ensureRoomOpenings(j);
   var fu = furnishNewRoom(j, nr);
+  var res = layoutApartment(j);
   saveNow();
   var fmsg = (fu && fu.added.length) ? (' واتفرش بـ' + fu.added.length + ' قطعة') : '';
-  toast((pos.out ? 'الأرض مليانة — المكان اتحط جنبها. صغّر المكان أو كبّر الأرض.' : 'المكان اتضاف جوه الأرض') + fmsg);
+  toast(res.unplaced.length ? layoutMsg(res) : ('المكان اتضاف واتظبط في الشقة' + fmsg));
   render(); return false;
 }
 /* الأوض بتتحط في صفوف: الصف بيقف عند 9 متر وبعدها ننزل صف تحت */
@@ -2469,7 +2470,229 @@ function nextRoomPos(j, w, d){
   if(right + ROOM_GAP + w <= ROOM_ROW_MAX) return {x: right + ROOM_GAP, y: maxY};
   return {x: 0, y: maxY + depth + ROOM_GAP};
 }
-/* زرار «افرش»: يحط رموز كل مكان حسب نوعه — والمكان اللي اتربط بإيده مش بيتغيّر */
+
+/* ================= رص الأوض كشقة واحدة =================
+   الرص بيتحسب من مقاسات الأوض نفسها: الصالة في النص، الأوض حواليها،
+   الحمام والمطبخ على حيطة خارجية، والممر بينهم لو موجود.
+   الأرض اختيارية: لو متحددة يبقى قيد إضافي، ولو لأ يترص على المقاسات بس. */
+function roomKindOf(name){
+  var n = String(name || '').replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+  if(!n) return 'other';
+  if(/(صاله|صالون|معيشه|ريسبشن|ليفينج|انتريه|استقبال|هول|قاعه)/.test(n)) return 'hall';
+  if(/مطبخ/.test(n)) return 'kitchen';
+  if(/(حمام|تواليت|دوره مياه|باث|wc)/i.test(n)) return 'bath';
+  if(/(طرقه|ممر|كوريدور|مدخل|بهو|انترى)/.test(n)) return 'corridor';
+  if(/(بلكون|بلكونه|تراس|شرفه|لوجيا)/.test(n)) return 'balcony';
+  if(/(غرفه|اوضه|نوم|ماستر|سرير|اطفال|ضيوف|دراسه|مكتب)/.test(n)) return 'room';
+  return 'other';
+}
+var LAYOUT_RANK = {hall:0, corridor:1, room:2, other:3, balcony:4, kitchen:5, bath:6};
+function layoutOrder(rooms){
+  return rooms.map(function(r){ return {r:r, k:roomKindOf(r.name)}; })
+    .sort(function(a, b){
+      var d = (LAYOUT_RANK[a.k] || 3) - (LAYOUT_RANK[b.k] || 3);
+      if(d) return d;
+      return (num(b.r.w) * num(b.r.d)) - (num(a.r.w) * num(a.r.d));
+    });
+}
+function r2(v){ return Math.round(num(v) * 100) / 100; }
+function boxesOverlap(a, b){
+  var e = 0.02;
+  return (a.x + a.w - e > b.x) && (b.x + b.w - e > a.x) && (a.y + a.d - e > b.y) && (b.y + b.d - e > a.y);
+}
+function sharedEdgeLen(a, b){
+  function ov(p0, p1, q0, q1){ return Math.max(0, Math.min(p1, q1) - Math.max(p0, q0)); }
+  var L = 0;
+  if(Math.abs(a.x + a.w - b.x) <= 0.02 || Math.abs(b.x + b.w - a.x) <= 0.02) L += ov(a.y, a.y + a.d, b.y, b.y + b.d);
+  if(Math.abs(a.y + a.d - b.y) <= 0.02 || Math.abs(b.y + b.d - a.y) <= 0.02) L += ov(a.x, a.x + a.w, b.x, b.x + b.w);
+  return L;
+}
+/* كام ناحية من المكان ملهاش جار (يعني حيطة على وش الشقة) */
+function freeSides(rect, placed){
+  var sides = [0, 0, 0, 0], i, o;
+  function coverX(o){ return Math.min(rect.x + rect.w, o.x + o.w) - Math.max(rect.x, o.x) > 0.05; }
+  function coverY(o){ return Math.min(rect.y + rect.d, o.y + o.d) - Math.max(rect.y, o.y) > 0.05; }
+  for(i = 0; i < placed.length; i++){
+    o = placed[i].rect;
+    if(Math.abs(rect.y - (o.y + o.d)) <= 0.02 && coverX(o)) sides[0] = 1;
+    if(Math.abs(rect.y + rect.d - o.y) <= 0.02 && coverX(o)) sides[1] = 1;
+    if(Math.abs(rect.x - (o.x + o.w)) <= 0.02 && coverY(o)) sides[2] = 1;
+    if(Math.abs(rect.x + rect.w - o.x) <= 0.02 && coverY(o)) sides[3] = 1;
+  }
+  return 4 - (sides[0] + sides[1] + sides[2] + sides[3]);
+}
+function bboxOf(rects){
+  var b = {x0:1e9, y0:1e9, x1:-1e9, y1:-1e9};
+  rects.forEach(function(r){
+    b.x0 = Math.min(b.x0, r.x); b.y0 = Math.min(b.y0, r.y);
+    b.x1 = Math.max(b.x1, r.x + r.w); b.y1 = Math.max(b.y1, r.y + r.d);
+  });
+  return b;
+}
+function rectOnLandEdge(j, rect){
+  var p = landPts(j); if(!p) return false;
+  var e = 0.12;
+  var probes = [
+    {x:rect.x + rect.w / 2, y:rect.y - e}, {x:rect.x + rect.w / 2, y:rect.y + rect.d + e},
+    {x:rect.x - e, y:rect.y + rect.d / 2}, {x:rect.x + rect.w + e, y:rect.y + rect.d / 2}
+  ];
+  for(var i = 0; i < probes.length; i++){ if(!landInPoly(p, probes[i])) return true; }
+  return false;
+}
+function rectOkIn(j, rect, placed, useLand){
+  if(!(rect.w > 0.3) || !(rect.d > 0.3)) return false;
+  if(useLand && !rectInLand(j, rect.x, rect.y, rect.w, rect.d)) return false;
+  for(var i = 0; i < placed.length; i++){ if(boxesOverlap(rect, placed[i].rect)) return false; }
+  return true;
+}
+function spotScore(j, kind, rect, placed, useLand){
+  var s = 0, shared = 0, nearHall = false, nearCorr = false;
+  placed.forEach(function(p){
+    var L = sharedEdgeLen(rect, p.rect);
+    if(L > 0.05){
+      shared += L;
+      if(p.kind === 'hall') nearHall = true;
+      if(p.kind === 'corridor') nearCorr = true;
+    }
+  });
+  if(shared < 0.05) return -1e6;                 /* لازم يلزق في الشقة، مفيش أوض سايبة */
+  var free = freeSides(rect, placed);
+  s += shared * 9;
+  if(kind === 'kitchen' || kind === 'bath' || kind === 'balcony') s += (free > 0 ? 90 : -70);
+  else s += (free > 0 ? 10 : 0);
+  if(kind === 'corridor' && nearHall) s += 80;
+  if(kind === 'room' || kind === 'other') s += nearCorr ? 50 : (nearHall ? 35 : 0);
+  if((kind === 'bath' || kind === 'kitchen') && nearCorr) s += 30;
+  if(useLand && (kind === 'kitchen' || kind === 'bath') && rectOnLandEdge(j, rect)) s += 40;
+  var b1 = bboxOf(placed.map(function(p){ return p.rect; }).concat([rect]));
+  var b0 = bboxOf(placed.map(function(p){ return p.rect; }));
+  var growth = (b1.x1 - b1.x0) * (b1.y1 - b1.y0) - (b0.x1 - b0.x0) * (b0.y1 - b0.y0);
+  s -= Math.max(0, growth) * 1.4;
+  return s;
+}
+function layoutCandidates(rect, w, d){
+  var xs = [rect.x, rect.x + (rect.w - w) / 2, rect.x + rect.w - w];
+  var ys = [rect.y, rect.y + (rect.d - d) / 2, rect.y + rect.d - d];
+  var out = [];
+  xs.forEach(function(x){ out.push({x:x, y:rect.y - d}); out.push({x:x, y:rect.y + rect.d}); });
+  ys.forEach(function(y){ out.push({x:rect.x - w, y:y}); out.push({x:rect.x + rect.w, y:y}); });
+  return out;
+}
+function layoutBlock(j, useLand){
+  var all = j.rooms || [];
+  var good = all.filter(function(r){ return num(r.w) > 0 && num(r.d) > 0; });
+  var placed = [], unplaced = all.filter(function(r){ return !(num(r.w) > 0 && num(r.d) > 0); });
+  layoutOrder(good).forEach(function(it){
+    var w = r2(num(it.r.w)), d = r2(num(it.r.d)), best = null;
+    if(!placed.length){
+      var lb = landBounds(j);
+      var sx = (useLand && lb) ? (lb.x0 + lb.x1) / 2 - w / 2 : 0;
+      var sy = (useLand && lb) ? (lb.y0 + lb.y1) / 2 - d / 2 : 0;
+      var c0 = {x:r2(sx), y:r2(sy), w:w, d:d};
+      if(rectOkIn(j, c0, placed, useLand)) best = {rect:c0, score:0};
+      else {
+        var b2 = lb || {x0:0, y0:0, x1:20, y1:20};
+        for(var y = b2.y0; !best && y + d <= b2.y1 + 1e-6; y = r2(y + 0.2)){
+          for(var x = b2.x0; x + w <= b2.x1 + 1e-6; x = r2(x + 0.2)){
+            var c1 = {x:r2(x), y:r2(y), w:w, d:d};
+            if(rectOkIn(j, c1, placed, useLand)){ best = {rect:c1, score:0}; break; }
+          }
+        }
+      }
+    } else {
+      var cands = [];
+      placed.forEach(function(p){ cands = cands.concat(layoutCandidates(p.rect, w, d)); });
+      var bb = bboxOf(placed.map(function(p){ return p.rect; }));
+      cands = cands.concat(layoutCandidates({x:bb.x0, y:bb.y0, w:bb.x1 - bb.x0, d:bb.y1 - bb.y0}, w, d));
+      cands.forEach(function(c){
+        var rect = {x:r2(c.x), y:r2(c.y), w:w, d:d};
+        if(!rectOkIn(j, rect, placed, useLand)) return;
+        var sc = spotScore(j, it.k, rect, placed, useLand);
+        if(sc <= -1e5) return;
+        if(!best || sc > best.score) best = {rect:rect, score:sc};
+      });
+    }
+    if(best) placed.push({rect:best.rect, kind:it.k, room:it.r});
+    else unplaced.push(it.r);
+  });
+  return {placed:placed, unplaced:unplaced};
+}
+function applyLayoutMoves(j, moves){
+  var own = {};
+  (j.symbols || []).forEach(function(s){
+    var r = roomOfPointIn(j, num(s.x), num(s.y));
+    if(!r) return;
+    (own[r.id] = own[r.id] || []).push(s);
+  });
+  moves.forEach(function(m){
+    var r = m.room;
+    var dx = r2(num(m.x) - num(r.x)), dy = r2(num(m.y) - num(r.y));
+    (own[r.id] || []).forEach(function(s){
+      s.x = r2(num(s.x) + dx);
+      s.y = r2(num(s.y) + dy);
+    });
+    r.x = r2(m.x); r.y = r2(m.y);
+  });
+}
+function layoutApartment(j){
+  var rooms = j.rooms || [];
+  var res = {ok:true, fits:true, moved:0, unplaced:[], outside:[], needArea:roomsArea(j), landArea:landArea(j), usedLand:false};
+  if(!rooms.length) return res;
+  var useLand = !!landPts(j);
+  var noLand = layoutBlock(j, false);
+  var chosen = noLand;
+  res.unplaced = noLand.unplaced.map(function(r){ return r.name || 'مكان'; });
+  if(useLand){
+    var withLand = layoutBlock(j, true);
+    if(withLand.unplaced.length === 0){
+      chosen = withLand; res.usedLand = true; res.unplaced = [];
+    } else {
+      /* الشقة نفسها مش داخلة في الأرض: بنرصها من مقاساتها وبنقول له */
+      res.fits = false;
+      res.outside = noLand.placed.filter(function(p){
+        return !rectInLand(j, p.rect.x, p.rect.y, p.rect.w, p.rect.d);
+      }).map(function(p){ return p.room.name || 'مكان'; });
+    }
+  }
+  var moves = [];
+  chosen.placed.forEach(function(p){ moves.push({room:p.room, x:p.rect.x, y:p.rect.y}); });
+  if(res.unplaced.length){
+    res.ok = false;
+    var bb = moves.length ? bboxOf(moves.map(function(m){ return {x:m.x, y:m.y, w:num(m.room.w), d:num(m.room.d)}; }))
+                          : {x0:0, y0:0, x1:0, y1:0};
+    var px = r2(bb.x1 + 1.2), py = r2(bb.y0);
+    chosen.unplaced.forEach(function(r){
+      moves.push({room:r, x:px, y:py});
+      py = r2(py + num(r.d) + 0.4);
+    });
+  }
+  /* الشقة مش داخلة في الأرض: بنحطها على ركن الأرض عشان تبان على القطعة */
+  if(useLand && !res.fits && moves.length){
+    var lb = landBounds(j);
+    if(lb){
+      var b3 = bboxOf(moves.map(function(m){ return {x:m.x, y:m.y, w:num(m.room.w), d:num(m.room.d)}; }));
+      var dx = r2(lb.x0 - b3.x0), dy = r2(lb.y0 - b3.y0);
+      moves.forEach(function(m){ m.x = r2(m.x + dx); m.y = r2(m.y + dy); });
+    }
+  }
+  applyLayoutMoves(j, moves);
+  res.moved = moves.length;
+  return res;
+}
+function layoutMsg(res){
+  if(!res) return '';
+  if(res.unplaced && res.unplaced.length){
+    var names = res.unplaced.slice(0, 3).join('، ');
+    if(res.unplaced.length > 3) names += ' وغيرهم';
+    return 'مش عارف أرص: ' + names + ' — المقاسات مش سليمة.';
+  }
+  if(res.fits === false && res.landArea > 0){
+    return 'الأوض مش بتدخل في الأرض: الأرض ' + m2(res.landArea) + ' م² والأوض ' + m2(res.needArea) +
+      ' م² — محتاج ' + m2(Math.max(0, res.needArea - res.landArea)) + ' م² كمان. كبّر الأرض أو صغّر الأوض.';
+  }
+  return '';
+}
 function furnishAllRooms(){
   var j = job(PLAN.jobId); if(!j) return;
   if(!(j.rooms||[]).length){ toast('ضيف مكان الأول'); return; }
@@ -2484,35 +2707,13 @@ function furnishAllRooms(){
   toast(added ? ('اتحط ' + added + ' رمز' + (skipped ? ('، و' + skipped + ' مش لاقيين مكان') : '')) : 'مفيش حاجة اتضافت');
 }
 
-/* زرار «رتّب»: يعيد ترتيب الأوض اللي في سطر واحد في صفوف مرتبة */
+/* زرار «رتّب»: يرص الأوض كشقة واحدة من مقاساتها (ولو فيه أرض، جواها) */
 function planTidy(){
   var j = job(PLAN.jobId); if(!j || !(j.rooms||[]).length) return;
-  if(!confirm('أرتّب الأوض في صفوف مرتبة؟ الترتيب الحالي هيتغيّر.')) return;
-  if(landPts(j)){
-    var done = [];
-    var rest = j.rooms.slice();
-    j.rooms = [];
-    var bad = 0;
-    rest.forEach(function(r){
-      var spot = landFreeSpot(j, num(r.w), num(r.d), ROOM_GAP);
-      if(spot){ r.x = spot.x; r.y = spot.y; j.rooms.push(r); done.push(r); }
-      else { bad++; }
-    });
-    rest.forEach(function(r){ if(done.indexOf(r) < 0) j.rooms.push(r); });
-    saveNow(); render();
-    toast(bad ? ('اتظبط ' + done.length + ' مكان، و' + bad + ' مش لاقيين مكان جوه الأرض') : 'الأوض اترتبت جوه الأرض');
-    return;
-  }
-  var x = 0, y = 0, rowH = 0;
-  j.rooms.forEach(function(r){
-    var w = num(r.w), d = num(r.d);
-    if(x > 0 && x + w > ROOM_ROW_MAX){ x = 0; y += rowH + ROOM_GAP; rowH = 0; }
-    r.x = Math.round(x*100)/100;
-    r.y = Math.round(y*100)/100;
-    x += w + ROOM_GAP;
-    rowH = Math.max(rowH, d);
-  });
-  saveNow(); render(); toast('الأوض اترتبت');
+  if(!confirm('أرتّب الأوض كشقة واحدة من مقاساتها؟ الترتيب الحالي هيتغيّر.')) return;
+  var res = layoutApartment(j);
+  saveNow(); render();
+  toast(res.unplaced.length ? layoutMsg(res) : ('الأوض اترصّت كشقة واحدة' + (res.usedLand ? ' جوه الأرض' : '')));
 }
 function delRoom(id, rid){
   var j=job(id); if(!j) return;
@@ -3528,7 +3729,7 @@ function viewPlan(id){
         '<defs><pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">' +
           '<path d="M1 0H0V1" fill="none" stroke="#e6e1d6" stroke-width="0.012"/></pattern></defs>' +
         '<rect x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '" fill="url(#grid)"/>' +
-        '<g id="planroot">' + planLandSvg(j) + '<g id="roomslayer">' + planRoomsSvg(j) + planLabelsSvg(j) + '</g>' + planSymbolsSvg(j) + '</g>' +
+        '<g id="planroot">' + planLandSvg(j) + '<g id="roomslayer">' + planRoomsSvg(j) + planWallsSvg(j) + planLabelsSvg(j) + '</g>' + planSymbolsSvg(j) + '</g>' +
       '</svg>' +
     '</div>' +
     '<div class="muted small" style="margin-top:8px">دوس على الرمز من تحت، وبعدها دوس على المخطط في المكان اللي عايزه. اسحب أي أوضة أو أي رمز بصباعك عشان تحركه — الأوض بتفضل جوه حدود الأرض وبتقف مكان ما تسيبها، والرمز دوسة عليه بتفتح مقاسه ومسحه.</div>' +
@@ -3556,6 +3757,7 @@ function viewPlan(id){
 /* ================= المخطط 3D ================= */
 var V3D = null, V3D_LOADING = false, V3D_PENDING = [], V3D_SEL = null, V3D_JOB = null, V3D_WALK = false;
 var V3D_ITEMS = [['toilet','تواليت'],['sink','حوض'],['shower','دش'],['bathtub','بانيو'],['washer','غسالة'],['heater','سخان']];
+
 
 function ensure3D(cb){
   if(V3D) return cb(V3D);
@@ -3925,12 +4127,11 @@ function planRoomsSvg(j){
     var outLand = roomOutsideLand(j, r);
     var clashWith = roomClashName(j, r);
     var warn = outLand || !!clashWith;
-    var mainCol = warn ? '#b3261e' : '#0f6b46';
-    var innerCol = warn ? '#b3261e' : '#0a5236';
     var sel = (PLAN.selRoom === r.id);
+    /* الأرضية بلون بس — الحيطة بترسم مرة واحدة في planWallsSvg */
     out += '<g class="planroom" data-room="'+r.id+'" style="cursor:move">' +
-      '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+d+'" fill="'+(warn?'#fff5f4':'#ffffff')+'" stroke="'+mainCol+'" stroke-width="0.06"/>' +
-      '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+d+'" fill="none" stroke="'+innerCol+'" stroke-width="0.02" stroke-dasharray="0.12 0.1"/>' +
+      '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+d+'" fill="'+(warn?'#fdecea':'#ffffff')+'" stroke="none"/>' +
+      (warn ? '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+d+'" fill="none" stroke="#b3261e" stroke-width="0.03" stroke-dasharray="0.16 0.12"/>' : '') +
       (sel ? '<rect x="'+(x-0.09)+'" y="'+(y-0.09)+'" width="'+(w+0.18)+'" height="'+(d+0.18)+'" fill="none" stroke="#7c3aed" stroke-width="0.05" rx="0.05"/>' : '') +
       '<text direction="ltr" x="'+(x+w/2)+'" y="'+(y-0.18)+'" font-size="0.26" text-anchor="middle" fill="#0a5236" font-family="Tahoma, sans-serif">'+m2(w)+' م</text>' +
       '<text direction="ltr" x="'+(x-0.14)+'" y="'+(y+d/2)+'" font-size="0.26" text-anchor="middle" fill="#0a5236" font-family="Tahoma, sans-serif" transform="rotate(-90 '+(x-0.14)+' '+(y+d/2)+')">'+m2(d)+' م</text>' +
@@ -3942,6 +4143,42 @@ function planRoomsSvg(j){
     out += '<text x="1" y="1.5" font-size="0.3" fill="#9ca3af" font-family="Tahoma, sans-serif">مفيش أماكن — ضيف مكان من شاشة المشروع</text>';
   }
   return out;
+}
+/* خطوط الحيطة: الحيطة بين أوضتين بتترسم خط واحد مش خطين */
+function wallLinesOf(rooms){
+  var lines = {}, out = [];
+  function add(axis, fixed, a0, a1){
+    if(Math.abs(a1 - a0) < 0.03) return;
+    var k = axis + ':' + Math.round(fixed * 100);
+    var L = lines[k] || (lines[k] = {axis:axis, fixed:fixed, segs:[]});
+    L.segs.push([Math.min(a0, a1), Math.max(a0, a1)]);
+  }
+  (rooms || []).forEach(function(r){
+    var x=num(r.x), y=num(r.y), w=num(r.w), d=num(r.d);
+    add('x', y, x, x + w); add('x', y + d, x, x + w);
+    add('z', x, y, y + d); add('z', x + w, y, y + d);
+  });
+  Object.keys(lines).forEach(function(k){
+    var L = lines[k];
+    var segs = L.segs.slice().sort(function(p, q){ return p[0] - q[0]; });
+    var cur = segs[0].slice(), i;
+    for(i = 1; i < segs.length; i++){
+      if(segs[i][0] <= cur[1] + 0.03){ cur[1] = Math.max(cur[1], segs[i][1]); }
+      else { out.push({axis:L.axis, fixed:L.fixed, a0:cur[0], a1:cur[1]}); cur = segs[i].slice(); }
+    }
+    out.push({axis:L.axis, fixed:L.fixed, a0:cur[0], a1:cur[1]});
+  });
+  return out;
+}
+function planWallsSvg(j){
+  var ls = wallLinesOf(j.rooms || []);
+  if(!ls.length) return '';
+  return '<g id="walllayer" pointer-events="none">' + ls.map(function(L){
+    var d = (L.axis === 'x')
+      ? ('M' + r2(L.a0) + ' ' + r2(L.fixed) + 'H' + r2(L.a1))
+      : ('M' + r2(L.fixed) + ' ' + r2(L.a0) + 'V' + r2(L.a1));
+    return '<path d="' + d + '" fill="none" stroke="#0a5236" stroke-width="0.09" stroke-linecap="square"/>';
+  }).join('') + '</g>';
 }
 function symDims(s){
   var d = SYMS[s.kind] || SYMS.column;
@@ -4641,7 +4878,7 @@ function redrawRooms(){
   var j = job(PLAN.jobId); if(!j) return;
   var layer = document.getElementById('roomslayer');
   if(!layer) return;
-  layer.innerHTML = planRoomsSvg(j) + planLabelsSvg(j);
+  layer.innerHTML = planRoomsSvg(j) + planWallsSvg(j) + planLabelsSvg(j);
   bindRooms();
   var ds = document.getElementById('plandsum');
   if(ds && landArea(j) > 0) ds.textContent = landSummary(j);

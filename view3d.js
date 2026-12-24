@@ -240,43 +240,131 @@ function buildRoom(job, room, group, mats, SYMS){
     group.add(lab);
   }
 
-  const roomC = new THREE.Vector3((x0 + x1) / 2, 0, (y0 + y1) / 2);
-  const op = openingsFor(job, room, SYMS);
+}
 
-  op.sides.forEach(function(sd, i){
-    const list = op.list[i];
+/* ---------------------------- الحيطة المشتركة ----------------------------
+   الحيطة بين أوضتين بتتبني مرة واحدة على خط واحد، مش حيطة لكل أوضة. */
+function wallLines3D(rooms){
+  const lines = new Map();
+  function add(axis, fixed, a0, a1){
+    if(Math.abs(a1 - a0) < 0.03) return;
+    const key = axis + ':' + Math.round(fixed * 100);
+    let L = lines.get(key);
+    if(!L){ L = {axis: axis, fixed: fixed, segs: []}; lines.set(key, L); }
+    L.segs.push([Math.min(a0, a1), Math.max(a0, a1)]);
+  }
+  (rooms || []).forEach(function(r){
+    const x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+    add('x', y0, x0, x1); add('x', y1, x0, x1);
+    add('z', x0, y0, y1); add('z', x1, y0, y1);
+  });
+  const out = [];
+  lines.forEach(function(L){
+    const segs = L.segs.slice().sort(function(p, q){ return p[0] - q[0]; });
+    let cur = segs[0].slice();
+    for(let i = 1; i < segs.length; i++){
+      if(segs[i][0] <= cur[1] + 0.03) cur[1] = Math.max(cur[1], segs[i][1]);
+      else { out.push({axis: L.axis, fixed: L.fixed, a0: cur[0], a1: cur[1]}); cur = segs[i].slice(); }
+    }
+    out.push({axis: L.axis, fixed: L.fixed, a0: cur[0], a1: cur[1]});
+  });
+  return out;
+}
+
+/* فيه أوضة على الناحية دي من الحيطة؟ */
+function sideHasRoom(rooms, axis, fixed, a0, a1, side){
+  const probe = fixed + side * 0.09;
+  for(let t = 0.1; t < 0.95; t += 0.2){
+    const along = a0 + (a1 - a0) * t;
+    const px = (axis === 'x') ? along : probe;
+    const py = (axis === 'x') ? probe : along;
+    for(let i = 0; i < rooms.length; i++){
+      const r = rooms[i];
+      const x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+      if(px > x0 + 1e-6 && px < x1 - 1e-6 && py > y0 + 1e-6 && py < y1 - 1e-6) return true;
+    }
+  }
+  return false;
+}
+
+/* الفتحات (باب/شباك) بتتوزع على خطوط الحيطة */
+function openingsOnLines(job, lines, SYMS){
+  const out = lines.map(function(){ return []; });
+  (job.symbols || []).forEach(function(sym){
+    const isDoor = DOOR_KINDS[sym.kind], isWin = WINDOW_KINDS[sym.kind];
+    if(!isDoor && !isWin) return;
+    const sz = effSize(sym, SYMS);
+    const cx = num(sym.x), cy = num(sym.y);
+    let bi = -1, bd = 1e9, ba = 0, bb = 0;
+    lines.forEach(function(L, i){
+      const along = (L.axis === 'x') ? cx : cy;
+      const across = (L.axis === 'x') ? cy : cx;
+      const halfAlong = (L.axis === 'x') ? sz.w / 2 : sz.h / 2;
+      const halfAcross = (L.axis === 'x') ? sz.h / 2 : sz.w / 2;
+      if(along + halfAlong < L.a0 - 0.05 || along - halfAlong > L.a1 + 0.05) return;
+      const d = Math.abs(across - L.fixed);
+      if(d > halfAcross + 0.30) return;
+      if(d < bd){
+        bd = d; bi = i;
+        ba = Math.max(L.a0, along - halfAlong);
+        bb = Math.min(L.a1, along + halfAlong);
+      }
+    });
+    if(bi < 0 || bb - ba < 0.25) return;
+    out[bi].push({a: ba, b: bb, bottom: isWin ? WIN_SILL : 0, top: isWin ? WIN_TOP : DOOR_TOP, win: !!isWin, sym: sym});
+  });
+  out.forEach(function(l){ l.sort(function(p, q){ return p.a - q.a; }); });
+  return out;
+}
+
+function buildWalls(job, group, mats, SYMS){
+  const H = Math.max(2.2, Math.min(4.5, num(job.wallH) || WALL_H));
+  const T = WALL_T;
+  const rooms = job.rooms || [];
+  const lines = wallLines3D(rooms);
+  const ops = openingsOnLines(job, lines, SYMS);
+  lines.forEach(function(L, li){
+    const list = ops[li];
+    const negRoom = sideHasRoom(rooms, L.axis, L.fixed, L.a0, L.a1, -1);
+    const posRoom = sideHasRoom(rooms, L.axis, L.fixed, L.a0, L.a1, 1);
+    /* الحيطة اللي بين أوضتين بتفضل ظاهرة؛ حيطة وش الشقة بتتشال لو هي بين الكاميرا والشقة */
+    let normals = [];
+    const nPos = (L.axis === 'x') ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+    const nNeg = nPos.clone().negate();
+    if(negRoom && !posRoom) normals = [nPos];
+    else if(posRoom && !negRoom) normals = [nNeg];
+
+    function tag(m){
+      m.userData.n = normals;
+      m.userData.c = m.position.clone();
+    }
     function put(a, b, yb, yt){
       const w = b - a, h = yt - yb;
       if(w <= 0.02 || h <= 0.01) return;
-      const m = wallBox(sd.axis === 'x' ? w : T, h, sd.axis === 'x' ? T : w, mats.wall);
-      m.position.set(sd.axis === 'x' ? (a + b) / 2 : sd.fixed, yb + h / 2, sd.axis === 'x' ? sd.fixed : (a + b) / 2);
-      m.userData.n = OUT_N[i];
-      m.userData.c = roomC;
+      const m = wallBox(L.axis === 'x' ? w : T, h, L.axis === 'x' ? T : w, mats.wall);
+      m.position.set(L.axis === 'x' ? (a + b) / 2 : L.fixed, yb + h / 2, L.axis === 'x' ? L.fixed : (a + b) / 2);
+      tag(m);
       group.add(m);
       if(yt >= H - 0.001){
-        const cap = wallBox(sd.axis === 'x' ? w : T + 0.006, 0.028, sd.axis === 'x' ? T + 0.006 : w, mats.cap);
+        const cap = wallBox(L.axis === 'x' ? w : T + 0.006, 0.028, L.axis === 'x' ? T + 0.006 : w, mats.cap);
         cap.position.set(m.position.x, H + 0.014, m.position.z);
-        cap.userData.n = OUT_N[i];
-        cap.userData.c = roomC;
+        tag(cap);
         group.add(cap);
       }
     }
-    /* وزرة خضرا على أرض الحيطة — تبيّن الحيطة من الأرض */
-    const sk = wallBox(sd.axis === 'x' ? (sd.a1 - sd.a0) : 0.025, 0.055, sd.axis === 'x' ? 0.025 : (sd.a1 - sd.a0), mats.cap);
-    sk.position.set(sd.axis === 'x' ? (sd.a0 + sd.a1) / 2 : sd.fixed, 0.03, sd.axis === 'x' ? sd.fixed : (sd.a0 + sd.a1) / 2);
-    sk.userData.n = OUT_N[i];
-    sk.userData.c = roomC;
+    const sk = wallBox(L.axis === 'x' ? (L.a1 - L.a0) : 0.025, 0.055, L.axis === 'x' ? 0.025 : (L.a1 - L.a0), mats.cap);
+    sk.position.set(L.axis === 'x' ? (L.a0 + L.a1) / 2 : L.fixed, 0.03, L.axis === 'x' ? L.fixed : (L.a0 + L.a1) / 2);
+    tag(sk);
     group.add(sk);
-    let cur = sd.a0;
+    let cur = L.a0;
     list.forEach(function(o){
       put(cur, o.a, 0, H);
       if(o.bottom > 0.01) put(o.a, o.b, 0, o.bottom);
       put(o.a, o.b, o.top, H);
       cur = Math.max(cur, o.b);
     });
-    put(cur, sd.a1, 0, H);
+    put(cur, L.a1, 0, H);
   });
-  return op;
 }
 
 /* ---------------------------- تركيب ---------------------------- */
@@ -382,6 +470,7 @@ export function buildScene(){
     st.wallsG.add(new THREE.Line(lg, new THREE.LineBasicMaterial({color: 0x0a5236, transparent: true, opacity: 0.85})));
   }
   (st.job.rooms || []).forEach(function(r){ buildRoom(st.job, r, st.wallsG, st.mats, st.SYMS); });
+  buildWalls(st.job, st.wallsG, st.mats, st.SYMS);
   (st.job.symbols || []).forEach(function(sym){ addFixture3D(sym); });
   (st.job.symbols || []).forEach(function(sym){ placeOpening(sym); });
   st.dirty = true;
@@ -1035,8 +1124,14 @@ function cutaway(){
       const n = m.userData.n;
       if(!n) return;
       if(walk){ m.visible = true; return; }
-      const toCam = new THREE.Vector3(cam.x - m.userData.c.x, 0, cam.z - m.userData.c.z).normalize();
-      m.visible = n.dot(toCam) < 0.15;
+      const base = m.userData.c || m.position;
+      const toCam = new THREE.Vector3(cam.x - base.x, 0, cam.z - base.z);
+      if(toCam.lengthSq() < 1e-6) return;
+      toCam.normalize();
+      const arr = Array.isArray(n) ? n : [n];
+      let hide = false;
+      for(let i = 0; i < arr.length; i++){ if(arr[i].dot(toCam) > 0.15) hide = true; }
+      m.visible = !hide;
     });
   }
   pass(st.wallsG.children);
