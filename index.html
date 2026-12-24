@@ -221,7 +221,7 @@ audio{width:100%;margin-top:8px}
 @keyframes pulse{0%{opacity:1}50%{opacity:.55}100%{opacity:1}}
 
 /* ===== توست ===== */
-.toast{position:fixed;bottom:150px;right:50%;transform:translateX(50%);background:#12211f;color:#fff;
+.toast{position:fixed;top:calc(env(safe-area-inset-top, 0px) + 66px);bottom:auto;right:50%;transform:translateX(50%);background:#12211f;color:#fff;
   padding:12px 18px;border-radius:12px;font-size:15px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;max-width:86vw;text-align:center}
 .toast.show{opacity:1}
 
@@ -281,6 +281,9 @@ audio{width:100%;margin-top:8px}
 .v3dtitle span{display:block;font-size:11.5px;color:#6b7280;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v3dbar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));pointer-events:none}
 .v3dbar > *{pointer-events:auto;flex:1;min-height:46px;background:rgba(255,255,255,.96);color:#0f6b46;border-color:rgba(15,107,70,.22);box-shadow:0 3px 12px rgba(0,0,0,.10);font-size:14px;font-weight:800}
+.v3dcell{display:flex;flex-direction:column;align-items:stretch;gap:3px;background:none;border:0;box-shadow:none;min-height:0}
+.v3dcell > button{flex:1;min-height:46px;background:rgba(255,255,255,.96);color:#0f6b46;border:1.5px solid rgba(15,107,70,.22);border-radius:10px;box-shadow:0 3px 12px rgba(0,0,0,.10);font-size:14px;font-weight:800;font-family:inherit}
+.v3dcap{font-size:10.5px;color:#5b6b66;text-align:center;line-height:1.2;background:rgba(255,255,255,.9);border-radius:6px;padding:2px 3px}
 .v3dsel{position:absolute;left:10px;right:10px;bottom:calc(178px + env(safe-area-inset-bottom));display:none;background:rgba(255,255,255,.97);border:1px solid rgba(15,107,70,.16);border-radius:14px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .v3dsel .nm{font-weight:800;font-size:13.5px;color:#0f6b46}
 .v3dsel .hint{font-size:11.5px;color:#6b7280;width:100%}
@@ -303,7 +306,7 @@ audio{width:100%;margin-top:8px}
 .planfull .planwrap{height:64vh;border-radius:10px}
 
 .palette{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}
-.pal-btn{flex:0 0 auto;background:#fff;border:1.5px solid var(--line);border-radius:10px;
+.pal-btn{flex:0 0 auto;background:#fff;border:1.5px solid var(--line);border-radius:10px;min-height:48px;
   padding:5px 6px;font-size:10.5px;font-weight:700;font-family:inherit;color:var(--ink);
   display:flex;flex-direction:column;align-items:center;gap:2px;min-width:56px;line-height:1.15}
 .pal-btn.on{border-color:var(--brand);background:var(--soft);color:var(--brand-2)}
@@ -577,7 +580,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.50.0';
+var APP_VERSION = '1.51.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1613,13 +1616,13 @@ function viewLock(){
     '<p>مين اللي بيفتح التطبيق؟</p>' +
     '<div style="width:100%;max-width:420px;text-align:right">' +
       '<div class="card" style="margin-bottom:10px">' +
-        '<div class="row"><b>أنا الأدمن</b><span class="muted small">' + (pinSet ? 'بيدخل بالـPIN' : 'أول مرة: هتعمل PIN') + '</span></div>' +
+        '<div class="row"><b>أنا الأدمن</b><span class="muted small">بيدخل بالـPIN</span></div>' +
         '<div class="muted small" style="margin:6px 0 10px">مفيش اسم مستخدم. الأدمن بيدخل بالـPIN بس' + (pinSet ? ' اللي عملته أول مرة.' : '، وهتعمله دلوقتي في الخطوة اللي جاية.') + '</div>' +
-        '<button class="btn" type="button" onclick="showPinBox()">' + (pinSet ? 'اكتب الـPIN وافتح' : 'اعمل PIN وافتح كأدمن') + '</button>' +
+        '<button class="btn" type="button" onclick="showPinBox()">افتح كأدمن</button>' +
       '</div>' +
       '<div id="pinbox" style="display:none">' +
         '<form novalidate onsubmit="return openAdmin(event)">' +
-          '<label>' + (pinSet ? 'PIN الأدمن' : 'PIN جديد للأدمن (٦ أرقام على الأقل)') + '</label>' +
+          '<label>' + (pinSet ? 'PIN الأدمن (٦ أرقام)' : 'PIN جديد (٦ أرقام)') + '</label>' +
           '<input name="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" style="text-align:center;font-size:20px;letter-spacing:4px">' +
           (!pinSet ? '<label>اكتب نفس الرقم تاني</label><input name="pin2" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" style="text-align:center;font-size:20px;letter-spacing:4px">' : '') +
           '<div id="lockerr" class="ferr" style="display:none;margin-top:8px"></div>' +
@@ -1755,6 +1758,7 @@ function render(){
   else if(parts[0]==='welcome'){ app.innerHTML = viewWelcome(); nav.innerHTML=''; }
   else if(parts[0]==='job' && parts[1]){ app.innerHTML = viewJob(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='new'){ app.innerHTML = viewNew(); nav.innerHTML=''; }
+  else if(parts[0]==='new2' && parts[1]){ app.innerHTML = viewNew2(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='edit' && parts[1]){ app.innerHTML = viewNew(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='measure' && parts[1]){ app.innerHTML = viewMeasure(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='plan' && parts[1]){ app.innerHTML = viewPlan(parts[1]); nav.innerHTML=''; }
@@ -1845,26 +1849,15 @@ function viewHome(){
 
   html += '<a href="#/search" class="card" style="display:flex;align-items:center;gap:10px;padding:12px 14px;margin-top:10px;text-decoration:none;color:#6b7280">' +
     ICON.search + '<span style="flex:1;font-size:14.5px">دوّر على مشروع أو عميل</span></a>';
-  var lb = num((DB.settings||{}).lastBackup);
-  var lbDays = lb ? Math.floor((Date.now()-lb)/86400000) : -1;
-  var lbStale = !lb || lbDays >= 7;
-  html += '<div class="card" style="padding:12px 14px">' +
-    '<div class="row"><div style="flex:1;min-width:0">' +
-      '<div style="font-weight:800">آخر نسخة احتياطية</div>' +
-      '<div class="muted small">' + (lb
-        ? (lbDays <= 0 ? 'النهاردة' : 'من ' + lbDays + ' يوم')
-        : 'لسه معملتش نسخة') + '</div></div>' +
-      '<button class="btn sm ' + (lbStale ? '' : 'sec') + '" onclick="exportBackup()">نسخة دلوقتي</button>' +
-    '</div>' +
-    (lbStale ? '<div class="hint" style="margin-top:8px">بياناتك على التليفون بس — نزّل نسخة واحفظها في مكان تاني.</div>' : '') +
-  '</div>';
-
-  var filters = [['all','الكل'],['complete','مكتمل'],['overdue','متأخر'],['open','جاري']];
-  html += '<div class="filters">' + filters.map(function(f){
-    var label = f[1] + (f[0]==='all' ? '' : ' (' + buckets[f[0]] + ')');
-    return '<button class="' + (HFILTER===f[0]?'on':'') + '" onclick="setFilter(\'' + f[0] + '\')">' + label + '</button>';
-  }).join('') + '</div>';
-
+  html += '<a href="#/att/" class="card" style="display:flex;align-items:center;gap:10px;padding:12px 14px;margin-top:10px;text-decoration:none;color:inherit">' +
+    ICON.user + '<span style="flex:1;font-size:14.5px;font-weight:800">حضور النهارده</span>' +
+    '<span class="muted small ltr">' + todayISO() + '</span></a>';
+  if(HFILTER && HFILTER !== 'all'){
+    var fname = {complete:'مكتمل',overdue:'متأخر',open:'جاري'}[HFILTER] || '';
+    html += '<div class="hint" style="margin-top:10px;display:flex;align-items:center;gap:8px">' +
+      '<span style="flex:1">الفلتر شغال: ' + fname + '</span>' +
+      '<button class="btn sm ghost" onclick="setFilter(\'all\')">شيله</button></div>';
+  }
   var list = jobs.filter(function(j){ return HFILTER==='all' ? true : jobBucket(j)===HFILTER; });
 
   if(!list.length){
@@ -2012,6 +2005,25 @@ function viewMore(){
       '<div class="muted small">كل مهنة لوحدها: مشاريعها وعمالها وأسعارها وتقاريرها.</div></div></div>' +
       '<button class="btn sec" style="margin-top:10px" onclick="openTradeSheet()">غيّر المهنة</button></div>';
   }
+  var lb = num((DB.settings||{}).lastBackup);
+  var lbDays = lb ? Math.floor((Date.now()-lb)/86400000) : -1;
+  var lbStale = !lb || lbDays >= 7;
+  html += '<div class="card" style="padding:12px 14px">' +
+    '<div class="row"><div style="flex:1;min-width:0">' +
+      '<div style="font-weight:800">النسخة الاحتياطية</div>' +
+      '<div class="muted small">' + (lb ? (lbDays <= 0 ? 'آخر نسخة النهاردة' : 'آخر نسخة من ' + lbDays + ' يوم') : 'لسه معملتش نسخة') + '</div></div>' +
+      '<button class="btn sm ' + (lbStale ? '' : 'sec') + '" onclick="exportBackup()">نسخة دلوقتي</button>' +
+    '</div>' +
+    (lbStale ? '<div class="hint" style="margin-top:8px">بياناتك على التليفون بس — نزّل نسخة واحفظها في مكان تاني.</div>' : '') +
+  '</div>';
+  var jb = {complete:0, overdue:0, open:0};
+  jobsOf().forEach(function(x){ jb[jobBucket(x)]++; });
+  html += '<div class="card"><h2>فلتر المشاريع</h2>' +
+    '<div class="muted small" style="margin-bottom:8px">الفلتر بيطبّق على قايمة المشاريع في الرئيسية.</div>' +
+    '<div class="filters">' + [['all','الكل'],['complete','مكتمل'],['overdue','متأخر'],['open','جاري']].map(function(f){
+      var label = f[1] + (f[0]==='all' ? '' : ' (' + jb[f[0]] + ')');
+      return '<button class="' + (HFILTER===f[0]?'on':'') + '" onclick="setFilter(\'' + f[0] + '\')">' + label + '</button>';
+    }).join('') + '</div></div>';
   html += '<div class="morelist">' +
     '<a href="#/templates"><span class="ic">' + ICON.plan + '</span><span>القوالب<small>شغل جاهز تبدأ منه وتغيّر مقاساته</small></span></a>' +
     '<a href="#/workers"><span class="ic">' + ICON.user + '</span><span>العمال والحضور<small>حضور يومي، يوميات، والباقي لكل عامل</small></span></a>' +
@@ -2035,34 +2047,21 @@ function viewNew(editId){
   if(editId && !j) return topbar('تعديل', '', true) + '<div class="empty">المشروع مش موجود.</div>';
   if(j) normJob(j);
   var v = function(k){ return j ? esc(j[k]==null?'':j[k]) : ''; };
-  var html = topbar(j ? 'تعديل المشروع' : 'مشروع جديد', j ? (j.clientName||'') : '', true);
+  var html = topbar(j ? 'تعديل المشروع' : 'مشروع جديد', j ? (j.clientName||'') : 'خطوة ١ من ٢', true);
   html += '<div class="card"><form novalidate onsubmit="return saveNew(event,' + (j ? "'"+j.id+"'" : '') + ')">' +
     '<label>اسم المكان / المشروع</label><input name="title" required placeholder="مثال: شقة الدور التالت" value="' + v('title') + '">' +
     '<label>اسم العميل</label><input name="clientName" placeholder="مثال: أ. محمد" value="' + v('clientName') + '">' +
-    '<label>تليفون العميل</label><input name="phone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" value="' + v('phone') + '">' +
-    '<label>العنوان</label><input name="address" placeholder="الشارع، المنطقة" value="' + v('address') + '">' +
+    '<label>تليفون العميل</label><input name="phone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" value="' + v('phone') + '"' + (j ? '' : ' required') + '>' +
     '<label>نوع الشغل</label><div class="muted" style="margin:-4px 0 10px">' + esc(j ? (j.trade||activeTrade()) : activeTrade()) + ' — تخصصك الحالي. تغييره من الإعدادات.</div><input type="hidden" name="trade" value="' + esc(j ? (j.trade||activeTrade()) : activeTrade()) + '">' +
-    '<label>السعر المتفق عليه (ج.م)</label><input name="price" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + (j && num(j.price) ? num(j.price) : '') + '">' +
-    (j ? '' : '<label>الدفعة المقدمة (ج.م)</label><input name="deposit" type="number" inputmode="decimal" min="0" step="1" placeholder="0">') +
-    '<label>ميعاد الشغل</label>' + dateFieldHtml('date', j ? j.date : '') +
-    (j ? '' :
-    '<label>مساحة الأرض (اختياري)</label>' +
-    '<input type="hidden" name="landMode" id="landmode" value="none">' +
-    '<div class="wrap" style="gap:6px">' +
-      '<button type="button" class="btn sm sec" onclick="landPick(\'rect\')">مستطيل — طول × عرض</button>' +
-      '<button type="button" class="btn sm sec" onclick="landPick(\'custom\')">شكل مخصص</button>' +
-      '<button type="button" class="btn sm sec" onclick="landPick(\'none\')">من غير أرض — أوضة واحدة</button>' +
-    '</div>' +
-    '<div id="landrectbox" style="display:none">' +
-      '<label>طول الأرض (م)</label><input name="landW" type="number" inputmode="decimal" min="1" step="0.1" placeholder="10" oninput="landHint()">' +
-      '<label>عرض الأرض (م)</label><input name="landD" type="number" inputmode="decimal" min="1" step="0.1" placeholder="12" oninput="landHint()">' +
-      '<div class="muted small" id="landhint"></div>' +
-    '</div>' +
-    '<div id="landcustombox" style="display:none"><div class="muted small">بعد الحفظ هتفتح شاشة الأرض: اسحب الزوايا أو اكتب طول أي ضلع.</div></div>' +
-    '<div class="muted small" style="margin-top:8px">بعد الحفظ، تقدر تكتب مقاسات الأوض بإيدك من شاشة المشروع — زرار «إدخال يدوي».</div>') +
-    '<label>ملاحظات (اختياري)</label><textarea name="desc" placeholder="أي تفاصيل تحب تفتكرها">' + v('desc') + '</textarea>' +
-    '<button class="btn" type="submit">' + (j ? 'حفظ التعديل' : 'احفظ المشروع') + '</button>' +
+    (j ? '<label>العنوان</label><input name="address" placeholder="الشارع، المنطقة" value="' + v('address') + '">' : '') +
+    (j ? '<label>السعر المتفق عليه (ج.م)</label><input name="price" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + (num(j.price) || '') + '">' : '') +
+    (j ? '<label>ميعاد الشغل</label>' + dateFieldHtml('date', j.date || '') : '') +
+    (j ? '<label>ملاحظات (اختياري)</label><textarea name="desc" placeholder="أي تفاصيل تحب تفتكرها">' + v('desc') + '</textarea>' : '') +
+    '<button class="btn" type="submit">' + (j ? 'حفظ التعديل' : 'التالي') + '</button>' +
     '</form></div>';
+  if(!j){
+    html += '<div class="hint" style="margin:0 12px">بعد ما نحفظ المشروع هنسألك على مساحة الأرض والسعر والدفعة المقدمة — مش لازم تكتبهم دلوقتي.</div>';
+  }
   if(j){
     html += '<div class="card"><h2>حالة المشروع</h2>' +
       '<div class="row"><span>خلصت الشغل؟</span>' +
@@ -2070,6 +2069,52 @@ function viewNew(editId){
       '<button class="btn danger" style="margin-top:16px" onclick="delJob(\'' + j.id + '\')">مسح المشروع</button></div>';
   }
   return html;
+}
+/* خطوة ٢: المساحة والسعر والدفعة المقدمة بعد إنشاء المشروع */
+function viewNew2(id){
+  var j = job(id);
+  if(!j) return topbar('بيانات الشغل', '', true) + '<div class="empty">المشروع مش موجود.</div>';
+  normJob(j);
+  var html = topbar('بيانات الشغل', (j.title || '') + ' · خطوة ٢ من ٢', true);
+  html += '<div class="card"><form novalidate onsubmit="return saveStep2(event,\'' + id + '\')">' +
+    '<label>مساحة الأرض (اختياري)</label>' +
+    '<div class="muted small" style="margin:-4px 0 8px">لو عندك مساحة الأرض اكتب طولها وعرضها. لو مش عارفها سيبها فاضية — الأوض بتترص من مقاساتها لوحدها.</div>' +
+    '<div class="two" style="gap:8px">' +
+      '<div><label style="font-size:12px">الطول (م)</label><input name="landW" type="number" inputmode="decimal" min="1" step="0.1" placeholder="10"></div>' +
+      '<div><label style="font-size:12px">العرض (م)</label><input name="landD" type="number" inputmode="decimal" min="1" step="0.1" placeholder="12"></div>' +
+    '</div>' +
+    '<label>السعر المتفق عليه (ج.م)</label><input name="price" type="number" inputmode="decimal" min="0" step="1" placeholder="0">' +
+    '<label>الدفعة المقدمة (ج.م)</label><input name="deposit" type="number" inputmode="decimal" min="0" step="1" placeholder="0">' +
+    '<label>ميعاد الشغل</label>' + dateFieldHtml('date', '') +
+    '<label>ملاحظات (اختياري)</label><textarea name="desc" placeholder="أي تفاصيل تحب تفتكرها"></textarea>' +
+    '<button class="btn" type="submit">احفظ وكمّل</button>' +
+  '</form></div>' +
+  '<div class="card"><button class="btn ghost" onclick="go(\'#/job/' + id + '\')">سيبها دلوقتي — هكتبها بعدين</button></div>' +
+  '<div style="height:16px"></div>';
+  return html;
+}
+function saveStep2(e, id){
+  e.preventDefault();
+  var f = e.target, j = job(id); if(!j) return false;
+  var price = f.price.value.trim() ? readNum(f.price) : 0;
+  if(f.price.value.trim() && !(price > 0)) return failForm(f, f.price, 'السعر لازم يكون أكبر من صفر — سيب الخانة فاضية لو لسه مش متفقين');
+  if(price > 1000000) return failForm(f, f.price, 'السعر ' + money(price) + '؟ راجع الرقم');
+  var dep = (f.deposit && f.deposit.value.trim()) ? readNum(f.deposit) : 0;
+  if(f.deposit && f.deposit.value.trim() && !(dep > 0)) return failForm(f, f.deposit, 'المقدّم لازم يكون أكبر من صفر — سيب الخانة فاضية لو مفيش مقدّم');
+  if(dep > 0 && price > 0 && dep > price) return failForm(f, f.deposit, 'المقدّم ' + money(dep) + ' أكبر من السعر المتفق عليه ' + money(price));
+  clearFormErrs(f);
+  j.price = price;
+  j.date = f.date ? (f.date.value || '') : '';
+  j.desc = f.desc ? f.desc.value.trim() : '';
+  if(dep > 0) j.payments.push({id:uid(), amount:dep, note:'مقدم', ts:Date.now()});
+  var lw = f.landW && f.landW.value.trim() ? readNum(f.landW) : 0;
+  var ld = f.landD && f.landD.value.trim() ? readNum(f.landD) : 0;
+  if(lw >= 1 && ld >= 1) j.land = {pts: landRectPts(lw, ld)};
+  else if(lw > 0 || ld > 0) toast('كتبت بعد واحد بس — الأرض مش هتتحسب');
+  saveNow();
+  toast('المشروع اتعمل');
+  go('#/job/' + id);
+  return false;
 }
 /* الإدخال اليدوي للأوض — من شاشة المشروع أو من المخطط */
 function openManualRooms(jobId){
@@ -2101,8 +2146,9 @@ function saveNew(e, editId){
   var f=e.target;
   var title = (f.title.value||'').trim();
   if(!title) return failForm(f, f.title, 'اكتب اسم المكان أو المشروع');
-  var price = f.price.value.trim() ? readNum(f.price) : 0;
-  if(f.price.value.trim() && !(price > 0)) return failForm(f, f.price, 'السعر لازم يكون أكبر من صفر — سيب الخانة فاضية لو لسه مش متفقين');
+  if(!editId && !(f.phone.value||'').trim()) return failForm(f, f.phone, 'اكتب تليفون العميل — محتاجينه في الخطوة الجاية');
+  var price = (f.price && f.price.value.trim()) ? readNum(f.price) : 0;
+  if(f.price && f.price.value.trim() && !(price > 0)) return failForm(f, f.price, 'السعر لازم يكون أكبر من صفر — سيب الخانة فاضية لو لسه مش متفقين');
   if(price > 1000000) return failForm(f, f.price, 'السعر ' + money(price) + '؟ راجع الرقم');
   if(editId){
     var j=job(editId); if(!j) return false;
@@ -2119,8 +2165,8 @@ function saveNew(e, editId){
   if(dep > 0 && price > 0 && dep > price) return failForm(f, f.deposit, 'المقدّم ' + money(dep) + ' أكبر من السعر المتفق عليه ' + money(price));
   clearFormErrs(f);
   var nj={id:uid(), title:title, clientName:f.clientName.value.trim(),
-    phone:f.phone.value.trim(), address:f.address.value.trim(), trade:f.trade.value,
-    price:price, date:f.date.value||'', desc:f.desc.value.trim(),
+    phone:f.phone.value.trim(), address:(f.address ? f.address.value.trim() : ''), trade:f.trade.value,
+    price:price, date:(f.date ? (f.date.value||'') : ''), desc:(f.desc ? f.desc.value.trim() : ''),
     createdAt:Date.now(), done:false, paid:0, payments:[],
     rooms:[], symbols:[], notes:[]};
   if(dep>0) nj.payments.push({id:uid(), amount:dep, note:'مقدم', ts:Date.now()});
@@ -2133,8 +2179,8 @@ function saveNew(e, editId){
   } else if(lm === 'custom'){
     nj.land = {pts: landRectPts(10, 10)};
   }
-  DB.jobs.push(nj); saveNow(); toast('المشروع اتعمل');
-  go(lm === 'custom' ? ('#/land/' + nj.id) : ('#/job/' + nj.id));
+  DB.jobs.push(nj); saveNow();
+  go('#/new2/' + nj.id);
   return false;
 }
 function toggleDone(id){
@@ -2191,7 +2237,7 @@ function tabMeas(j){
   }
 
   html += '<div class="two" style="margin-top:12px">' +
-      '<button class="btn" onclick="go(\'#/measure/' + j.id + '\')">' + ICON.cam + ' قياس بالكاميرا AR</button>' +
+      '<button class="btn" onclick="go(\'#/measure/' + j.id + '\')">' + ICON.cam + ' قيس بالكاميرا</button>' +
       '<button class="btn sec" onclick="document.getElementById(\'manualroom\').open=true;document.getElementById(\'manualroom\').scrollIntoView({behavior:\'smooth\',block:\'center\'})">' + ICON.pen + ' إدخال يدوي</button>' +
     '</div>';
 
@@ -2207,17 +2253,14 @@ function tabMeas(j){
   var lastNote = (j.notes||[]).filter(function(n){ return n.text; }).slice(-1)[0];
   if(lastNote) html += '<div class="note-amber"><b>ملاحظة:</b> ' + esc(lastNote.text) + '</div>';
 
-  html += '<div class="card"><h2>أدوات المشروع</h2><div class="wrap">' +
-      '<button class="btn sm sec" onclick="go(\'#/plan/' + j.id + '\')">' + ICON.plan + ' المخطط</button>' +
-      '<button class="btn sm sec" onclick="go(\'#/cost/' + j.id + '\')">' + ICON.box + ' الخامات</button>' +
-      (canonTrade(j.trade) === 'ألوميتال' ? '<button class="btn sm sec" onclick="go(\'#/alu/' + j.id + '\')">' + ICON.win + ' ورشة الألوميتال</button>' : '') +
-      '<button class="btn sm sec" onclick="go(\'#/ws/' + j.id + '\')">' + ICON.box + ' ورش المهن</button>' +
-      '<button class="btn sm sec" onclick="go(\'#/att/' + j.id + '\')">' + ICON.user + ' حضور العمال</button>' +
-      '<button class="btn sm sec" onclick="go(\'#/report/' + j.id + '\')">' + ICON.doc + ' التقرير</button>' +
-      '<button class="btn sm sec" onclick="go(\'#/edit/' + j.id + '\')">' + ICON.pen + ' تعديل البيانات</button>' +
-      (j.phone ? '<a class="btn sm wa" style="text-decoration:none" href="tel:' + esc(j.phone) + '">' + ICON.phone + ' اتصال</a>' : '') +
-      (j.phone ? '<a class="btn sm wa" style="text-decoration:none" href="' + waLink(j.phone, 'مرحباً ' + (j.clientName||'') + '، بخصوص ' + (j.title||'المشروع')) + '" target="_blank">' + ICON.chat + ' واتساب</a>' : '') +
+  html += '<div class="card"><h2>أدوات المشروع</h2>' +
+    '<div class="two">' +
+      '<button class="btn" onclick="go(\'#/plan/' + j.id + '\')">' + ICON.plan + ' المخطط</button>' +
+      '<button class="btn sec" onclick="go(\'#/cost/' + j.id + '\')">' + ICON.box + ' الخامات</button>' +
+      '<button class="btn sec" onclick="go(\'#/ws/' + j.id + '\')">' + ICON.box + ' ورش المهن</button>' +
+      '<button class="btn sec" onclick="go(\'#/att/' + j.id + '\')">' + ICON.user + ' الحضور</button>' +
     '</div>' +
+    '<button class="btn ghost sm" style="margin-top:10px;width:100%" onclick="jobMoreSheet(\'' + j.id + '\')">المزيد</button>' +
     '<div class="divider"></div>' +
     ((j.rooms||[]).length
       ? '<div class="row"><span class="muted">تقدير الخامات</span><span class="money">' + money(jobCost(j)) + '</span></div>'
@@ -2240,6 +2283,46 @@ function tabMeas(j){
   return html;
 }
 
+/* أدوات المشروع الباقية في شيت واحد */
+function jobMoreSheet(id){
+  var j = job(id); if(!j) return;
+  var old = document.getElementById('jobmore'); if(old) old.remove();
+  var d = document.createElement('div');
+  d.id = 'jobmore';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:80;display:flex;align-items:flex-end';
+  var alu = canonTrade(j.trade) === 'ألوميتال';
+  d.innerHTML = '<div style="background:#fff;width:100%;max-width:560px;margin:0 auto;border-radius:18px 18px 0 0;padding:16px;max-height:80vh;overflow:auto">' +
+    '<div class="row"><h2 style="margin:0;font-size:18px">أدوات تانية</h2>' +
+      '<button class="iconbtn" style="background:#eee;color:#333" onclick="closeSheet(\'jobmore\')" aria-label="قفل">' + ICON.close + '</button></div>' +
+    '<div class="morelist" style="margin-top:10px">' +
+      '<a href="#/report/' + j.id + '" onclick="closeSheet(\'jobmore\')"><span class="ic">' + ICON.doc + '</span><span>التقرير<small>تقرير المشروع والطباعة</small></span></a>' +
+      '<a href="#/edit/' + j.id + '" onclick="closeSheet(\'jobmore\')"><span class="ic">' + ICON.pen + '</span><span>تعديل البيانات<small>الاسم والتليفون والعنوان</small></span></a>' +
+      '<a href="#/new2/' + j.id + '" onclick="closeSheet(\'jobmore\')"><span class="ic">' + ICON.box + '</span><span>المساحة والسعر<small>مساحة الأرض والسعر والدفعة والملاحظات</small></span></a>' +
+      (alu ? '<a href="#/alu/' + j.id + '" onclick="closeSheet(\'jobmore\')"><span class="ic">' + ICON.win + '</span><span>ورشة الألوميتال<small>تقطيع ورسمة</small></span></a>' : '') +
+      '<a href="#/clients" onclick="closeSheet(\'jobmore\')"><span class="ic">' + ICON.user + '</span><span>العملاء<small>كل عميل ومشاريعه</small></span></a>' +
+    '</div>' +
+    (j.phone ? '<div class="two" style="margin-top:10px">' +
+      '<a class="btn wa" style="text-decoration:none" href="tel:' + esc(j.phone) + '">' + ICON.phone + ' اتصال</a>' +
+      '<a class="btn wa" style="text-decoration:none" href="' + waLink(j.phone, 'مرحباً ' + (j.clientName||'') + '، بخصوص ' + (j.title||'المشروع')) + '" target="_blank">' + ICON.chat + ' واتساب</a>' +
+    '</div>' : '') +
+    (j.done
+      ? '<div class="row" style="margin-top:14px"><span class="muted">المشروع مكتمل ✓</span><button class="btn sm sec" onclick="closeSheet(\'jobmore\');reopenJob(\'' + j.id + '\')">رجّعه شغال</button></div>'
+      : '<button class="btn" style="margin-top:14px;width:100%" onclick="closeSheet(\'jobmore\');finishJob(\'' + j.id + '\')">' + ICON.check + ' المشروع اتعمل</button>') +
+    '<button class="btn ghost" style="margin-top:10px" onclick="closeSheet(\'jobmore\')">قفل</button>' +
+  '</div>';
+  document.body.appendChild(d);
+}
+/* المشروع اتعمل — تحت الصفحة، وبعد تأكيد */
+function finishJob(id){
+  var j = job(id); if(!j) return;
+  askType({title:'المشروع اتعمل؟', msg:'هنعلّم «' + (j.title || 'المشروع') + '» إنه مكتمل. تقدر ترجّعه شغال تاني في أي وقت.', word:'اتعمل', ok:'ايوه، اتعمل', onOk:function(){
+    j.done = true; saveNow(); render(); toast('المشروع اتعلّم مكتمل');
+  }});
+}
+function reopenJob(id){
+  var j = job(id); if(!j) return;
+  j.done = false; saveNow(); render(); toast('المشروع رجع شغال');
+}
 function tabPay(j){
   var paid = jobPaid(j), price = num(j.price), due = jobDue(j);
   var html = '<div class="card"><h2>الدفعات</h2>' +
@@ -3867,12 +3950,12 @@ function viewPlan(id){
       '<span class="wrap"><button class="btn sm ghost" onclick="planZoom(1.25)">+</button>' +
       '<button class="btn sm ghost" onclick="planZoom(0.8)">−</button>' +
       '<button class="btn sm ghost" onclick="planFit()">ملاءمة</button>' +
-      '<button class="btn sm ghost" onclick="planTidy()">رتّب</button>' +
-      '<button class="btn sm ghost" onclick="furnishAllRooms()">افرش</button>' +
-      '<button class="btn sm ' + (PLAN.locked?'':'ghost') + '" id="planlock" onclick="togglePlanLock()" style="' + (PLAN.locked?'background:#7c3aed;color:#fff;border-color:#7c3aed':'') + '">' + (PLAN.locked?'مثبّت ✓':'تثبيت') + '</button></span></div>' +
+      '<button class="btn sm ghost" onclick="planTidy()">ترتيب تلقائي</button>' +
+      '<button class="btn sm ghost" onclick="furnishAllRooms()">ملء الشقة بالأوض</button>' +
+      '<button class="btn sm ' + (PLAN.locked?'':'ghost') + '" id="planlock" onclick="togglePlanLock()" style="' + (PLAN.locked?'background:#7c3aed;color:#fff;border-color:#7c3aed':'') + '">' + (PLAN.locked?'المكان مقفول ✓':'قفل المكان') + '</button></span></div>' +
     (landArea(j) > 0 ? '<div class="muted small" id="plandsum" style="margin-top:6px">' + landSummary(j) + '</div>' : '') +
     '<div class="wrap" style="gap:6px;margin-top:8px">' +
-      '<button class="btn sm sec" onclick="go(\'#/land/' + id + '\')">' + (landArea(j) > 0 ? 'عدّل الأرض' : 'حدد مساحة الأرض') + '</button>' +
+      '<button class="btn sm sec" onclick="go(\'#/land/' + id + '\')">' + (landArea(j) > 0 ? 'تعديل مساحة الأرض' : 'حدد مساحة الأرض') + '</button>' +
       '<button class="btn sm sec" onclick="openManualRooms(\'' + id + '\')">✏️ إدخال يدوي للأوض</button>' +
     '</div>' +
     '<div id="roompad" style="display:none;margin-top:8px"></div>' +
@@ -4080,16 +4163,20 @@ function save3D(){ clearTimeout(v3dSaveT); v3dSaveT = setTimeout(function(){ try
 function render3DBar(){
   var b = document.getElementById('v3dbar');
   if(!b) return;
+  function cell(label, cap, onclick, primary){
+    return '<div class="v3dcell"><button class="' + (primary ? '' : 'sec') + '" onclick="' + onclick + '">' + label + '</button>' +
+      '<div class="v3dcap">' + cap + '</div></div>';
+  }
   if(V3D_WALK){
-    b.innerHTML = '<button class="btn sm sec" onclick="V3D.walkStep(\'f\')">قدّم</button>' +
-      '<button class="btn sm sec" onclick="V3D.walkStep(\'b\')">ورا</button>' +
-      '<button class="btn sm" onclick="toggle3DWalk()">خروج</button>';
+    b.innerHTML = cell('قدّم', 'خطوة لقدام', "V3D.walkStep('f')", true) +
+      cell('ورا', 'خطوة لورا', "V3D.walkStep('b')") +
+      cell('خروج', 'ترجع للكاميرا الحرة', 'toggle3DWalk()');
   } else {
-    var addBtn = v3dItemsFor(curTrade()).length ? '<button class="btn sm sec" onclick="open3DAdd()">+ قطعة</button>' : '';
-    b.innerHTML = addBtn +
-      '<button class="btn sm sec" onclick="open3DLayouts()">تخطيطات</button>' +
-      '<button class="btn sm sec" onclick="fit3D()">ملاءمة</button>' +
-      '<button class="btn sm" onclick="toggle3DWalk()">دخول</button>';
+    var add = v3dItemsFor(curTrade()).length ? cell('+ قطعة', 'تحط قطعة في الأوضة', 'open3DAdd()') : '';
+    b.innerHTML = add +
+      cell('تخطيطات', 'تخطيط جاهز بقطعه', 'open3DLayouts()') +
+      cell('ملاءمة', 'الكاميرا تشوف الشقة كلها', 'fit3D()') +
+      cell('دخول', 'تمشي جوه الشقة', 'toggle3DWalk()');
   }
 }
 function toggle3DWalk(){
@@ -4105,7 +4192,10 @@ function toggle3DWalk(){
 function fit3D(){ if(V3D && V3D.fitCamera) V3D.fitCamera(); }
 
 function rot3D(){ if(V3D && V3D.rotateSel){ V3D.rotateSel(); saveNow(); } }
-function del3D(){ if(V3D && V3D.deleteSel){ V3D.deleteSel(); saveNow(); toast('اتشالت'); } }
+function del3D(){
+  if(!(V3D && V3D.deleteSel)) return;
+  askType({title:'حذف القطعة', msg:'هتشيل القطعة المحددة من الأوضة. تقدر ترجّعها بالتراجع بعدين.', word:'امسح', ok:'امسح القطعة', onOk:function(){ V3D.deleteSel(); saveNow(); toast('اتشالت'); }});
+}
 
 function open3DAdd(){
   var old = document.getElementById('v3dadd'); if(old) old.remove();
@@ -6843,9 +6933,16 @@ function searchResults(){
   if(!q){
     return '<div class="empty">اكتب اسم مشروع أو عميل أو رقم تليفون أو أي كلمة في النوتات.<br>البحث في مهنة <b>' + esc(trade || '—') + '</b> بس.</div>';
   }
-  var jobs = jobsOf().filter(function(j){ return jobHay(j).indexOf(q) >= 0; });
+  var qd = String(q).replace(/\D/g, '');
+  var jobs = jobsOf().filter(function(j){
+    if(jobHay(j).indexOf(q) >= 0) return true;
+    var pd = arNorm(j.phone).replace(/\D/g, '');
+    return qd.length >= 3 && pd.indexOf(qd) >= 0;
+  });
   var clients = clientList().filter(function(c){
-    return arNorm(c.name).indexOf(q) >= 0 || arNorm(c.phone).indexOf(q) >= 0;
+    if(arNorm(c.name).indexOf(q) >= 0) return true;
+    var pd = arNorm(c.phone).replace(/\D/g, '');
+    return (qd.length >= 3 && pd.indexOf(qd) >= 0) || arNorm(c.phone).indexOf(q) >= 0;
   });
   var out = '';
   if(!jobs.length && !clients.length){
@@ -6897,7 +6994,8 @@ function viewPrices(){
     : priced.length === 2 ? 'سعرين محفوظين'
     : (priced.length <= 10 ? priced.length + ' أسعار محفوظة' : priced.length + ' سعر محفوظ');
   var html = topbar('أسعار مهنتي', trade || '');
-  html += '<div class="card"><div class="muted small">دي الأسعار اللي كتبتها في مهنة <b>' + esc(trade || '—') + '</b>. أي سعر تعدّله هنا، أي مشروع جديد في نفس المهنة بيبدأ بيه. سيب الخانة فاضية لو مش عايز تحفظ سعر.</div>' +
+  html += '<div class="card"><div style="font-weight:800;font-size:15px">السعر اللي تكتبه هنا هو اللي أي مشروع جديد في نفس المهنة بيبدأ بيه.</div>' +
+    '<div class="muted small" style="margin-top:4px">سيب الخانة فاضية لو مش عايز تحفظ سعر.</div>' +
     '<div class="muted small" style="margin-top:6px">' + ptxt + ' من ' + rows.length + ' بند في المهنة.</div>' +
     '<div class="muted small" style="margin-top:4px">المشاريع اللي عملتها قبل كده بتحتفظ بالسعر اللي كتبته فيها.</div></div>';
   html += '<div class="card"><h2>البنود</h2>' +
@@ -6909,9 +7007,13 @@ function viewPrices(){
         '<button class="btn ghost sm" style="width:34px;min-width:34px;padding:6px 0" onclick="setTradePrice(\'' + esc(r.k) + '\', \'\')" title="امسح السعر">✕</button>' +
       '</div>';
     }).join('') + '</div>';
-  html += '<div class="card"><button class="btn ghost" onclick="clearTradePrices()">امسح كل أسعار المهنة</button></div>';
+  html += '<div class="card"><button class="btn ghost" onclick="askClearPrices()">امسح كل أسعار المهنة</button></div>';
   html += '<div style="height:20px"></div>';
   return html;
+}
+function askClearPrices(){
+  var trade = activeTrade();
+  askType({title:'مسح أسعار المهنة', msg:'هتمسح كل الأسعار المحفوظة في مهنة ' + (trade || '—') + '. المشاريع القديمة بتحتفظ بأسعارها. مش هيرجع تاني.', word:'امسح', ok:'امسح الأسعار', onOk:function(){ clearTradePrices(); }});
 }
 function setTradePrice(k, v){
   var trade = activeTrade();
@@ -7128,7 +7230,7 @@ function exportBackup(){
     DB.settings = DB.settings || {};
     DB.settings.lastBackup = Date.now();
     saveNow();
-    toast('النسخة اتنزلت — فيها ' + res.count + ' صورة');
+    toast('النسخة اتحفظت على التليفون — عدد الصور: ' + res.count);
     render();
   }).catch(function(e){
     console.warn('backup', e);
@@ -7566,6 +7668,8 @@ function viewCost(id){
     return html;
   }
 
+  html += '<div class="card"><div style="font-weight:800;font-size:15px">صافي = الكمية من المقاسات، هالك = نسبة زيادة، تشتري = اللي بتجيبه فعلاً.</div>' +
+    '<div class="muted small" style="margin-top:4px">الأرقام كلها بتتحسب من مساحات المشروع، وتقدر تعدّل نسبة الهالك وسعر الوحدة.</div></div>';
   html += '<div class="card"><h2>المساحات اللي بنحسب عليها</h2>' +
     '<div class="calc">' +
       '<div>أرضية: <b>' + m2(a.floor) + ' م²</b></div>' +
@@ -10065,15 +10169,16 @@ function wsUnitName(t){
   for(var i=0;i<WS_UNIT_TYPES.length;i++) if(WS_UNIT_TYPES[i][0] === t) return WS_UNIT_TYPES[i][1];
   return 'وحدة';
 }
-function wsInputRow(id, k, f, st){
+function wsInputRow(id, k, f, st, noLabel){
+  var lbl = noLabel ? '' : '<div class="alulbl"><b>' + esc(f.label) + '</b></div>';
   if(f.type === 'select'){
-    return '<div class="alurow"><div class="alulbl"><b>' + esc(f.label) + '</b></div>' +
+    return '<div class="alurow">' + lbl +
       '<div class="aluinp"><select class="wssel" onchange="wsSetSel(\'' + id + '\',\'' + k + '\',\'' + f.k + '\',this.value)">' +
         f.opts.map(function(o){ return '<option value="' + o[0] + '"' + (st[f.k] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
       '</select></div></div>';
   }
-  return '<div class="alurow"><div class="alulbl"><b>' + esc(f.label) + '</b>' +
-      (f.from && num(st[f.k]) > 0 ? '<span class="alubadge">من القياس</span>' : '') + '</div>' +
+  return '<div class="alurow">' + (noLabel ? '' : '<div class="alulbl"><b>' + esc(f.label) + '</b>' +
+      (f.from && num(st[f.k]) > 0 ? '<span class="alubadge">من القياس</span>' : '') + '</div>') +
     '<div class="aluinp"><input type="number" inputmode="decimal" min="0" step="' + (f.step || 1) + '" value="' + wsN(st[f.k]) + '" onchange="wsSet(\'' + id + '\',\'' + k + '\',\'' + f.k + '\',this.value)"><span class="muted small">' + esc(f.unit || '') + '</span></div></div>';
 }
 function wsUnitsHtml(id, k, st){
@@ -10109,6 +10214,23 @@ function wsItemsHtml(id, k, st){
   }).join('') + '</div>' +
   '<button class="btn ghost sm" style="margin-top:10px" onclick="wsListAdd(\'' + id + '\',\'' + k + '\',\'items\')">+ بند كمان</button>';
   return h;
+}
+var WS_STEP = {key:'', i:0};
+function wsStep(d){
+  WS_STEP.i = Math.max(0, (WS_STEP.i || 0) + d);
+  render();
+}
+/* شرح جملة واحدة تحت كل خانة + الافتراضي مكتوب */
+function wsHintOf(f, st){
+  if(f.type === 'select'){
+    var cur = st ? st[f.k] : '';
+    var lab = (f.opts || []).filter(function(o){ return o[0] === cur; }).map(function(o){ return o[1]; })[0] || '';
+    return 'الافتراضي: ' + lab + ' — غيّره لو شغلك مختلف.';
+  }
+  if(f.type === 'list') return 'العدد والمقاسات اللي عندك في الشغل ده.';
+  if(f.from) return 'بيتحسب من القياس — عدّله لو عندك رقم تاني.';
+  if(f.def != null) return 'الافتراضي ' + wsN(f.def) + (f.unit ? ' ' + f.unit : '') + ' — غيّره لو رقمك مختلف.';
+  return 'اكتب رقمك هنا.';
 }
 function wsInputsHtml(id, k, T, st){
   var lists = T.inputs.filter(function(f){ return f.type === 'list'; });
@@ -10179,35 +10301,57 @@ function viewWs(jobId, k){
   html += '<div class="card"><div class="muted small">' + esc(T.sub) + '</div></div>';
   if(needsReview(trade)) html += reviewBanner();
 
-  html += '<div class="card"><h2>' + (++n) + '. المدخلات</h2>' +
-    '<div class="muted small" style="margin-bottom:8px">دي أرقامك إنت. اللي جاي من القياس مكتوب عليه «من القياس»، وتقدر تعدّله.</div>' +
-    wsInputsHtml(jobId, k, T, st) + '</div>';
+  /* سؤال واحد في الشاشة: خطوة لكل حقل، وبعدهم الأرقام، وفي الآخر الحساب */
+  var steps = T.inputs.length + (T.rates.length ? 1 : 0) + 1;
+  var skey = jobId + '|' + k;
+  if(WS_STEP.key !== skey){ WS_STEP.key = skey; WS_STEP.i = 0; }
+  var step = Math.min(Math.max(0, WS_STEP.i || 0), steps - 1);
+  WS_STEP.i = step;
+  var pct = Math.round((step + 1) / steps * 100);
 
-  if(T.rates.length){
-    html += '<div class="card"><h2>' + (++n) + '. الأرقام اللي بتشتغل بيها</h2>' +
+  html += '<div class="card">' +
+    '<div class="row"><span class="muted small">سؤال ' + (step + 1) + ' من ' + steps + '</span>' +
+      '<span class="muted small ltr">' + pct + '%</span></div>' +
+    '<div class="bar" style="margin-top:6px"><i style="width:' + pct + '%"></i></div>';
+
+  if(step < T.inputs.length){
+    var f = T.inputs[step];
+    html += '<h2 style="margin-top:12px">' + esc(f.label) + '</h2>';
+    html += (f.type === 'list')
+      ? (f.kind === 'units' ? wsUnitsHtml(jobId, k, st) : wsItemsHtml(jobId, k, st))
+      : wsInputRow(jobId, k, f, st, true);
+    html += '<div class="muted small" style="margin-top:8px">' + esc(wsHintOf(f, st)) + '</div>';
+  } else if(T.rates.length && step === T.inputs.length){
+    html += '<h2 style="margin-top:12px">الأرقام اللي بتشتغل بيها</h2>' +
       '<div class="muted small" style="margin-bottom:8px">دي أرقام الورشة. غيّر أي واحد وهيتحفظ للمهنة دي لوحدها، وبعدها مكتوب عليه «رقمك» مش «افتراضي».</div>' +
-      wsRatesHtml(jobId, k, T) + '</div>';
+      wsRatesHtml(jobId, k, T);
+  } else {
+    html += '<h2 style="margin-top:12px">الحساب</h2>' +
+      (res && res.rows && res.rows.length
+        ? '<div class="muted small" style="margin-bottom:8px">كل بند وكميته، وتحته الحساب عشان تراجعه.</div>' + wsRowsHtml(res)
+        : wsEmptyHtml());
+    if(res && res.totals && res.totals.length){
+      html += wsTotalsHtml(res) +
+        '<div class="muted small" style="margin-top:8px">' + (trade === T.trade
+          ? 'الأرقام دي بتمشي في الخامات بدل التقدير، والهالك والتقريب زي ما هما.'
+          : 'الأرقام دي بتمشي في الخامات لما نوع الشغل يبقى «' + esc(T.trade) + '» — دلوقتي نوع الشغل «' + esc(trade || 'مش محدد') + '».') + '</div>';
+      if(!wsHasData(j, k)){
+        html += '<button class="btn" style="margin-top:10px" onclick="wsAdopt(\'' + j.id + '\',\'' + k + '\')">' + ICON.check + ' اعتمد الأرقام في الخامات</button>';
+      }
+    }
   }
 
-  html += '<div class="card"><h2>' + (++n) + '. الحساب</h2>' +
-    (res && res.rows && res.rows.length
-      ? '<div class="muted small" style="margin-bottom:8px">كل بند وكميته، وتحته الحساب عشان تراجعه.</div>' + wsRowsHtml(res)
-      : wsEmptyHtml()) + '</div>';
+  html += '<div class="two" style="margin-top:14px;gap:8px">' +
+    (step === 0
+      ? '<button class="btn sec" disabled style="opacity:.45">رجوع</button>'
+      : '<button class="btn sec" onclick="wsStep(-1)">رجوع</button>') +
+    (step < steps - 1
+      ? '<button class="btn" onclick="wsStep(1)">التالي</button>'
+      : '<button class="btn" onclick="go(\'#/cost/' + j.id + '\')">' + ICON.check + ' خلص — الخامات</button>') +
+  '</div></div>';
 
   if(res && res.warn && res.warn.length){
     html += '<div class="aluwarn">' + res.warn.map(function(w){ return '<div>' + esc(w) + '</div>'; }).join('') + '</div>';
-  }
-  if(res && res.totals && res.totals.length && !wsHasData(j, k)){
-    html += '<div class="card"><h2>' + (++n) + '. اعتماد الأرقام</h2>' +
-      '<div class="muted small">الأرقام اللي فوق على الافتراضي. عدّل عدد الحمامات والمطابخ لو مش مطابقة، وبعدين اعتمدها عشان تبدأ تمشي في خامات المشروع.</div>' +
-      '<button class="btn" style="margin-top:10px" onclick="wsAdopt(\'' + j.id + '\',\'' + k + '\')">' + ICON.check + ' اعتمد الأرقام في الخامات</button></div>';
-  }
-
-  if(res && res.totals && res.totals.length){
-    html += '<div class="card"><h2>' + (++n) + '. الإجمالي</h2>' + wsTotalsHtml(res) +
-      '<div class="muted small" style="margin-top:8px">' + (trade === T.trade
-        ? 'الأرقام دي بتمشي في الخامات بدل التقدير، والهالك والتقريب زي ما هما.'
-        : 'الأرقام دي بتمشي في الخامات لما نوع الشغل يبقى «' + esc(T.trade) + '» — دلوقتي نوع الشغل «' + esc(trade || 'مش محدد') + '».') + '</div></div>';
   }
 
   html += '<div class="card"><div class="two">' +
@@ -10647,8 +10791,8 @@ function viewReport(jobId){
   var html = topbar('تقرير المشروع', d.client, true);
   html += '<div class="card noprint"><h2>تقرير PDF</h2>' +
     '<div class="muted small">التقرير اللي تحت هو نفسه اللي بيتطبع. نص حقيقي تقدر تحدد منه وتنسخه، ولو المشروع طويل بيكمل على أكتر من صفحة، ومفيش حاجة بتتقص.</div>' +
-    '<button class="btn" style="margin-top:12px" onclick="printReport(\'' + j.id + '\')">' + ICON.doc + ' احفظ التقرير PDF على التليفون</button>' +
-    '<button class="btn sec" style="margin-top:10px" onclick="shareReportWhats(\'' + j.id + '\')">' + ICON.chat + ' ابعت ملخص التقرير واتساب</button>' +
+    '<button class="btn" style="margin-top:12px" onclick="printReport(\'' + j.id + '\')">' + ICON.doc + ' احفظ التقرير على التليفون</button>' +
+    '<button class="btn sec" style="margin-top:10px" onclick="shareReportWhats(\'' + j.id + '\')">' + ICON.chat + ' ابعته واتساب</button>' +
     '<div class="muted small" style="margin-top:8px">لما تفتح شاشة الطباعة اختار «حفظ كـ PDF». على الكمبيوتر نفس الحكاية.</div>' +
   '</div>';
 

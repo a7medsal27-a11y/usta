@@ -4,6 +4,7 @@ const calc = require('./calc.test');
 const pin = require('./pin.test');
 const zip = require('./zip.test');
 const layout = require('./layout.test');
+const migrate = require('./migrate.test');
 
 (async () => {
   console.log('— معادلات الورش —');
@@ -14,8 +15,10 @@ const layout = require('./layout.test');
   const z = await zip.run();
   console.log('— رص الأوض —');
   const l = layout.run();
-  const fail = c.fail + p.fail + z.fail + l.fail;
-  const pass = c.pass + p.pass + z.pass + l.pass;
+  console.log('— الترحيل —');
+  const m = migrate.run();
+  const fail = c.fail + p.fail + z.fail + l.fail + m.fail;
+  const pass = c.pass + p.pass + z.pass + l.pass + m.pass;
   console.log(`\nالإجمالي: ${pass} ناجح، ${fail} فاشل`);
   process.exit(fail ? 1 : 0);
 })();
