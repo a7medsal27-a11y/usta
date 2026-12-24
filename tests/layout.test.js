@@ -9,11 +9,11 @@ const FNS = ['num', 'm2', 'r2', 'roomKindOf', 'layoutOrder', 'boxesOverlap', 'sh
   'freeSides', 'bboxOf', 'rectOnLandEdge', 'rectOkIn', 'spotScore', 'layoutCandidates',
   'layoutBlock', 'applyLayoutMoves', 'layoutApartment', 'layoutMsg', 'roomsArea',
   'landPts', 'landArea', 'landBounds', 'landInPoly', 'landSegX', 'rectInLand',
-  'landRectPts', 'rectPts4', 'roomOfPointIn', 'wallLinesOf', 'roomSidesInfo', 'retargetOpenings', 'sidePoint'];
+  'landRectPts', 'rectPts4', 'roomOfPointIn', 'wallLinesOf', 'roomSidesInfo', 'retargetOpenings', 'sidePoint', 'roomSwap', 'reflowAround', 'ensureRoomOpenings', 'roomNearSymbol'];
 const VARS = ['LAYOUT_RANK', 'DOOR_KINDS2', 'WIN_KINDS2'];
 
 function load() {
-  const ctx = { console, Math, String, Number, Array, Object, JSON, parseFloat, parseInt, isNaN, Infinity, Date };
+  const ctx = { console, Math, String, Number, Array, Object, JSON, parseFloat, parseInt, isNaN, Infinity, Date, uid: function(){ return 'u' + (++ctx._n); }, _n: 0 };
   vm.createContext(ctx);
   vm.runInContext(bundle(FNS, VARS), ctx);
   return ctx;
@@ -133,6 +133,51 @@ function run() {
   });
   ok('الأبواب على حيوط مشتركة مش على وش الشقة', badDoor === 0, badDoor + ' باب غلط');
   ok('الشبابيك على حيوط خارجية', badWin === 0, badWin + ' شباك غلط');
+
+  /* 8) أوضه أحمد بالظبط: كل أوضة ليها باب وشباك */
+  const j5 = mk(FLAT, null);
+  j5.symbols = [];
+  C.layoutApartment(j5);
+  C.ensureRoomOpenings(j5);
+  let noDoor = 0, noWin = 0;
+  j5.rooms.forEach(function(r){
+    if(!C.roomNearSymbol(j5, r, { door: 1, dooropen: 1 })) noDoor++;
+    if(!C.roomNearSymbol(j5, r, { window: 1, windowopen: 1 })) noWin++;
+  });
+  ok('كل أوضة ليها باب', noDoor === 0, noDoor + ' أوضة من غير باب');
+  ok('كل أوضة ليها شباك', noWin === 0, noWin + ' أوضة من غير شباك');
+
+  /* 9) التبديل: كل رمز بيمشي مع أوضته */
+  const j6 = mk(FLAT, null);
+  j6.symbols = [];
+  C.layoutApartment(j6);
+  j6.rooms.forEach(function(r){
+    j6.symbols.push({id:'m' + r.id, kind:'bed2', x:C.num(r.x) + C.num(r.w) / 2, y:C.num(r.y) + C.num(r.d) / 2});
+  });
+  const swapTarget = [{x:j6.rooms[3].x, y:j6.rooms[3].y}, {x:j6.rooms[0].x, y:j6.rooms[0].y}];
+  C.roomSwap(j6, j6.rooms[0].id, j6.rooms[3].id);
+  let moved = 0;
+  j6.symbols.forEach(function(s){
+    const r = C.roomOfPointIn(j6, s.x, s.y);
+    if(!r || 'm' + r.id !== s.id) moved++;
+  });
+  ok('التبديل: الرموز بتمشي مع أوضتها', moved === 0, moved + ' رمز اتلخبط');
+  /* لو المقاسين مختلفين، الأوضة الكبيرة بتاخد مكان الصغيرة والاتنين بيفضلوا متلزقين */
+  const aNow = {x:C.num(j6.rooms[0].x), y:C.num(j6.rooms[0].y)};
+  const bNow = {x:C.num(j6.rooms[3].x), y:C.num(j6.rooms[3].y)};
+  const aMoved = Math.hypot(aNow.x - swapTarget[0].x, aNow.y - swapTarget[0].y) < 0.01;
+  const bMoved = Math.hypot(bNow.x - swapTarget[1].x, bNow.y - swapTarget[1].y) < 0.01;
+  ok('التبديل: الأوضتين بدلوا أماكنهم', aMoved || bMoved,
+     JSON.stringify([aNow, bNow, swapTarget]));
+  let clash2 = 0;
+  for(let i = 0; i < j6.rooms.length; i++){
+    for(let k = i + 1; k < j6.rooms.length; k++){
+      const a = j6.rooms[i], b = j6.rooms[k];
+      if(C.boxesOverlap({x:C.num(a.x), y:C.num(a.y), w:C.num(a.w), d:C.num(a.d)},
+        {x:C.num(b.x), y:C.num(b.y), w:C.num(b.w), d:C.num(b.d)})) clash2++;
+    }
+  }
+  ok('التبديل: مفيش تراكب', clash2 === 0, clash2 + ' تراكب');
 
   return { pass: pass, fail: fail };
 }

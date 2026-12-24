@@ -577,7 +577,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.49.2';
+var APP_VERSION = '1.50.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -771,12 +771,18 @@ var DOOR_KINDS2 = {door:1, dooropen:1};
 var WIN_KINDS2 = {window:1, windowopen:1};
 
 function roomNearSymbol(j, r, kinds){
-  var x0=num(r.x), y0=num(r.y), x1=x0+num(r.w), y1=y0+num(r.d);
-  return (j.symbols||[]).some(function(s){
+  /* الباب/الشباك بتاع الأوضة دي بس: لازم يبقى على حيطة من حيوطها هي،
+     مش على حيطة أوضة تانية جنبها */
+  var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+  var tol = 0.16, slack = 0.30;
+  return (j.symbols || []).some(function(s){
     if(!kinds[s.kind]) return false;
-    var x=num(s.x), y=num(s.y);
-    if(x < x0-0.7 || x > x1+0.7 || y < y0-0.7 || y > y1+0.7) return false;
-    return Math.abs(x-x0) <= 0.7 || Math.abs(x-x1) <= 0.7 || Math.abs(y-y0) <= 0.7 || Math.abs(y-y1) <= 0.7;
+    var x = num(s.x), y = num(s.y);
+    var onTop = Math.abs(y - y0) <= tol && x >= x0 - slack && x <= x1 + slack;
+    var onBot = Math.abs(y - y1) <= tol && x >= x0 - slack && x <= x1 + slack;
+    var onLeft = Math.abs(x - x0) <= tol && y >= y0 - slack && y <= y1 + slack;
+    var onRight = Math.abs(x - x1) <= tol && y >= y0 - slack && y <= y1 + slack;
+    return onTop || onBot || onLeft || onRight;
   });
 }
 /* ================= تعفير المكان تلقائي حسب نوعه ================= */
@@ -2582,13 +2588,32 @@ function layoutCandidates(rect, w, d){
   ys.forEach(function(y){ out.push({x:rect.x - w, y:y}); out.push({x:rect.x + rect.w, y:y}); });
   return out;
 }
-function layoutBlock(j, useLand){
+function layoutBlock(j, useLand, opts){
+  opts = opts || {};
+  var prefs = opts.prefs || {};
+  var pins = opts.pins || [];
+  if(!pins.length && opts.pin) pins = [{id:opts.pin}];
+  var pinOf = {}, pinIdx = {};
+  pins.forEach(function(p, i){ pinOf[p.id] = p; pinIdx[p.id] = i; });
   var all = j.rooms || [];
   var good = all.filter(function(r){ return num(r.w) > 0 && num(r.d) > 0; });
   var placed = [], unplaced = all.filter(function(r){ return !(num(r.w) > 0 && num(r.d) > 0); });
-  layoutOrder(good).forEach(function(it){
+  var order = layoutOrder(good);
+  /* الأوض اللي هو مسكها بإيده بتتحط الأول مكانها، والباقي بيتظبط حواليها */
+  if(pins.length){
+    var first = [], rest = [];
+    order.forEach(function(it){ (pinOf[it.r.id] ? first : rest).push(it); });
+    first.sort(function(a, b){ return pinIdx[a.r.id] - pinIdx[b.r.id]; });
+    order = first.concat(rest);
+  }
+  order.forEach(function(it){
     var w = r2(num(it.r.w)), d = r2(num(it.r.d)), best = null;
-    if(!placed.length){
+    var pn = pinOf[it.r.id];
+    if(pn){
+      var pc = {x:r2(pn.x != null ? pn.x : num(it.r.x)), y:r2(pn.y != null ? pn.y : num(it.r.y)), w:w, d:d};
+      if(rectOkIn(j, pc, placed, useLand)) best = {rect:pc, score:0};
+    }
+    if(!best && !placed.length){
       var lb = landBounds(j);
       var sx = (useLand && lb) ? (lb.x0 + lb.x1) / 2 - w / 2 : 0;
       var sy = (useLand && lb) ? (lb.y0 + lb.y1) / 2 - d / 2 : 0;
@@ -2612,6 +2637,8 @@ function layoutBlock(j, useLand){
         var rect = {x:r2(c.x), y:r2(c.y), w:w, d:d};
         if(!rectOkIn(j, rect, placed, useLand)) return;
         var sc = spotScore(j, it.k, rect, placed, useLand);
+        var pr = prefs[it.r.id];
+        if(pr) sc -= Math.hypot(rect.x - pr.x, rect.y - pr.y) * 1.6;
         if(sc <= -1e5) return;
         if(!best || sc > best.score) best = {rect:rect, score:sc};
       });
@@ -2621,13 +2648,16 @@ function layoutBlock(j, useLand){
   });
   return {placed:placed, unplaced:unplaced};
 }
-function applyLayoutMoves(j, moves){
-  var own = {};
-  (j.symbols || []).forEach(function(s){
-    var r = roomOfPointIn(j, num(s.x), num(s.y));
-    if(!r) return;
-    (own[r.id] = own[r.id] || []).push(s);
-  });
+function applyLayoutMoves(j, moves, ownIn){
+  var own = ownIn;
+  if(!own){
+    own = {};
+    (j.symbols || []).forEach(function(s){
+      var r = roomOfPointIn(j, num(s.x), num(s.y));
+      if(!r) return;
+      (own[r.id] = own[r.id] || []).push(s);
+    });
+  }
   moves.forEach(function(m){
     var r = m.room;
     var dx = r2(num(m.x) - num(r.x)), dy = r2(num(m.y) - num(r.y));
@@ -2638,16 +2668,22 @@ function applyLayoutMoves(j, moves){
     r.x = r2(m.x); r.y = r2(m.y);
   });
 }
-function layoutApartment(j){
+function layoutApartment(j, opts){
+  opts = opts || {};
+  var prefs = opts.prefs || {};
+  if(!opts.prefs){
+    prefs = {};
+    (j.rooms || []).forEach(function(r){ prefs[r.id] = {x:num(r.x), y:num(r.y)}; });
+  }
   var rooms = j.rooms || [];
   var res = {ok:true, fits:true, moved:0, unplaced:[], outside:[], needArea:roomsArea(j), landArea:landArea(j), usedLand:false};
   if(!rooms.length) return res;
   var useLand = !!landPts(j);
-  var noLand = layoutBlock(j, false);
+  var noLand = layoutBlock(j, false, {prefs:prefs, pins:opts.pins, pin:opts.pin});
   var chosen = noLand;
   res.unplaced = noLand.unplaced.map(function(r){ return r.name || 'مكان'; });
   if(useLand){
-    var withLand = layoutBlock(j, true);
+    var withLand = layoutBlock(j, true, {prefs:prefs, pins:opts.pins, pin:opts.pin});
     if(withLand.unplaced.length === 0){
       chosen = withLand; res.usedLand = true; res.unplaced = [];
     } else {
@@ -2679,7 +2715,7 @@ function layoutApartment(j){
       moves.forEach(function(m){ m.x = r2(m.x + dx); m.y = r2(m.y + dy); });
     }
   }
-  applyLayoutMoves(j, moves);
+  applyLayoutMoves(j, moves, opts.own);
   retargetOpenings(j);
   res.moved = moves.length;
   return res;
@@ -2743,7 +2779,58 @@ function retargetOpenings(j){
     s.x = r2(p.x); s.y = r2(p.y);
     changed++;
   });
+  /* بابين على نفس الحيطة لنفس الفتحة = باب واحد */
+  var keep = [];
+  (j.symbols || []).forEach(function(s){
+    if(!s.auto) return;
+    var isDoor = !!DOOR_KINDS2[s.kind], isWin = !!WIN_KINDS2[s.kind];
+    if(!isDoor && !isWin) return;
+    var dup = keep.some(function(o){
+      return o.kind === s.kind && Math.hypot(num(o.x) - num(s.x), num(o.y) - num(s.y)) < 0.35;
+    });
+    if(dup){ s._drop = 1; return; }
+    keep.push(s);
+  });
+  j.symbols = (j.symbols || []).filter(function(s){ if(s._drop){ delete s._drop; return false; } return true; });
   return changed;
+}
+/* الأوضة اتحركت بإيده: الشقة بتتظبط حواليها وهي بتفضل مكانها */
+function reflowAround(j, roomId){
+  var prefs = {};
+  (j.rooms || []).forEach(function(r){ prefs[r.id] = {x:num(r.x), y:num(r.y)}; });
+  return layoutApartment(j, {prefs:prefs, pin:roomId});
+}
+/* بدل مكان أوضتين: الأوضتين بيتقفلوا على مكان بعض، والباقي بيتظبط حواليهم،
+   وكل رمز بيمشي مع أوضته */
+function roomSwap(j, idA, idB){
+  var A = null, B = null;
+  (j.rooms || []).forEach(function(r){ if(r.id === idA) A = r; if(r.id === idB) B = r; });
+  if(!A || !B || A === B) return false;
+  layoutApartment(j, {pins:[{id:A.id, x:num(B.x), y:num(B.y)}, {id:B.id, x:num(A.x), y:num(A.y)}]});
+  return true;
+}
+/* الباب والشباك بيتلزقوا في أقرب حيطة، ويتحركوا عليها */
+function snapOpeningToWall(j, s){
+  var isDoor = !!DOOR_KINDS2[s.kind], isWin = !!WIN_KINDS2[s.kind];
+  if(!isDoor && !isWin) return false;
+  var best = null, bd = 0.9;
+  (j.rooms || []).forEach(function(r){
+    var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+    var m = 0.25;
+    var cands = [
+      {x:Math.min(Math.max(num(s.x), x0 + m), Math.max(x0 + m, x1 - m)), y:y0},
+      {x:Math.min(Math.max(num(s.x), x0 + m), Math.max(x0 + m, x1 - m)), y:y1},
+      {x:x0, y:Math.min(Math.max(num(s.y), y0 + m), Math.max(y0 + m, y1 - m))},
+      {x:x1, y:Math.min(Math.max(num(s.y), y0 + m), Math.max(y0 + m, y1 - m))}
+    ];
+    cands.forEach(function(c){
+      var d = Math.hypot(c.x - num(s.x), c.y - num(s.y));
+      if(d < bd){ bd = d; best = c; }
+    });
+  });
+  if(!best) return false;
+  s.x = r2(best.x); s.y = r2(best.y); s.r = 0;
+  return true;
 }
 function layoutMsg(res){
   if(!res) return '';
@@ -3606,7 +3693,7 @@ function pmSave(){
 }
 
 /* ================= المخطط ================= */
-var PLAN = {jobId:null, zoom:1, tx:0, ty:0, trade:'سباكة', pending:null, drag:null, ghost:null, sel:null, hl:null, lastPlace:null, lastPlaceT:0, locked:false, size:{w:'',h:''}, selRoom:null, step:0.05, undo:null, outWarned:0};
+var PLAN = {swap:null, jobId:null, zoom:1, tx:0, ty:0, trade:'سباكة', pending:null, drag:null, ghost:null, sel:null, hl:null, lastPlace:null, lastPlaceT:0, locked:false, size:{w:'',h:''}, selRoom:null, step:0.05, undo:null, outWarned:0};
 
 /* ================= مساحة الأرض (اختياري) ================= */
 function landPts(j){
@@ -4887,10 +4974,16 @@ function renderRoomPad(){
       '<button class="btn sm ' + (step < 0.2 ? '' : 'sec') + '" onclick="setRoomStep(0.05)">5 سم</button>' +
       '<button class="btn sm ' + (step >= 0.2 ? '' : 'sec') + '" onclick="setRoomStep(0.5)">50 سم</button>' +
       '<button class="btn sm sec" onclick="roomUndo()">↶ تراجع</button>' +
+      '<button class="btn sm sec" onclick="startSwap()">بدّل مكان</button>' +
       '<button class="btn sm ghost" onclick="selRoom(null)">قفل</button>' +
     '</div>' +
     '<div class="muted small" style="margin-top:6px">الأسهم بتحرّك المكان جوه الأرض — مش بيخرج بره الحدود.</div>' +
   '</div>';
+}
+function startSwap(){
+  if(!PLAN.selRoom){ toast('اختار أوضة الأول'); return; }
+  PLAN.swap = PLAN.selRoom;
+  toast('دوس على الأوضة اللي عايز تبدّلها مع ' + ((job(PLAN.jobId) || {}).rooms || []).filter(function(r){ return r.id === PLAN.swap; }).map(function(r){ return r.name; })[0]);
 }
 function setRoomStep(v){ PLAN.step = v; renderRoomPad(); }
 function roomStep(dx, dy){
@@ -4941,6 +5034,14 @@ function bindRooms(){
       var id = el.getAttribute('data-room');
       var r = (j.rooms||[]).filter(function(x){ return x.id===id; })[0];
       if(!r) return;
+      if(PLAN.swap && PLAN.swap !== id){
+        var jw = job(PLAN.jobId);
+        var other = PLAN.swap; PLAN.swap = null;
+        if(jw && roomSwap(jw, other, id)){
+          saveNow(); render(); toast('اتبدلوا');
+        }
+        return;
+      }
       var p = planPoint(ev);
       PLAN.drag = {room:id, sx:ev.clientX, sy:ev.clientY, moved:false, ox:num(r.x), oy:num(r.y), px:p.x, py:p.y,
         syms:(j.symbols||[]).filter(function(s){ return roomOfPointIn(j, num(s.x), num(s.y)) === r; })
@@ -5062,15 +5163,26 @@ function onPlanUp(ev){
   PLAN.clashWarned = 0;
   if(!d) return;
   if(d.room){
-    if(d.moved){ saveNow(); redrawRooms(); toast('المكان اتحرك'); }
+    if(d.moved){
+      var jr = job(PLAN.jobId);
+      if(jr){
+        var res = reflowAround(jr, d.room);
+        saveNow(); render();
+        toast(res.fits === false ? layoutMsg(res) : 'المكان اتحرك والشقة اتظبطت عليه');
+      }
+    }
     return;
   }
   if(d.sym){
     if(d.moved){
       var js = job(PLAN.jobId);
       var ss = js && (js.symbols||[]).filter(function(x){ return x.id === d.sym; })[0];
-      if(ss) markRoomTouched(js, num(ss.x), num(ss.y));
+      if(ss){
+        snapOpeningToWall(js, ss);
+        markRoomTouched(js, num(ss.x), num(ss.y));
+      }
       saveNow();
+      redrawSymbols();
     }
     else if(ev){
       askDeleteSymbol(d.sym);
@@ -5670,8 +5782,10 @@ function placeSymbol(kind, ev){
   PLAN.lastPlace = {kind: kind, t: now, x: p.x, y: p.y};
   var ns = {kind:kind, w:parseLen(PLAN.size && PLAN.size.w) || 0, h:parseLen(PLAN.size && PLAN.size.h) || 0};
   var fp = fitPoint(j, p.x, p.y, kind, 0, ns);
-  j.symbols.push({id:uid(), kind:kind, x:fp.x, y:fp.y, r:0, k:fp.k, w:ns.w||undefined, h:ns.h||undefined});
-  markRoomTouched(j, fp.x, fp.y);
+  var nSym = {id:uid(), kind:kind, x:fp.x, y:fp.y, r:0, k:fp.k, w:ns.w||undefined, h:ns.h||undefined};
+  snapOpeningToWall(j, nSym);
+  j.symbols.push(nSym);
+  markRoomTouched(j, nSym.x, nSym.y);
   PLAN.size = {w:'', h:''};        /* المقاس اللي اتكتب بيتطبق على الرمز اللي اتحط بس */
   var iw = document.getElementById('nextw'); if(iw) iw.value = '';
   var ih = document.getElementById('nexth'); if(ih) ih.value = '';
