@@ -577,7 +577,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.49.0';
+var APP_VERSION = '1.49.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1716,6 +1716,9 @@ function myTrade(){
   if(LOCK.role === 'admin') return null;
   return (DB && DB.profile && DB.profile.trade) || 'سباكة';
 }
+/* المهنة المفتوحة دلوقتي — للأدمن اللي مختار مهنة، وللصنايعي مهنته.
+   بنستخدمها في كل مكان بيعرض رموز أو قطع، عشان كل مهنة تشوف بتاعها بس. */
+function curTrade(){ return activeTrade() || myTrade() || ''; }
 function lockApp(){
   LOCK.ok = false;
   LOCK.role = '';
@@ -3702,7 +3705,7 @@ function viewPlan(id){
   if(!samePlan){ PLAN.zoom = 1; PLAN.tx = 0; PLAN.ty = 0; }
   PLAN.pending = null; PLAN.drag = null; PLAN.sel = null; PLAN.hl = null; clearGhost();
   if(!samePlan){ PLAN.selRoom = null; PLAN.undo = null; }
-  var myT = myTrade();
+  var myT = curTrade();
   if(myT){ PLAN.trade = myT; PLAN.group = null; }
   var b = planBounds(j);
 
@@ -3735,8 +3738,8 @@ function viewPlan(id){
     '<div class="muted small" style="margin-top:8px">دوس على الرمز من تحت، وبعدها دوس على المخطط في المكان اللي عايزه. اسحب أي أوضة أو أي رمز بصباعك عشان تحركه — الأوض بتفضل جوه حدود الأرض وبتقف مكان ما تسيبها، والرمز دوسة عليه بتفتح مقاسه ومسحه.</div>' +
   '</div>';
 
-  html += '<div class="card"><h2>الرموز' + (myTrade() ? ' — ' + esc(myTrade()) : '') + '</h2>' +
-    (myTrade() ? '' : '<div class="wrap trades" style="margin-bottom:8px">' + TRADES.map(function(t){
+  html += '<div class="card"><h2>الرموز' + (myT ? ' — ' + esc(myT) : '') + '</h2>' +
+    (myT ? '' : '<div class="wrap trades" style="margin-bottom:8px">' + TRADES.map(function(t){
       return '<button class="pal-btn ' + (PLAN.trade===t?'on':'') + '" style="flex-direction:row;min-width:auto" onclick="setTrade(\'' + t + '\')">' + t + '</button>';
     }).join('') + '</div>') +
     '<div class="palette" id="palette">' + paletteSvg(PLAN.trade) + '</div>' +
@@ -3757,7 +3760,12 @@ function viewPlan(id){
 /* ================= المخطط 3D ================= */
 var V3D = null, V3D_LOADING = false, V3D_PENDING = [], V3D_SEL = null, V3D_JOB = null, V3D_WALK = false;
 var V3D_ITEMS = [['toilet','تواليت'],['sink','حوض'],['shower','دش'],['bathtub','بانيو'],['washer','غسالة'],['heater','سخان']];
-
+/* كل قطعة 3D بتاعة مهنة إيه — القطع اللي عندنا كلها سباكة */
+var V3D_ITEM_TRADE = {toilet:'سباكة', sink:'سباكة', shower:'سباكة', bathtub:'سباكة', washer:'سباكة', heater:'سباكة'};
+function v3dItemsFor(trade){
+  if(!trade) return V3D_ITEMS;
+  return V3D_ITEMS.filter(function(it){ return (V3D_ITEM_TRADE[it[0]] || 'سباكة') === trade; });
+}
 
 function ensure3D(cb){
   if(V3D) return cb(V3D);
@@ -3928,7 +3936,8 @@ function render3DBar(){
       '<button class="btn sm sec" onclick="V3D.walkStep(\'b\')">ورا</button>' +
       '<button class="btn sm" onclick="toggle3DWalk()">خروج</button>';
   } else {
-    b.innerHTML = '<button class="btn sm sec" onclick="open3DAdd()">+ قطعة</button>' +
+    var addBtn = v3dItemsFor(curTrade()).length ? '<button class="btn sm sec" onclick="open3DAdd()">+ قطعة</button>' : '';
+    b.innerHTML = addBtn +
       '<button class="btn sm sec" onclick="open3DLayouts()">تخطيطات</button>' +
       '<button class="btn sm sec" onclick="fit3D()">ملاءمة</button>' +
       '<button class="btn sm" onclick="toggle3DWalk()">دخول</button>';
@@ -3958,7 +3967,7 @@ function open3DAdd(){
     '<div class="row"><h2 style="margin:0;font-size:18px">ضيف قطعة</h2>' +
     '<button class="iconbtn" style="background:#eee;color:#333" onclick="closeSheet(\'v3dadd\')" aria-label="قفل">' + ICON.close + '</button></div>' +
     '<div class="muted small" style="margin:6px 0 10px">بتنزل في نص الغرفة — اسحبها بعد كده على الأرض.</div>' +
-    '<div class="palette">' + V3D_ITEMS.map(function(it){
+    '<div class="palette">' + v3dItemsFor(curTrade()).map(function(it){
       return '<button class="pal-btn" onclick="add3D(\'' + it[0] + '\')"><span>' + it[1] + '</span></button>';
     }).join('') + '</div></div>';
   document.body.appendChild(d);
@@ -3986,6 +3995,10 @@ var LAYOUTS = [
 ];
 var FIX_KINDS = {toilet:1, sink:1, shower:1, bathtub:1, washer:1, heater:1, ksink:1, stove:1, fridge:1};
 
+function layoutsFor(trade){
+  if(!trade) return LAYOUTS;
+  return LAYOUTS.filter(function(L){ return canonTrade(L.trade) === trade; });
+}
 function open3DLayouts(){
   var old = document.getElementById('v3dlay'); if(old) old.remove();
   var d = document.createElement('div');
@@ -3995,7 +4008,7 @@ function open3DLayouts(){
     '<div class="row"><h2 style="margin:0;font-size:18px">تخطيطات جاهزة</h2>' +
     '<button class="iconbtn" style="background:#eee;color:#333" onclick="closeSheet(\'v3dlay\')" aria-label="قفل">' + ICON.close + '</button></div>' +
     '<div class="muted small" style="margin:6px 0 10px">دوسة واحدة بتحط القطع بمقاساتها الحقيقية جوه المكان اللي في المخطط. بعدها عدّل أي قطعة براحتك.</div>' +
-    LAYOUTS.map(function(L){
+    layoutsFor(curTrade()).map(function(L){
       return '<button class="lay-btn" onclick="applyLayout(\'' + L.id + '\')">' +
         '<b>' + esc(L.name) + '</b>' +
         '<span>' + L.w.toFixed(1) + ' × ' + L.d.toFixed(1) + ' م · ' + L.items.length + ' قطع</span>' +
