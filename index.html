@@ -4521,6 +4521,14 @@ function stPlaceLabel(rooms, s, sz, text, placed){
       cands.push([x + sd.nx * 0.35 + ax * t, y + sd.ny * 0.35 + ay * t]);
     });
   }
+  /* دايرة أوسع حوالين الرمز — لما أكتر من رمز يبقوا جنب بعض الليبل بيلاقي مكان فاضي */
+  [0.28, 0.5, 0.75, 1.05].forEach(function(rad){
+    for(var a = 0; a < 12; a++){
+      var ang = a * Math.PI / 6;
+      cands.push([x + Math.cos(ang) * (hw + g + b0.w / 2 + rad),
+                  y + Math.sin(ang) * (hh + g + b0.h / 2 + rad)]);
+    }
+  });
   var best = null, bestScore = 1e9;
   for(var i = 0; i < cands.length; i++){
     var box = stLabelBox(cands[i][0], cands[i][1], text, fs);
