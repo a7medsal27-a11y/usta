@@ -239,7 +239,7 @@ audio{width:100%;margin-top:8px}
 .st-seg button{flex:1;border:0;background:transparent;border-radius:999px;padding:6px 3px;font-family:inherit;font-size:11.5px;font-weight:800;color:#41524e;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
 .st-seg button svg{width:15px;height:15px}
 .st-seg button.on{background:#1F6E6A;color:#fff}
-.st-canvas{position:relative;margin:6px 8px 0;border-radius:16px;border:1px solid #e7e2d7;overflow:hidden;height:calc(100vh - 356px);min-height:260px;background-color:#FBFAF6;background-image:linear-gradient(#eceee9 1px,transparent 1px),linear-gradient(90deg,#eceee9 1px,transparent 1px);background-size:26px 26px}
+.st-canvas{position:relative;margin:6px 8px 0;margin-top:auto;border-radius:16px;border:1px solid #e7e2d7;overflow:hidden;height:calc(100vh - 356px);min-height:260px;background-color:#FBFAF6;background-image:linear-gradient(#eceee9 1px,transparent 1px),linear-gradient(90deg,#eceee9 1px,transparent 1px);background-size:26px 26px}
 .st-canvas .plansvg{width:100%;height:100%;display:block;touch-action:none}
 .st-empty .btn{width:auto;flex:0 0 auto;padding:12px 18px}
 .st-tools{position:absolute;right:6px;top:10px;width:48px;display:flex;flex-direction:column;gap:2px;background:rgba(255,255,255,.97);border:1px solid #e7e2d7;border-radius:13px;padding:5px 3px;box-shadow:0 3px 12px rgba(16,40,36,.08);transition:opacity .18s}
@@ -252,7 +252,7 @@ audio{width:100%;margin-top:8px}
 .st-nums{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:nowrap;width:max-content;max-width:94%;margin:8px auto 0;background:rgba(255,255,255,.97);border:1px solid #e7e2d7;border-radius:999px;padding:6px 13px;font-size:11px;font-weight:800;color:#1F6E6A}
 .st-nums i{font-style:normal;color:#8a9a96;font-weight:700}
 .st-nums .sep{color:#d7d2c6;font-weight:400}
-.st-actions{display:flex;gap:8px;background:#fff;border:1px solid #e7e2d7;border-radius:16px;padding:8px;margin:8px 8px 0;box-shadow:0 2px 10px rgba(16,40,36,.05)}
+.st-actions{display:flex;gap:8px;background:#fff;border:1px solid #e7e2d7;border-radius:16px;padding:8px;margin:8px 8px 0;margin-top:auto;box-shadow:0 2px 10px rgba(16,40,36,.05)}
 .st-actions .btn{flex:1;min-height:44px;font-size:14px;border-radius:11px}
 .st-orange{background:#C97A2B;border-color:#C97A2B;color:#fff}
 .st-tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:2px;margin:0;background:#fff;border-top:1px solid #e7e2d7;border-radius:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom, 0px));box-shadow:0 -2px 10px rgba(16,40,36,.05)}
@@ -4294,17 +4294,28 @@ function stFitView(){
   if(!svg || !wrap) return;
   var b = stRoomBounds(j);
   var cw = wrap.clientWidth || 370, ch = wrap.clientHeight || 500;
-  var roomPx = cw * 0.60;                       /* عرض الأوضة ٦٠٪ من الكادر زي الموكاب */
-  var mL = cw * 0.085, mR = cw * 0.315;         /* شمال: رقم البُعد — يمين: رقم البُعد + شريط الأدوات */
-  var pxm = roomPx / Math.max(b.w, 0.6);
-  var W = b.w + (mL + mR) / pxm;
-  var H = W * (ch / cw);
-  var needH = b.h + 0.92;                        /* فوق وتحت: خط البُعد ورقمه */
-  if(H < needH){ H = needH; W = H * (cw / ch); }
+  var TB = 56;                 /* شريط الأدوات العايم على اليمين */
+  var padM = 0.68;             /* مساحة رقم البُعد على كل ناحية (شمال ويمين وفوق وتحت) */
+  var roomPx = cw * 0.62, pxm = roomPx / Math.max(b.w, 0.6);
+  for(var k = 0; k < 4; k++){
+    var avail = cw - 2 * padM * pxm - TB;
+    if(avail <= 40) break;
+    roomPx = Math.min(avail, cw * 0.62);
+    pxm = roomPx / Math.max(b.w, 0.6);
+  }
+  var mLx = padM * pxm, mRx = padM * pxm + TB;
+  var W = b.w + (mLx + mRx) / pxm;
+  var needH = b.h + 2 * padM;
+  var fh = cw * (needH / W);
+  if(fh < 300) fh = 300;
+  if(fh > ch) fh = ch;
+  var H = W * (fh / cw);
   var rcx = b.x + b.w / 2, rcy = b.y + b.h / 2;
-  var vb = {x: rcx - W * (mL + roomPx / 2) / cw, y: rcy - H / 2, w: W, h: H};
+  var vb = {x: rcx - W * (mLx + roomPx / 2) / cw, y: rcy - H / 2, w: W, h: H};
   PLAN.vb = vb;
   svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
+  var cvEl = wrap.parentNode;
+  if(cvEl && cvEl.classList && cvEl.classList.contains('st-canvas')) cvEl.style.height = Math.round(fh) + 'px';
 }
 
 function stCanvas(j){
