@@ -183,8 +183,9 @@ function runTests() {
   /* ===== لفّة الرسمة النهائية: الرمز بعيد عن نص الأوضة، الليبل جوّه وملزوق في رمزه ===== */
   C = ctx();
   run(C, ['stSymDraw', 'stRoomOf', 'stInnerRect', 'roomOfPointIn', 'num', 'stSideOf',
-          'stPlaceLabel', 'stLabelBox', 'stLabelFits', 'stLabelClamp', 'stTextDy', 'stDenseRoom'],
-    ['DOOR_KINDS2', 'WIN_KINDS2', 'PLAN']);
+          'stPlaceLabel', 'stLabelBox', 'stLabelFits', 'stLabelClamp', 'stTextDy', 'stDenseRoom',
+          'stSegHitBox', 'stObstHit', 'stLabelOverlap'],
+    ['DOOR_KINDS2', 'WIN_KINDS2', 'PLAN', 'ST_OBST']);
   C.DOOR_KINDS2 = { door: 1, dooropen: 1 };
   C.WIN_KINDS2 = { window: 1, windowopen: 1 };
   C.PLAN = {};
@@ -206,6 +207,16 @@ function runTests() {
   ok('الليبل محبوس جوّه الأوضة', !!inside1, JSON.stringify(lb));
   const near = lb && Math.hypot(lb.x - 0.6, lb.y - 0.6) < 0.75;
   ok('الليبل ملزوق في رمزه (أقل من ٠٫٧٥ م)', !!near, lb ? Math.hypot(lb.x - 0.6, lb.y - 0.6).toFixed(2) : 'null');
+
+  /* ليبل الشباك مش بيركب على ضلفة الباب ولا قوسه — أي عرض شاشة (المقاسات بالمتر) */
+  C.ST_OBST = [{ x1: 0.5, y1: 1.0, x2: 2.5, y2: 1.0 }];
+  const placed2 = [{ x: 1.7, y: 2.4, x0: 1.4, x1: 2.0, y0: 2.1, y1: 2.7 }];
+  const lb2 = C.stPlaceLabel(rooms1, { x: 0.3, y: 1.0, kind: 'window' }, { w: 0.6, h: 0.12 }, 'شباك 0.60', placed2);
+  ok('ليبل الشباك مش بيركب على ضلفة الباب', !!lb2 && !C.stObstHit(lb2), JSON.stringify(lb2));
+  ok('ليبل الشباك فضل جوّه الأوضة', !!lb2 && lb2.x0 >= ir1.x0 - 0.001 && lb2.x1 <= ir1.x1 + 0.001 && lb2.y0 >= ir1.y0 - 0.001 && lb2.y1 <= ir1.y1 + 0.001);
+  C.ST_OBST = [];
+  const lb3 = C.stPlaceLabel(rooms1, { x: 0.3, y: 1.0, kind: 'window' }, { w: 0.6, h: 0.12 }, 'شباك 0.60', [{ x: 1.7, y: 2.4, x0: 1.4, x1: 2.0, y0: 2.1, y1: 2.7 }]);
+  ok('من غير ضلفة الليبل بيرجع لقصاد الفتحة', !!lb3 && Math.abs(lb3.y - 1.0) < 0.4, JSON.stringify(lb3));
 
   /* أوضة صغيرة مليانة رموز: نص المساحة بيسيب مكان لليبلات */
   C.job = function (id) { return { rooms: [rm], symbols: [{ kind: 'sink', x: 0.6, y: 0.6 }, { kind: 'shower', x: 2.8, y: 0.6 }, { kind: 'toilet', x: 2.8, y: 2.2 }] }; };

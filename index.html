@@ -239,7 +239,7 @@ audio{width:100%;margin-top:8px}
 .st-seg button{flex:1;border:0;background:transparent;border-radius:999px;padding:6px 3px;font-family:inherit;font-size:11.5px;font-weight:800;color:#41524e;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
 .st-seg button svg{width:15px;height:15px}
 .st-seg button.on{background:#1F6E6A;color:#fff}
-.st-canvas{position:relative;margin:6px 8px 0;margin-top:auto;border-radius:16px;border:1px solid #e7e2d7;overflow:hidden;height:calc(100vh - 356px);min-height:260px;background-color:#FBFAF6;background-image:linear-gradient(#eceee9 1px,transparent 1px),linear-gradient(90deg,#eceee9 1px,transparent 1px);background-size:26px 26px}
+.st-canvas{position:relative;margin:6px 8px 0;border-radius:16px;border:1px solid #e7e2d7;overflow:hidden;height:calc(100vh - 356px);min-height:260px;background-color:#FBFAF6;background-image:linear-gradient(#eceee9 1px,transparent 1px),linear-gradient(90deg,#eceee9 1px,transparent 1px);background-size:26px 26px}
 .st-canvas .plansvg{width:100%;height:100%;display:block;touch-action:none}
 .st-empty .btn{width:auto;flex:0 0 auto;padding:12px 18px}
 .st-tools{position:absolute;right:6px;top:10px;width:48px;display:flex;flex-direction:column;gap:2px;background:rgba(255,255,255,.97);border:1px solid #e7e2d7;border-radius:13px;padding:5px 3px;box-shadow:0 3px 12px rgba(16,40,36,.08);transition:opacity .18s}
@@ -252,7 +252,7 @@ audio{width:100%;margin-top:8px}
 .st-nums{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:nowrap;width:max-content;max-width:94%;margin:8px auto 0;background:rgba(255,255,255,.97);border:1px solid #e7e2d7;border-radius:999px;padding:6px 13px;font-size:11px;font-weight:800;color:#1F6E6A}
 .st-nums i{font-style:normal;color:#8a9a96;font-weight:700}
 .st-nums .sep{color:#d7d2c6;font-weight:400}
-.st-actions{display:flex;gap:8px;background:#fff;border:1px solid #e7e2d7;border-radius:16px;padding:8px;margin:8px 8px 0;margin-top:auto;box-shadow:0 2px 10px rgba(16,40,36,.05)}
+.st-actions{display:flex;gap:8px;background:#fff;border:1px solid #e7e2d7;border-radius:16px;padding:8px;margin:8px 8px 0;box-shadow:0 2px 10px rgba(16,40,36,.05)}
 .st-actions .btn{flex:1;min-height:44px;font-size:14px;border-radius:11px}
 .st-orange{background:#C97A2B;border-color:#C97A2B;color:#fff}
 .st-tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:2px;margin:0;background:#fff;border-top:1px solid #e7e2d7;border-radius:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom, 0px));box-shadow:0 -2px 10px rgba(16,40,36,.05)}
@@ -262,6 +262,11 @@ audio{width:100%;margin-top:8px}
 .st-tabs button.on{background:#1F6E6A;color:#fff}
 .st-body{padding:10px 10px 90px}
 .st{padding-bottom:76px}
+.st.st-fill{height:100vh;height:100dvh;overflow:hidden}
+.st-fill .st-canvas{flex:1 1 auto;height:auto;min-height:170px;margin-bottom:0}
+.st-fill .st-nums{flex:0 0 auto}
+.st-fill .st-actions{flex:0 0 auto;margin-bottom:2px}
+.st-fill .st-tabs{position:absolute}
 .st-card{background:#fff;border:1px solid #e7e2d7;border-radius:14px;padding:12px;margin-bottom:10px}
 .st-card h3{margin:0 0 8px;font-size:14.5px;color:#173c37}
 .st-site{width:100%;height:100%;object-fit:cover;display:block}
@@ -4216,7 +4221,7 @@ function viewPlan(id, tab){
   var nm = (r0 ? (r0.name || 'مكان') + ' — ' : '') + (j.title || j.clientName || 'مشروع');
   var sub = stTradeName(j) + ' · ' + m2(roomsArea(j)) + ' م²';
 
-  var html = '<div class="st">' +
+  var html = '<div class="st' + (ST.tab === 'meas' && ST.mode === '2d' && rooms.length ? ' st-fill' : '') + '">' +
     '<div class="st-head">' +
       '<button class="st-back" onclick="go(\'#/job/' + id + '\')" aria-label="رجوع">' + ICON.back + '</button>' +
       '<div class="st-tt"><div class="st-name">' + esc(nm) + '</div><div class="st-sub">' + esc(sub) + '</div></div>' +
@@ -4293,29 +4298,25 @@ function stFitView(){
   var svg = document.getElementById('plansvg'), wrap = document.getElementById('planwrap');
   if(!svg || !wrap) return;
   var b = stRoomBounds(j);
-  var cw = wrap.clientWidth || 370, ch = wrap.clientHeight || 500;
+  var cw = wrap.clientWidth || 370, ch = wrap.clientHeight || 420;
   var TB = 56;                 /* شريط الأدوات العايم على اليمين */
   var padM = 0.68;             /* مساحة رقم البُعد على كل ناحية (شمال ويمين وفوق وتحت) */
-  var roomPx = cw * 0.62, pxm = roomPx / Math.max(b.w, 0.6);
-  for(var k = 0; k < 4; k++){
-    var avail = cw - 2 * padM * pxm - TB;
-    if(avail <= 40) break;
-    roomPx = Math.min(avail, cw * 0.62);
-    pxm = roomPx / Math.max(b.w, 0.6);
+  var pxm = cw * 0.62 / Math.max(b.w, 0.6);
+  /* العرض: الأوضة ~٦٢٪ مع هامش البُعد على الشمال واليمين + شريط الأدوات */
+  for(var k = 0; k < 5; k++){
+    var needW = b.w * pxm + 2 * padM * pxm + TB;
+    if(needW <= cw || b.w * pxm < 70) break;
+    pxm *= cw / needW;
   }
-  var mLx = padM * pxm, mRx = padM * pxm + TB;
-  var W = b.w + (mLx + mRx) / pxm;
-  var needH = b.h + 2 * padM;
-  var fh = cw * (needH / W);
-  if(fh < 300) fh = 300;
-  if(fh > ch) fh = ch;
-  var H = W * (fh / cw);
+  /* الطول: لو الرسمة أطول من الكادر نصغّرها شوية (على الشاشات القصيرة) */
+  var needH = (b.h + 2 * padM) * pxm;
+  if(needH > ch && ch > 60) pxm *= ch / needH;
+  var roomPx = b.w * pxm, mLx = padM * pxm;
+  var W = cw / pxm, H = ch / pxm;
   var rcx = b.x + b.w / 2, rcy = b.y + b.h / 2;
-  var vb = {x: rcx - W * (mLx + roomPx / 2) / cw, y: rcy - H / 2, w: W, h: H};
+  var vb = {x: rcx - (mLx + roomPx / 2) / pxm, y: rcy - H / 2, w: W, h: H};
   PLAN.vb = vb;
   svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
-  var cvEl = wrap.parentNode;
-  if(cvEl && cvEl.classList && cvEl.classList.contains('st-canvas')) cvEl.style.height = Math.round(fh) + 'px';
 }
 
 function stCanvas(j){
@@ -4514,6 +4515,23 @@ function stLabelBox(x, y, text, fs){
   var w = fs * 0.66 * String(text).length, h = fs * 1.35;
   return {x: x, y: y, x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2, w: w, h: h, text: text, fs: fs};
 }
+/* خطوط ممنوعة على الليبل: ضلفة الباب وقوسه (أي عرض شاشة) */
+var ST_OBST = [];
+function stSegHitBox(g, box, m){
+  m = m || 0;
+  var x0 = box.x0 - m, x1 = box.x1 + m, y0 = box.y0 - m, y1 = box.y1 + m;
+  if(Math.max(g.x1, g.x2) < x0 || Math.min(g.x1, g.x2) > x1 || Math.max(g.y1, g.y2) < y0 || Math.min(g.y1, g.y2) > y1) return false;
+  function inside(px, py){ return px >= x0 && px <= x1 && py >= y0 && py <= y1; }
+  if(inside(g.x1, g.y1) || inside(g.x2, g.y2)) return true;
+  function ccw(ax, ay, bx, by, cx, cy){ return (cy - ay) * (bx - ax) > (by - ay) * (cx - ax); }
+  function cross(ax, ay, bx, by, cx, cy, dx, dy){
+    return ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
+           ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy);
+  }
+  return cross(g.x1, g.y1, g.x2, g.y2, x0, y0, x1, y0) || cross(g.x1, g.y1, g.x2, g.y2, x1, y0, x1, y1) ||
+         cross(g.x1, g.y1, g.x2, g.y2, x1, y1, x0, y1) || cross(g.x1, g.y1, g.x2, g.y2, x0, y1, x0, y0);
+}
+function stObstHit(box){ for(var i = 0; i < ST_OBST.length; i++){ if(stSegHitBox(ST_OBST[i], box, 0.035)) return true; } return false; }
 /* بندوّر على مكان للّيبل جوّه الأوضة، ومش فوق ليبل تاني */
 /* الليبل جنب رمزه: تحت، فوق، يمين، شمال، وبعدين الأركان — وكلهم جوّه الحيطة */
 function stPlaceLabel(rooms, s, sz, text, placed){
@@ -4560,8 +4578,8 @@ function stPlaceLabel(rooms, s, sz, text, placed){
   for(var i = 0; i < cands.length; i++){
     var box = stLabelBox(cands[i][0], cands[i][1], text, fs);
     if(r) box = stLabelClamp(r, box);
-    if(stLabelFits(rooms, box, placed)){ placed.push(box); return box; }
-    var score = (box.moved || 0) * 3 + i * 0.02 + stLabelOverlap(box, placed) * 30;
+    if(stLabelFits(rooms, box, placed) && !stObstHit(box)){ placed.push(box); return box; }
+    var score = (box.moved || 0) * 3 + i * 0.02 + stLabelOverlap(box, placed) * 30 + (stObstHit(box) ? 40 : 0);
     if(score < bestScore){ bestScore = score; best = box; }
   }
   if(best && stLabelFits(rooms, best, placed) === false && best.moved === undefined && r){
@@ -4601,6 +4619,12 @@ function stDoorSvg(rooms, s){
     var a = Math.min(Math.max(x - w / 2, x0 + t + 0.04), x1 - t - 0.04 - w);
     out += '<rect x="' + a + '" y="' + (wy - t / 2) + '" width="' + w + '" height="' + (t + 0.02) + '" fill="#ffffff"/>';
     var hx = a, hy = wy;
+    ST_OBST.push({x1: hx, y1: hy, x2: hx, y2: hy + iny * w});
+    for(var ai = 0; ai < 6; ai++){
+      var t1 = ai * Math.PI / 12, t2 = (ai + 1) * Math.PI / 12;
+      ST_OBST.push({x1: hx + w * Math.sin(t1), y1: hy + iny * w * Math.cos(t1),
+                    x2: hx + w * Math.sin(t2), y2: hy + iny * w * Math.cos(t2)});
+    }
     out += '<path d="M' + hx + ' ' + hy + 'L' + hx + ' ' + (hy + iny * w) + '" stroke="#0a5236" stroke-width="0.025"/>';
     out += '<path d="M' + hx + ' ' + (hy + iny * w) + 'A' + w + ' ' + w + ' 0 0 ' + (iny > 0 ? 0 : 1) + ' ' + (hx + w) + ' ' + hy + '" fill="none" stroke="#0a5236" stroke-width="0.02" stroke-dasharray="0.1 0.06"/>';
   } else {
@@ -4609,6 +4633,12 @@ function stDoorSvg(rooms, s){
     var b0 = Math.min(Math.max(y - w / 2, y0 + t + 0.04), y1 - t - 0.04 - w);
     out += '<rect x="' + (wx - t / 2) + '" y="' + b0 + '" width="' + (t + 0.02) + '" height="' + w + '" fill="#ffffff"/>';
     var gx = wx, gy = b0;
+    ST_OBST.push({x1: gx, y1: gy, x2: gx + inx * w, y2: gy});
+    for(var aj = 0; aj < 6; aj++){
+      var u1 = aj * Math.PI / 12, u2 = (aj + 1) * Math.PI / 12;
+      ST_OBST.push({x1: gx + inx * w * Math.cos(u1), y1: gy + w * Math.sin(u1),
+                    x2: gx + inx * w * Math.cos(u2), y2: gy + w * Math.sin(u2)});
+    }
     out += '<path d="M' + gx + ' ' + gy + 'L' + (gx + inx * w) + ' ' + gy + '" stroke="#0a5236" stroke-width="0.025"/>';
     out += '<path d="M' + (gx + inx * w) + ' ' + gy + 'A' + w + ' ' + w + ' 0 0 ' + (inx > 0 ? 1 : 0) + ' ' + gx + ' ' + (gy + w) + '" fill="none" stroke="#0a5236" stroke-width="0.02" stroke-dasharray="0.1 0.06"/>';
   }
@@ -4671,6 +4701,7 @@ function stSymDraw(rooms, s, sz, avoid){
 function stSymbolsSvg(j){
   var rooms = j.rooms || [];
   var placed = [];
+  ST_OBST = [];
   /* نص الأوضة محجوز — الليبلات مش بتركب على الاسم والمساحة */
   var textRects = [];
   rooms.forEach(function(r){
