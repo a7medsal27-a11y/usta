@@ -826,7 +826,7 @@ export function setWalk(on){
       else { nx = -1; nz = 0; }
       /* نبدأ من عند الباب بس مش لازق في حيطة ولا جوّه قطعة:
          بندوّر على أقرب مكان فاضي في الأوضة (بعيد عن الحيطة ٥٠ سم و٠٫٨٥ م عن أي قطعة) */
-      const margin = 0.5;
+      const margin = 0.6;
       let best = null, bestScore = 1e9;
       for(let gx = x0 + margin; gx <= x1 - margin + 1e-6; gx += 0.25){
         for(let gz = y0 + margin; gz <= y1 - margin + 1e-6; gz += 0.25){
@@ -856,23 +856,26 @@ export function setWalk(on){
   updateCam();
 }
 
+/* بيرجّع حالة الخطوة: 'ok' مشي، 'door' عدّى باب، 'wall' الحيطة سدّت.
+   التطبيق بيستخدم 'wall' عشان يطلّع إشارة إنه واقف عند الحيطة. */
 export function walkStep(dir){
-  if(!S || !S.walk) return;
+  if(!S || !S.walk) return 'off';
   const step = 0.22;
   const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
   const rs = S.job.rooms || [];
   const cur = rs.filter(function(r){ return r.id === S.roomId; })[0] || roomAtPoint(S.pos.x, S.pos.z) || rs[0];
-  if(!cur) return;
+  if(!cur) return 'wall';
   let nx = S.pos.x + (dir === 'f' ? fx * step : -fx * step);
   let nz = S.pos.z + (dir === 'f' ? fz * step : -fz * step);
-  const M = 0.26;                       /* مسافة الأمان من الحيطة */
+  /* مسافة الأمان من الحيطة: بعيدة كفاية إن الشاشة ما تفضاش على حيطة مسطحة */
+  const M = 0.55;
   const inside = function(r, x, y){
     return x > num(r.x) + M && x < num(r.x) + num(r.w) - M && y > num(r.y) + M && y < num(r.y) + num(r.d) - M;
   };
   if(inside(cur, nx, nz)){
     S.pos.x = nx; S.pos.z = nz; S.pos.y = S.eye;
     updateCam();
-    return;
+    return 'ok';
   }
   /* مكانش جوه الأوضة الحالية: يا إما باب لأوضة تانية، يا إما حيطة */
   const other = roomAtPoint(nx, nz);
@@ -884,15 +887,18 @@ export function walkStep(dir){
       S.pos.x = nx; S.pos.z = nz; S.pos.y = S.eye;
       S.roomId = other.id;
       updateCam();
+      return 'door';
     }
-    return;                              /* مفيش باب = الحيطة سد */
+    return 'wall';                       /* مفيش باب = الحيطة سد */
   }
   /* جوه الأوضة نفسها بس على الحد: بنزحلق على الحيطة بدل ما نقف */
   let sx = S.pos.x, sz = S.pos.z;
   if(inside(cur, nx, S.pos.z)) sx = nx;
   if(inside(cur, S.pos.x, nz)) sz = nz;
+  const moved = (Math.abs(sx - S.pos.x) > 1e-6 || Math.abs(sz - S.pos.z) > 1e-6);
   S.pos.x = sx; S.pos.z = sz; S.pos.y = S.eye;
   updateCam();
+  return moved ? 'ok' : 'wall';
 }
 
 /* ---------------------------- لمس ---------------------------- */

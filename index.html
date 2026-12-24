@@ -227,37 +227,47 @@ audio{width:100%;margin-top:8px}
 
 /* ===== محطة القياس والمخطط ===== */
 .st{min-height:100vh;background:#F4F2ED;display:flex;flex-direction:column}
-.st-head{display:flex;align-items:center;gap:8px;padding:8px 10px 4px}
-.st-back{width:40px;height:40px;min-width:40px;border-radius:12px;border:1px solid #e4dfd4;background:#fff;color:#1F6E6A;display:flex;align-items:center;justify-content:center}
-.st-tt{flex:1;min-width:0}
-.st-name{font-weight:800;font-size:15.5px;color:#173c37;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st-sub{font-size:12px;color:#6b7c78}
-.st-ic{width:40px;height:40px;min-width:40px;border-radius:12px;border:1px solid #e4dfd4;background:#fff;color:#1F6E6A;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:9px;gap:1px}
-.st-seg{display:flex;gap:6px;background:#fff;border:1px solid #e4dfd4;border-radius:999px;padding:4px;margin:6px 10px 4px}
-.st-seg button{flex:1;border:0;background:transparent;border-radius:999px;padding:9px 8px;font-family:inherit;font-size:13.5px;font-weight:800;color:#41524e;display:flex;align-items:center;justify-content:center;gap:6px}
+.st-head{display:flex;align-items:center;gap:2px;padding:8px 6px 2px}
+.st-back{width:34px;height:34px;min-width:34px;border:0;background:transparent;color:#1F6E6A;display:flex;align-items:center;justify-content:center;padding:0}
+.st-back svg{width:22px;height:22px}
+.st-tt{flex:1;min-width:0;text-align:center}
+.st-name{font-weight:800;font-size:14.5px;color:#173c37;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-sub{font-size:11px;color:#6b7c78;margin-top:1px}
+.st-ic{width:36px;height:36px;min-width:36px;border:0;background:transparent;color:#1F6E6A;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:8.5px;font-weight:800;gap:0;padding:0;line-height:1.1}
+.st-ic svg{width:21px;height:21px}
+.st-seg{display:flex;gap:4px;background:#fff;border:1px solid #e4dfd4;border-radius:999px;padding:3px;margin:8px auto 2px;width:212px;max-width:66%}
+.st-seg button{flex:1;border:0;background:transparent;border-radius:999px;padding:6px 3px;font-family:inherit;font-size:11.5px;font-weight:800;color:#41524e;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+.st-seg button svg{width:15px;height:15px}
 .st-seg button.on{background:#1F6E6A;color:#fff}
-.st-canvas{position:relative;margin:6px 10px 0;border-radius:14px;background:#FBFAF6;border:1px solid #e7e2d7;overflow:hidden;height:calc(100vh - 330px);min-height:300px}
+.st-canvas{position:relative;margin:6px 8px 0;border-radius:16px;border:1px solid #e7e2d7;overflow:hidden;height:calc(100vh - 300px);min-height:280px;background-color:#FBFAF6;background-image:linear-gradient(#eceee9 1px,transparent 1px),linear-gradient(90deg,#eceee9 1px,transparent 1px);background-size:26px 26px}
 .st-canvas .plansvg{width:100%;height:100%;display:block;touch-action:none}
 .st-empty .btn{width:auto;flex:0 0 auto;padding:12px 18px}
-.st-tools{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.96);border:1px solid #e7e2d7;border-radius:14px;padding:6px 4px;box-shadow:0 3px 12px rgba(16,40,36,.08)}
-.st-tools button{width:56px;border:0;background:transparent;color:#1F6E6A;font-family:inherit;font-size:9.5px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:10px}
+.st-tools{position:absolute;right:6px;top:10px;width:48px;display:flex;flex-direction:column;gap:2px;background:rgba(255,255,255,.97);border:1px solid #e7e2d7;border-radius:13px;padding:5px 3px;box-shadow:0 3px 12px rgba(16,40,36,.08);transition:opacity .18s}
+.st-tools button{width:100%;border:0;background:transparent;color:#1F6E6A;font-family:inherit;font-size:8.5px;font-weight:800;line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 1px;border-radius:9px}
+.st-tools button svg{width:20px;height:20px}
 .st-tools button:active{background:#eef4f3}
-.st-nums{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap;background:rgba(255,255,255,.96);border:1px solid #e7e2d7;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:800;color:#1F6E6A}
+.st-canvas.zooming .st-tools{opacity:0;pointer-events:none}
+.st-zoom{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(18,33,31,.84);color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;opacity:0;transition:opacity .15s;pointer-events:none;z-index:2;font-variant-numeric:tabular-nums}
+.st-zoom.on{opacity:1}
+.st-nums{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:nowrap;width:max-content;max-width:94%;margin:8px auto 0;background:rgba(255,255,255,.97);border:1px solid #e7e2d7;border-radius:999px;padding:6px 13px;font-size:11px;font-weight:800;color:#1F6E6A}
 .st-nums i{font-style:normal;color:#8a9a96;font-weight:700}
-.st-actions{display:flex;gap:8px;margin:8px 10px 0}
-.st-actions .btn{flex:1;min-height:50px;font-size:15px}
+.st-nums .sep{color:#d7d2c6;font-weight:400}
+.st-actions{display:flex;gap:8px;background:#fff;border:1px solid #e7e2d7;border-radius:16px;padding:8px;margin:8px 8px 0;box-shadow:0 2px 10px rgba(16,40,36,.05)}
+.st-actions .btn{flex:1;min-height:44px;font-size:14px;border-radius:11px}
 .st-orange{background:#C97A2B;border-color:#C97A2B;color:#fff}
-.st-tabs{display:flex;gap:4px;margin:10px 10px 0;background:#fff;border:1px solid #e7e2d7;border-radius:12px;padding:4px}
-.st-tabs button{flex:1;border:0;background:transparent;border-radius:9px;padding:7px 4px;font-family:inherit;font-size:10.5px;font-weight:800;color:#5b6b66;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px}
-.st-tabs button svg{width:17px;height:17px}
+.st-tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:2px;margin:0;background:#fff;border-top:1px solid #e7e2d7;border-radius:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom, 0px));box-shadow:0 -2px 10px rgba(16,40,36,.05)}
+.st-tabs button{flex:1;border:0;background:transparent;border-radius:12px;padding:6px 2px;font-family:inherit;font-size:9.5px;font-weight:800;color:#5b6b66;line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:3px}
+.st-tabs button svg{width:16px;height:16px}
 .st-tools button.on{background:#eef4f3;color:#C97A2B}
 .st-tabs button.on{background:#1F6E6A;color:#fff}
-.st-body{padding:10px 10px 120px}
+.st-body{padding:10px 10px 90px}
+.st{padding-bottom:76px}
 .st-card{background:#fff;border:1px solid #e7e2d7;border-radius:14px;padding:12px;margin-bottom:10px}
 .st-card h3{margin:0 0 8px;font-size:14.5px;color:#173c37}
 .st-site{width:100%;height:100%;object-fit:cover;display:block}
 .st-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px;color:#6b7c78;font-size:13px;text-align:center;padding:20px}
 
+.v3dhost.wallhit::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 3px rgba(201,122,43,.7);pointer-events:none}
 /* ===== تقرير ===== */
 .report{background:#fff;margin:12px;padding:20px;border-radius:12px;border:1px solid var(--line)}
 .report h1{font-size:21px;margin:0 0 4px}
@@ -613,14 +623,14 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.52.1';
+var APP_VERSION = '1.53.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
 var MODE = 'local';
 var idbStore = null;
 
-function freshDB(){ return { schema:SCHEMA, profile:{name:'',trade:'سباكة',phone:''}, jobs:[], templates:[], prices:{}, settings:{showGrid:true, lastBackup:0} }; }
+function freshDB(){ return { schema:SCHEMA, profile:{name:'',trade:'سباكة',phone:''}, jobs:[], clients:[], templates:[], prices:{}, settings:{showGrid:true, lastBackup:0} }; }
 
 /* ترقية البيانات القديمة من غير ما تضيع — كل إصدار بيضيف خطوة هنا */
 function migrateDB(db){
@@ -644,6 +654,7 @@ function migrateDB(db){
   if(!Array.isArray(db.wages)) db.wages = [];
   if(!Array.isArray(db.pieces)) db.pieces = [];
   if(!Array.isArray(db.accounts)) db.accounts = [];
+  if(!Array.isArray(db.clients)) db.clients = [];
   if(!db.accounts.length && db.profile && db.profile.name){
     db.accounts.push({id:'acc-' + (db.profile.name || 'user'), name: db.profile.name, trade: canonTrade(db.profile.trade) || 'عام', createdAt: Date.now()});
   }
@@ -1198,7 +1209,7 @@ var ICON = {
   jobs:'<svg class="icons" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.2V3h6v1.2"/><path d="M9 10h6M9 14h6M9 18h4"/></svg>',
   plan:'<svg class="icons" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v4h-7zM4 13h4v7H4zM10 10h10v10H10z"/></svg>',
   cam:'<svg class="icons" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.4"/></svg>',
-  gear:'<svg class="icons" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.4"/><circle cx="10" cy="17" r="2.4"/></svg>',
+  gear:'<svg class="icons" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/><circle cx="12" cy="12" r="3"/></svg>',
   mic:'<svg class="icons" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg>',
   pen:'<svg class="icons" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10a2.8 2.8 0 0 0-4-4L4 16z"/></svg>',
   share:'<svg class="icons" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg>',
@@ -1208,6 +1219,7 @@ var ICON = {
   chat:'<svg class="icons" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10H9l-4.5 3.5v-3.5H4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg>',
   home:'<svg class="icons" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6 10.5V20h12v-9.5"/><path d="M10 20v-5h4v5"/></svg>',
   user:'<svg class="icons" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.5 20c1.4-3.4 4-5 7.5-5s6.1 1.6 7.5 5"/></svg>',
+  save:'<svg class="icons" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><path d="M8 14h8v6H8z"/></svg>',
   doc:'<svg class="icons" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>',
   play:'<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
   pause:'<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.6" height="14" rx="1"/><rect x="13.4" y="5" width="3.6" height="14" rx="1"/></svg>',
@@ -1287,7 +1299,7 @@ var SYM_DEFS = [
   ['dooropen','فتحة باب','محارة','إنشائي',0.90,0.15,'M-11-2h22v4h-22zM-8-2v4M8-2v4'],
   ['windowopen','فتحة شباك','محارة','إنشائي',1.20,0.15,'M-11-2h22v4h-22zM-6-2v4M0-2v4M6-2v4'],
   /* عام */
-  ['note','ملاحظة نصية','عام','أدوات',0.40,0.40,'M-8-8h16v12h-16zM-8 4l-3 4v-4zM-4-4h8M-4 0h5'],
+  ['note','ملاحظة نصية','عام','أدوات المخطط',0.40,0.40,'M-8-8h16v12h-16zM-8 4l-3 4v-4zM-4-4h8M-4 0h5'],
   /* دهانات — أدوات */
   ['roller','روشة دهان','دهانات','أدوات',0.25,0.12,'M-9-3h14v6h-14zM5 0h4M9 0v-5M7-7a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
   ['brush','فرشة دهان','دهانات','أدوات',0.25,0.10,'M-11-3h7v6h-7zM-4-5h15v10h-15zM1-5v10M6-5v10'],
@@ -1303,25 +1315,27 @@ var SYM_DEFS = [
   ['silicon','مسدس سيلكون','صيانة','أدوات',0.35,0.10,'M-11-3h13v6h-13zM2-2l9 2l-9 2zM-6 3l2 8M-8-3v6'],
   ['toolbox','طقم عدة','صيانة','أدوات',0.45,0.25,'M-10-1h20v10h-20zM-4-1v-4h8v4M-2 4h4'],
   ['wrench','مفتاح إنجليزي','صيانة','أدوات',0.28,0.08,'M-11-2h12v4h-12zM1-7l7 3v8l-7 3M-3-2v4'],
-  ['dim','سهم بُعد','عام','أدوات',1.00,0.20,'M-11 0h22M-11-3v6M11-3v6M-7 0l3-3M-7 0l3 3M7 0l-3-3M7 0l-3 3']
+  ['dim','سهم بُعد','عام','أدوات المخطط',1.00,0.20,'M-11 0h22M-11-3v6M11-3v6M-7 0l3-3M-7 0l3 3M7 0l-3-3M7 0l-3 3']
 ];
 var SYMS = {};
 SYM_DEFS.forEach(function(d){
   SYMS[d[0]] = {name:d[1], trade:d[2], group:d[3], w:d[4], h:d[5],
     g:'<path d="' + d[6] + '"/>', all: !!d[7]};
 });
-var SYM_GROUPS = ['تركيبات','عفش','مطبخ','أدوات','إنشائي'];
+var SYM_GROUPS = ['تركيبات','عفش','مطبخ','أدوات','إنشائي','أدوات المخطط'];
 function symGroupOf(kind){ var s = SYMS[kind]; return s ? (s.group || 'تركيبات') : 'تركيبات'; }
 function symTradeOf(kind){ var s = SYMS[kind]; return s ? s.trade : 'عام'; }
+/* رموز كل مهنة صارمة: رموز المهنة بس + الباب والشباك.
+   أدوات الرسم (ملاحظة وسهم بُعد) مالهاش علاقة بأي مهنة، فليها تاب لوحدها
+   ومش بتتخلط مع رموز الشغل. */
 function symsFor(trade, group){
   return Object.keys(SYMS).filter(function(k){
     var s = SYMS[k];
     var g = s.group || 'تركيبات';
     if(g !== group) return false;
-    if(s.all) return true;
-    if(tradeFams(trade).indexOf(s.trade) >= 0) return true;                       /* أبواب وشبابيك لكل المهن */
-    if(trade === 'عام') return s.trade === 'عام';
-    return s.trade === trade || s.trade === 'عام' || (trade === 'مقاولات' && g === 'إنشائي');
+    if(s.all) return true;                                        /* الباب والشباك لكل المهن */
+    if(s.trade === 'عام') return g === 'أدوات المخطط';             /* أدوات الرسم في تابها بس */
+    return tradeFams(trade).indexOf(s.trade) >= 0;
   });
 }
 function groupsFor(trade){
@@ -1329,7 +1343,9 @@ function groupsFor(trade){
   Object.keys(SYMS).forEach(function(k){
     var s = SYMS[k];
     var gr = s.group || 'تركيبات';
-    if(s.all || s.trade === trade || (trade !== 'عام' && s.trade === 'عام') || (trade === 'مقاولات' && gr === 'إنشائي')) g[gr] = 1;
+    if(s.all) g[gr] = 1;
+    else if(s.trade === 'عام'){ if(gr === 'أدوات المخطط') g[gr] = 1; }
+    else if(tradeFams(trade).indexOf(s.trade) >= 0 || (canonTrade(trade) === 'مقاولات' && gr === 'إنشائي')) g[gr] = 1;
   });
   return SYM_GROUPS.filter(function(x){ return g[x]; });
 }
@@ -1585,6 +1601,33 @@ function workerCountTxt(n){
   return wsN(n) + ' عامل';
 }
 function accountsOf(){ return (DB && Array.isArray(DB.accounts)) ? DB.accounts : []; }
+/* إضافة حساب مهنة من الإعدادات — الحساب بيتسجل بالمهنة وبيفضل محفوظ */
+function addAccountSheet(){
+  stSheet('إضافة حساب مهنة',
+    '<form novalidate onsubmit="return saveAccount(event)">' +
+      '<label>اسم الحساب</label><input name="name" placeholder="مثال: محمد — سباكة">' +
+      '<label>المهنة</label><select name="trade">' +
+        TRADES.map(function(t){ return '<option value="' + esc(t) + '">' + esc(t) + '</option>'; }).join('') +
+      '</select>' +
+      '<div class="muted small" style="margin:-4px 0 10px">كل حساب بيشوف مشاريع مهنته بس. حساب الأدمن ثابت ومش بيتشال.</div>' +
+      '<button class="btn" type="submit">' + ICON.plus + ' أضف الحساب</button>' +
+    '</form>');
+}
+function saveAccount(e){
+  e.preventDefault();
+  var f = e.target;
+  var nm = (fval(f, 'name') || '').trim();
+  var tr = canonTrade(fval(f, 'trade'));
+  if(!nm) return failForm(f, f.name, 'اكتب اسم الحساب');
+  if(!tr) return failForm(f, f.trade, 'اختار المهنة');
+  if(!Array.isArray(DB.accounts)) DB.accounts = [];
+  var dup = DB.accounts.filter(function(a){ return canonTrade(a.trade) === tr && String(a.name).trim() === nm; })[0];
+  if(dup){ toast('الحساب ده موجود بالفعل'); return false; }
+  DB.accounts.push({id:uid(), name:nm, trade:tr, createdAt:Date.now()});
+  saveNow(); closeSheet('accsheet'); render();
+  toast('الحساب اتضاف — ' + tr);
+  return false;
+}
 function tradeStats(trade){
   var j = (DB.jobs||[]).filter(function(x){ return canonTrade(x.trade) === canonTrade(trade); });
   var w = (DB.workers||[]).filter(function(x){ return canonTrade(x.trade) === canonTrade(trade); });
@@ -1953,27 +1996,40 @@ function viewHome(){
 }
 
 /* ================= العملاء ================= */
-function clientKey(j){ return (j.clientName || 'من غير اسم').trim() + '|' + (j.phone || '').trim(); }
+function clientKey(j){ return clientKeyOf(j.clientName, j.phone); }
+function clientKeyOf(name, phone){ return String(name || 'من غير اسم').trim() + '|' + String(phone || '').trim(); }
+function clientsOf(){ return (DB && Array.isArray(DB.clients)) ? DB.clients : []; }
+/* العملاء = اللي ضفتهم بإيدك + اللي طالعين من المشاريع. مفيش عميل بيتكرر. */
 function clientList(){
   var map = {};
+  clientsOf().forEach(function(c){
+    var k = clientKeyOf(c.name, c.phone);
+    if(!map[k]) map[k] = {key:k, id:c.id || null, name:(c.name || 'من غير اسم'), phone:(c.phone || ''),
+      note:(c.note || ''), manual:true, jobs:[], price:0, paid:0};
+  });
   jobsOf().forEach(function(j){
     normJob(j);
     var k = clientKey(j);
-    if(!map[k]) map[k] = {name:(j.clientName||'من غير اسم'), phone:j.phone||'', jobs:[], price:null, paid:0};
+    if(!map[k]) map[k] = {key:k, id:null, name:(j.clientName || 'من غير اسم'), phone:(j.phone || ''),
+      note:'', manual:false, jobs:[], price:0, paid:0};
     map[k].jobs.push(j);
     map[k].price += num(j.price);
     map[k].paid += jobPaid(j);
   });
-  return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+  return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a, b){
     var da = b.price - b.paid, db = a.price - a.paid;
-    return da - db;
+    if(da !== db) return da - db;
+    return String(a.name).localeCompare(String(b.name));
   });
 }
+function clientByKey(key){ return clientList().filter(function(c){ return c.key === key; })[0] || null; }
+
 function viewClients(){
   var list = clientList();
-  var html = topbar('العملاء', list.length + ' عميل');
+  var html = topbar('العملاء', list.length ? (list.length + ' عميل') : 'مفيش عملاء لسه');
+  html += '<div class="card" style="padding:10px 12px"><button class="btn" style="width:100%" onclick="clientSheet()">' + ICON.plus + ' عميل جديد</button></div>';
   if(!list.length){
-    html += '<div class="empty">مفيش مشاريع لسه.<br>ابدأ مشروع جديد واكتب اسم العميل.</div>';
+    html += '<div class="empty">مفيش عملاء لسه.<br>ضيف عميل من الزرار اللي فوق، أو ابدأ مشروع جديد واكتب اسم العميل.</div>';
   }
   html += list.map(function(c){
     var due = Math.max(0, c.price - c.paid);
@@ -1983,21 +2039,71 @@ function viewClients(){
         '<div class="muted small">' + (c.phone ? '<span class="ltr">' + esc(c.phone) + '</span>' : 'من غير رقم') + ' · ' + jobCountTxt(c.jobs.length) + '</div></div>' +
         '<span class="pill ' + (due>0?'late':(c.price>0?'paid':'open')) + '">' +
           (due>0 ? 'عليه ' + money(due) : (c.price>0 ? 'مسدد' : 'من غير سعر')) + '</span></div>' +
+      (c.note ? '<div class="muted small" style="margin-top:6px">' + esc(c.note) + '</div>' : '') +
       '<div class="wrap" style="margin-top:10px">' +
         (c.phone ? '<a class="btn sm wa" style="text-decoration:none" href="tel:' + esc(c.phone) + '">' + ICON.phone + ' اتصال</a>' : '') +
         (c.phone ? '<a class="btn sm wa" style="text-decoration:none" href="' + waLink(c.phone, waTxt) + '" target="_blank">' + ICON.chat + ' واتساب</a>' : '') +
+        '<button class="btn sm sec" onclick="clientSheet(\'' + esc(c.key).replace(/'/g, "\\'") + '\')">' + ICON.pen + ' تعديل</button>' +
+        '<button class="btn sm ghost" onclick="delClient(\'' + esc(c.key).replace(/'/g, "\\'") + '\')">حذف</button>' +
       '</div>' +
-      '<div class="divider"></div>' +
-      c.jobs.map(function(j){
+      (c.jobs.length ? '<div class="divider"></div>' + c.jobs.map(function(j){
         return '<div class="measure" style="cursor:pointer" onclick="go(\'#/job/' + j.id + '\')">' +
           '<div style="flex:1"><div style="font-weight:700">' + esc(j.title || 'مشروع') + '</div>' +
             '<div class="muted small">' + jobStatusLabel(j) + ' · مدفوع ' + money(jobPaid(j)) + '</div></div>' +
           '<span class="chip">' + esc(j.trade || 'عام') + '</span></div>';
-      }).join('') +
+      }).join('') : '') +
     '</div>';
   }).join('');
   html += '<div style="height:20px"></div>';
   return html;
+}
+
+/* إضافة/تعديل عميل — بيحفظ في سجل العملاء، ولو العميل عنده مشاريع بيتحدّثوا معاه */
+function clientSheet(key){
+  var c = key ? clientByKey(key) : null;
+  stSheet(c ? 'تعديل عميل' : 'عميل جديد',
+    '<form novalidate onsubmit="return saveClient(event,' + (key ? ("'" + String(key).replace(/'/g, "\\'") + "'") : 'null') + ')">' +
+      '<label>اسم العميل</label><input name="name" value="' + esc(c ? c.name : '') + '" placeholder="مثال: أ. محمد">' +
+      '<label>التليفون</label><input name="phone" type="tel" inputmode="tel" value="' + esc(c ? c.phone : '') + '" placeholder="01xxxxxxxxx">' +
+      '<label>ملاحظة (اختياري)</label><input name="note" value="' + esc(c ? c.note : '') + '" placeholder="مثال: بيدفع بعد الاستلام">' +
+      '<button class="btn" type="submit">' + (c ? 'حفظ التعديل' : 'أضف العميل') + '</button>' +
+      (c && c.jobs.length ? '<div class="muted small" style="margin-top:8px">عنده ' + jobCountTxt(c.jobs.length) + ' — الاسم والتليفون هيتغيّروا فيهم كمان.</div>' : '') +
+    '</form>');
+}
+function saveClient(e, key){
+  e.preventDefault();
+  var f = e.target;
+  var name = (fval(f, 'name') || '').trim();
+  if(!name) return failForm(f, f.name, 'اكتب اسم العميل');
+  var phone = (fval(f, 'phone') || '').trim();
+  var note = (fval(f, 'note') || '').trim();
+  if(!Array.isArray(DB.clients)) DB.clients = [];
+  var old = key ? clientByKey(key) : null;
+  var rec = (old && old.id) ? DB.clients.filter(function(x){ return x.id === old.id; })[0] : null;
+  if(!rec){
+    rec = {id:uid(), name:name, phone:phone, note:note, createdAt:Date.now()};
+    DB.clients.push(rec);
+  } else {
+    rec.name = name; rec.phone = phone; rec.note = note;
+  }
+  if(old && old.jobs.length){
+    old.jobs.forEach(function(j){ j.clientName = name; j.phone = phone; });
+  }
+  saveNow(); closeSheet('clientsheet'); render();
+  toast(old ? 'العميل اتعدّل' : 'العميل اتضاف');
+  return false;
+}
+function delClient(key){
+  var c = clientByKey(key);
+  if(!c) return;
+  if(c.jobs.length){
+    toast('مش هينفع تشيل عميل عنده ' + jobCountTxt(c.jobs.length) + ' — المشاريع بتفضل باسمه');
+    return;
+  }
+  if(!confirm('تشيل العميل ' + c.name + '؟')) return;
+  DB.clients = clientsOf().filter(function(x){ return x.id !== c.id; });
+  saveNow(); closeSheet('clientsheet'); render();
+  toast('العميل اتشال');
 }
 
 /* ================= القياسات (قائمة) ================= */
@@ -2341,7 +2447,10 @@ function tabMeas(j){
 
   html += '<details id="manualroom" style="margin-top:12px"><summary class="muted small" style="cursor:pointer">اكتب مقاس المكان بإيدك</summary>' +
     '<form novalidate onsubmit="return addRoom(event,\'' + j.id + '\')" style="margin-top:8px">' +
-      '<label>اسم المكان</label><input name="name" required placeholder="مثال: الحمام">' +
+      '<label>نوع المكان</label><select name="place" onchange="roomPlacePick(this)">' +
+        PLACE_TYPES.map(function(pt){ return '<option value="' + pt[0] + '">' + pt[1] + '</option>'; }).join('') +
+      '</select>' +
+      '<label>اسم المكان</label><input name="name" placeholder="مثال: الحمام الرئيسي — الدور الأول">' +
       '<label>الطول (م)</label><input name="w" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="3.2">' +
       '<label>العرض (م)</label><input name="d" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="2.6">' +
       '<label>الارتفاع (م)</label><input name="h" type="number" inputmode="decimal" step="0.01" min="0" value="2.8">' +
@@ -2599,11 +2708,25 @@ function shareMeasurePhoto(jobId){
   }catch(e){ toast('مش قادر أبعت الصورة'); }
 }
 
+/* نوع المكان بييملا اسمه لوحده — المستخدم مش مضطر يكتب الاسم من الأول */
+function roomPlacePick(el){
+  var f = el && el.form;
+  if(!f) return;
+  var nm = f.name;
+  if(!nm) return;
+  var cur = (nm.value || '').trim();
+  var wasAuto = !cur || PLACE_TYPES.some(function(pt){ return pt[1] === cur; });
+  if(!wasAuto) return;
+  nm.value = (el.value === 'other') ? '' : placeName(el.value);
+  if(el.value === 'other'){ try{ nm.focus(); }catch(e){} }
+}
 function addRoom(e, id){
   e.preventDefault();
   var j=job(id); if(!j) return false;
   var f=e.target;
-  var name=(f.name.value||'').trim();
+  var place = fval(f, 'place') || 'other';
+  var name=(fval(f, 'name') || '').trim();
+  if(!name && place !== 'other') name = placeName(place);
   if(!name) return failForm(f, f.name, 'اكتب اسم المكان (مثال: الحمام)');
   var w=readNum(f.w), d=readNum(f.d);
   var ew = numMsg('الطول', w); if(ew) return failForm(f, f.w, ew);
@@ -2612,7 +2735,7 @@ function addRoom(e, id){
   var eh = numMsg('الارتفاع', h); if(eh) return failForm(f, f.h, eh);
   clearFormErrs(f);
   var pos = nextRoomPos(j, w, d);
-  var nr = {id:uid(), name:name, w:w, d:d, h:h, x:pos.x, y:pos.y};
+  var nr = {id:uid(), name:name, place:place, w:w, d:d, h:h, x:pos.x, y:pos.y};
   j.rooms.push(nr);
   ensureRoomOpenings(j);
   var fu = furnishNewRoom(j, nr);
@@ -2976,27 +3099,74 @@ function roomSwap(j, idA, idB){
   return true;
 }
 /* الباب والشباك بيتلزقوا في أقرب حيطة، ويتحركوا عليها */
+/* الباب والشباك على الحيطة دايماً — مش في نص الأوضة.
+   بنختار أقرب حيطة (حيطة المكان اللي النقطة جواه أولى)، وبنسجّل
+   الحيطة والمسافة من ركنتها على الرمز عشان يفضلوا في مكانهم بعد أي رص. */
+var WALL_SIDES = [['t', 'الحيطة اللي فوق'], ['b', 'الحيطة اللي تحت'], ['l', 'الحيطة الشمال'], ['r', 'الحيطة اليمين']];
+function wallSideName(side){ for(var i = 0; i < WALL_SIDES.length; i++) if(WALL_SIDES[i][0] === side) return WALL_SIDES[i][1]; return 'الحيطة'; }
+function openingLen(r, side){ return (side === 't' || side === 'b') ? num(r.w) : num(r.d); }
+function openingOff(r, side, x, y){
+  if(side === 't' || side === 'b') return r2(num(x) - num(r.x));
+  return r2(num(y) - num(r.y));
+}
+function openingPos(r, side, off){
+  var len = openingLen(r, side);
+  var o = Math.max(0.25, Math.min(Math.max(0.25, len - 0.25), num(off)));
+  if(side === 't') return {x: r2(num(r.x) + o), y: r2(num(r.y))};
+  if(side === 'b') return {x: r2(num(r.x) + o), y: r2(num(r.y) + num(r.d))};
+  if(side === 'l') return {x: r2(num(r.x)), y: r2(num(r.y) + o)};
+  return {x: r2(num(r.x) + num(r.w)), y: r2(num(r.y) + o)};
+}
+function openingWallFor(j, x, y){
+  var rooms = j.rooms || [];
+  if(!rooms.length) return null;
+  var home = roomOfPointIn(j, x, y);
+  var list = home ? [home].concat(rooms.filter(function(r){ return r.id !== home.id; })) : rooms;
+  var best = null, bd = Infinity;
+  list.forEach(function(r, idx){
+    var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d), m = 0.25;
+    var cx = Math.min(Math.max(num(x), x0 + m), Math.max(x0 + m, x1 - m));
+    var cy = Math.min(Math.max(num(y), y0 + m), Math.max(y0 + m, y1 - m));
+    var cands = [{side:'t', x:cx, y:y0}, {side:'b', x:cx, y:y1}, {side:'l', x:x0, y:cy}, {side:'r', x:x1, y:cy}];
+    cands.forEach(function(c){
+      var d = Math.hypot(c.x - num(x), c.y - num(y));
+      if(idx === 0) d *= 0.55;          /* المكان اللي النقطة جواه أولى بالباب */
+      if(d < bd){ bd = d; best = {room:r, side:c.side, x:c.x, y:c.y}; }
+    });
+  });
+  return best;
+}
 function snapOpeningToWall(j, s){
   var isDoor = !!DOOR_KINDS2[s.kind], isWin = !!WIN_KINDS2[s.kind];
   if(!isDoor && !isWin) return false;
-  var best = null, bd = 0.9;
-  (j.rooms || []).forEach(function(r){
-    var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
-    var m = 0.25;
-    var cands = [
-      {x:Math.min(Math.max(num(s.x), x0 + m), Math.max(x0 + m, x1 - m)), y:y0},
-      {x:Math.min(Math.max(num(s.x), x0 + m), Math.max(x0 + m, x1 - m)), y:y1},
-      {x:x0, y:Math.min(Math.max(num(s.y), y0 + m), Math.max(y0 + m, y1 - m))},
-      {x:x1, y:Math.min(Math.max(num(s.y), y0 + m), Math.max(y0 + m, y1 - m))}
-    ];
-    cands.forEach(function(c){
-      var d = Math.hypot(c.x - num(s.x), c.y - num(s.y));
-      if(d < bd){ bd = d; best = c; }
-    });
-  });
-  if(!best) return false;
-  s.x = r2(best.x); s.y = r2(best.y); s.r = 0;
+  var w = openingWallFor(j, num(s.x), num(s.y));
+  if(!w) return false;
+  s.x = r2(w.x); s.y = r2(w.y); s.r = 0;
+  s.wall = {room: w.room.id, side: w.side, off: openingOff(w.room, w.side, w.x, w.y)};
   return true;
+}
+function openingInfo(j, s){
+  if(!s || !s.wall) return null;
+  var r = (j.rooms || []).filter(function(x){ return x.id === s.wall.room; })[0];
+  if(!r) return null;
+  return {room:r, side:s.wall.side, off:num(s.wall.off), len:openingLen(r, s.wall.side)};
+}
+/* كتابة مكان الباب/الشباك بالمسافة من ركنة الحيطة */
+function setOpeningOffset(sid, val){
+  var j = job(PLAN.jobId); if(!j) return;
+  var s = (j.symbols || []).filter(function(x){ return x.id === sid; })[0];
+  if(!s) return;
+  if(!s.wall) snapOpeningToWall(j, s);
+  var info = openingInfo(j, s);
+  if(!info){ toast('مفيش حيطة جنبه — حرّكه على حيطة الأول'); return; }
+  var o = parseLen(val);
+  if(!o){ toast('اكتب مسافة بالمتر (مثال: 1.20)'); return; }
+  var p = openingPos(info.room, info.side, o);
+  s.x = p.x; s.y = p.y;
+  s.wall.off = r2(Math.max(0.25, Math.min(Math.max(0.25, info.len - 0.25), o)));
+  markRoomTouched(j, s.x, s.y);
+  saveNow(); closeSheet('symdel'); PLAN.hl = sid; redrawSymbols();
+  toast('مكان ' + symName(s.kind) + ' اتظبط على ' + wallSideName(info.side));
 }
 function layoutMsg(res){
   if(!res) return '';
@@ -3104,7 +3274,10 @@ function viewMeasure(id){
 
   html += '<div class="card"><h2>حفظ المكان</h2>' +
     '<form novalidate onsubmit="return addRoom(event,\'' + j.id + '\')">' +
-      '<label>اسم المكان</label><input name="name" required placeholder="مثال: الحمام">' +
+      '<label>نوع المكان</label><select name="place" onchange="roomPlacePick(this)">' +
+        PLACE_TYPES.map(function(pt){ return '<option value="' + pt[0] + '">' + pt[1] + '</option>'; }).join('') +
+      '</select>' +
+      '<label>اسم المكان</label><input name="name" placeholder="مثال: الحمام الرئيسي — الدور الأول">' +
       '<label>الطول (م)</label><input name="w" id="f_w" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="3.2">' +
       '<label>العرض (م)</label><input name="d" id="f_d" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="2.6">' +
       '<label>الارتفاع (م)</label><input name="h" type="number" inputmode="decimal" step="0.01" min="0" value="2.8">' +
@@ -3859,7 +4032,7 @@ function pmSave(){
 }
 
 /* ================= المخطط ================= */
-var PLAN = {swap:null, jobId:null, zoom:1, tx:0, ty:0, trade:'سباكة', pending:null, drag:null, ghost:null, sel:null, hl:null, lastPlace:null, lastPlaceT:0, locked:false, size:{w:'',h:''}, selRoom:null, step:0.05, undo:null, outWarned:0};
+var PLAN = {swap:null, jobId:null, zoom:1, tx:0, ty:0, vb:null, trade:'سباكة', pending:null, drag:null, ghost:null, sel:null, hl:null, lastPlace:null, lastPlaceT:0, locked:false, size:{w:'',h:''}, selRoom:null, step:0.05, undo:null, outWarned:0};
 
 /* ================= مساحة الأرض (اختياري) ================= */
 function landPts(j){
@@ -4048,18 +4221,23 @@ function viewPlan(id, tab){
       '<button class="st-back" onclick="go(\'#/job/' + id + '\')" aria-label="رجوع">' + ICON.back + '</button>' +
       '<div class="st-tt"><div class="st-name">' + esc(nm) + '</div><div class="st-sub">' + esc(sub) + '</div></div>' +
       '<button class="st-ic" onclick="stSitePhoto()" aria-label="صورة الموقع">' + ICON.cam + '<span>صورة الموقع</span></button>' +
-      '<button class="st-ic" onclick="stToolsSheet()" aria-label="إعدادات">' + ICON.gear + '<span>إعدادات</span></button>' +
+      '<button class="st-ic" onclick="stToolsSheet()" aria-label="إعدادات">' + ICON.gear + '</button>' +
     '</div>';
 
   if(ST.tab === 'meas'){
     html += '<div class="st-seg">' +
-      '<button class="' + (ST.mode === '2d' ? 'on' : '') + '" onclick="stMode(\'2d\')">' + ICON.plan + ' مخطط 2D</button>' +
       '<button class="' + (ST.mode === 'photo' ? 'on' : '') + '" onclick="stMode(\'photo\')">' + ICON.cam + ' صورة الموقع</button>' +
+      '<button class="' + (ST.mode === '2d' ? 'on' : '') + '" onclick="stMode(\'2d\')">' + ICON.plan + ' مخطط 2D</button>' +
     '</div>';
-    html += (ST.mode === 'photo') ? stSiteBody(j) : stCanvas(j);
+    if(ST.mode === 'photo'){
+      html += stSiteBody(j);
+    } else {
+      html += stCanvas(j);
+      html += stNumsBar(j);
+    }
     html += '<div class="st-actions">' +
-      '<button class="btn" onclick="stSaveNext()">' + ICON.check + ' حفظ ومتابعة</button>' +
       '<button class="btn st-orange" onclick="stDims()">' + ICON.pen + ' تعديل الأبعاد</button>' +
+      '<button class="btn" onclick="stSaveNext()">' + ICON.save + ' حفظ ومتابعة</button>' +
     '</div>';
   }
 
@@ -4076,8 +4254,54 @@ function viewPlan(id, tab){
   else html += '<div style="height:16px"></div>';
 
   html += '</div>';
-  afterRender = function(){ if(ST.tab === 'meas' && ST.mode === '2d' && rooms.length){ bindPlan(); applyTransform(); stBindTap(); } };
+  afterRender = function(){
+    if(ST.tab === 'meas' && ST.mode === '2d' && rooms.length){
+      stFitView(); bindPlan(); applyTransform(); stBindTap(); stBindZoom();
+    }
+  };
   return html;
+}
+
+/* الأرقام في كبسولة صغيرة تحت المخطط — مش شريط بعرض الشاشة */
+function stNumsBar(j){
+  var rooms = j.rooms || [];
+  var per = rooms.reduce(function(s, r){ return s + roomPerimeter(r); }, 0);
+  var pts = (j.symbols || []).length;
+  return '<div class="st-nums">' +
+    '<span><i>المساحة:</i> ' + m2(roomsArea(j)) + ' م²</span>' +
+    '<span class="sep">|</span>' +
+    '<span><i>محيط:</i> ' + m2(per) + ' م</span>' +
+    '<span class="sep">|</span>' +
+    '<span>' + stSymbolsCountTxt(pts) + '</span>' +
+  '</div>';
+}
+
+/* نسبة الأوضة من الكادر ~٥٥٪ — بيتحسب من مقاس الكادر نفسه عشان الكادر مش مربع */
+/* حدود الأوض نفسها — من غير الصندوق الاحتياطي اللي في planBounds */
+function stRoomBounds(j){
+  var rooms = j.rooms || [];
+  if(!rooms.length) return planBounds(j);
+  var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  rooms.forEach(function(r){
+    x0 = Math.min(x0, num(r.x)); y0 = Math.min(y0, num(r.y));
+    x1 = Math.max(x1, num(r.x) + num(r.w)); y1 = Math.max(y1, num(r.y) + num(r.d));
+  });
+  return {x: x0, y: y0, w: Math.max(0.6, x1 - x0), h: Math.max(0.6, y1 - y0)};
+}
+function stFitView(){
+  var j = job(PLAN.jobId); if(!j) return;
+  var svg = document.getElementById('plansvg'), wrap = document.getElementById('planwrap');
+  if(!svg || !wrap) return;
+  var b = stRoomBounds(j);
+  var cw = wrap.clientWidth || 370, ch = wrap.clientHeight || 500;
+  var W = Math.max(b.w, 0.6) / 0.55;
+  var H = W * (ch / cw);
+  var needH = b.h + 1.35;
+  if(H < needH){ H = needH; W = H * (cw / ch); }
+  var cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  var vb = {x: cx - W / 2, y: cy - H / 2, w: W, h: H};
+  PLAN.vb = vb;
+  svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
 }
 
 function stCanvas(j){
@@ -4089,16 +4313,11 @@ function stCanvas(j){
       '<button class="btn" style="margin-top:4px" onclick="openManualRooms(\'' + j.id + '\')">' + ICON.plus + ' إضافة أول مكان</button>' +
     '</div></div>';
   }
-  var b0 = planBounds(j), pad = 0.8, padR = 1.15;   /* يمين أوسع عشان شريط الأدوات العايم */
-  var b = {x: b0.x - pad, y: b0.y - pad, w: b0.w + pad + padR, h: b0.h + pad * 2};
-  var per = rooms.reduce(function(s, r){ return s + roomPerimeter(r); }, 0);
-  var pts = (j.symbols || []).length;
+  var b0 = planBounds(j);
+  var b = {x: b0.x, y: b0.y, w: b0.w, h: b0.h};
   return '<div class="st-canvas">' +
     '<div id="planwrap" style="width:100%;height:100%">' +
       '<svg class="plansvg" id="plansvg" viewBox="' + b.x + ' ' + b.y + ' ' + b.w + ' ' + b.h + '" preserveAspectRatio="xMidYMid meet">' +
-        '<defs><pattern id="stgrid" width="0.5" height="0.5" patternUnits="userSpaceOnUse">' +
-          '<path d="M0.5 0H0V0.5" fill="none" stroke="#e7e2d7" stroke-width="0.012"/></pattern></defs>' +
-        '<rect x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '" fill="url(#stgrid)"/>' +
         '<g id="planroot">' + planLandSvg(j) +
           '<g id="roomslayer">' + stRoomsSvg(j) + '</g>' +
           '<g class="symlayer">' + stSymbolsSvg(j) + '</g>' +
@@ -4106,16 +4325,12 @@ function stCanvas(j){
         '</g>' +
       '</svg>' +
     '</div>' +
+    '<div class="st-zoom" id="stzoom"></div>' +
     '<div class="st-tools">' +
       '<button onclick="stAddSheet()">' + ICON.plus + '<span>إضافة حاتط / نقطة</span></button>' +
       '<button onclick="stDims()">' + ICON.pen + '<span>تعديل مقاس</span></button>' +
       '<button class="' + (ST.tapeOn ? 'on' : '') + '" onclick="stTape()">' + ICON.ruler + '<span>شريط قياس</span></button>' +
       '<button class="' + (ST.move ? 'on' : '') + '" onclick="stMove()">' + ST_MOVE_ICON + '<span>تحريك</span></button>' +
-    '</div>' +
-    '<div class="st-nums">' +
-      '<span><i>المساحة:</i> ' + m2(roomsArea(j)) + ' م²</span>' +
-      '<span><i>المحيط:</i> ' + m2(per) + ' م</span>' +
-      '<span>' + stSymbolsCountTxt(pts) + '</span>' +
     '</div>' +
   '</div>';
 }
@@ -4457,7 +4672,7 @@ function stSheet(title, inner){
   var d = document.createElement('div');
   d.id = 'stsheet';
   d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:80;display:flex;align-items:flex-end';
-  d.innerHTML = '<div style="background:#fff;width:100%;max-width:560px;margin:0 auto;border-radius:18px 18px 0 0;padding:16px;max-height:85vh;overflow:auto">' +
+  d.innerHTML = '<div style="background:#fff;width:100%;max-width:560px;margin:0 auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom, 0px));max-height:85vh;overflow:auto">' +
     '<div class="row"><h2 style="margin:0;font-size:18px">' + title + '</h2>' +
       '<button class="iconbtn" style="background:#eee;color:#333" onclick="stSheetClose()" aria-label="قفل">' + ICON.close + '</button></div>' +
     '<div style="margin-top:12px">' + inner + '</div></div>';
@@ -4491,6 +4706,7 @@ function stToolsSheet(){
   var id = j.id;
   stSheet('إعدادات المخطط',
     '<div class="morelist">' +
+      '<a href="#" onclick="stSheetClose();openLayouts(\'st\');return false"><span class="ic">' + ICON.plan + '</span><span>تخطيطات جاهزة<small>نوع المكان والمقاس، والقطع بتتحط لوحدها</small></span></a>' +
       '<a href="#" onclick="stSheetClose();planZoom(1.25);return false"><span class="ic">' + ICON.search + '</span><span>تكبير<small>قرّب على المخطط</small></span></a>' +
       '<a href="#" onclick="stSheetClose();planZoom(0.8);return false"><span class="ic">' + ICON.search + '</span><span>تصغير<small>بعّد عن المخطط</small></span></a>' +
       '<a href="#" onclick="stSheetClose();planFit();return false"><span class="ic">' + ICON.plan + '</span><span>ملاءمة الشاشة<small>المخطط كله في النص</small></span></a>' +
@@ -4710,8 +4926,8 @@ function v3dAct(act){
     if(V3D_WALK){
       if(k === 'l') V3D.orbitStep(0.16, 0);
       else if(k === 'r') V3D.orbitStep(-0.16, 0);
-      else if(k === 'u') V3D.walkStep('f');
-      else if(k === 'd') V3D.walkStep('b');
+      else if(k === 'u') v3dWalk('f');
+      else if(k === 'd') v3dWalk('b');
       return;
     }
     if(k === 'l') V3D.orbitStep(0.12, 0);
@@ -4725,6 +4941,21 @@ function v3dAct(act){
   if(p[0] === 'move'){ if(V3D.nudgeSel){ V3D.nudgeSel(k === '-' ? -1 : 1); save3D(); } return; }
   if(p[0] === 'rot'){ if(V3D.rotateSelBy){ V3D.rotateSelBy(k === '-' ? -1 : 1); save3D(); } return; }
   if(p[0] === 'del'){ del3D(); return; }
+}
+/* خطوة في الـ3D + إشارة واضحة لو الحيطة سدّت */
+function v3dWalk(dir){
+  if(!V3D || !V3D.walkStep) return 'off';
+  var r = V3D.walkStep(dir);
+  if(r === 'wall') v3dWallCue();
+  return r;
+}
+function v3dWallCue(){
+  var host = document.getElementById('v3dhost');
+  if(host){
+    host.classList.add('wallhit');
+    setTimeout(function(){ try{ host.classList.remove('wallhit'); }catch(e){} }, 600);
+  }
+  toast('واقف عند الحيطة — لِف يمين أو شمال، أو ارجع خطوة');
 }
 function bindHold(root){
   var btns = root.querySelectorAll('[data-act]');
@@ -4759,8 +4990,8 @@ function render3DBar(){
       '<div class="v3dcap">' + cap + '</div></div>';
   }
   if(V3D_WALK){
-    b.innerHTML = cell('قدّم', 'خطوة لقدام', "V3D.walkStep('f')", true) +
-      cell('ورا', 'خطوة لورا', "V3D.walkStep('b')") +
+    b.innerHTML = cell('قدّم', 'خطوة لقدام', "v3dWalk('f')", true) +
+      cell('ورا', 'خطوة لورا', "v3dWalk('b')") +
       cell('خروج', 'ترجع للكاميرا الحرة', 'toggle3DWalk()');
   } else {
     var add = v3dItemsFor(curTrade()).length ? cell('+ قطعة', 'تحط قطعة في الأوضة', 'open3DAdd()') : '';
@@ -4810,42 +5041,148 @@ function add3D(kind){
   if(s){ saveNow(); toast('اتضافت — اسحبها على الأرض'); }
 }
 
-/* ================= تخطيطات جاهزة ================= */
+/* ================= تخطيطات جاهزة =================
+   كل تخطيط بيخص مهنة وبيخص نوع مكان. المستخدم بيختار نوع المكان الأول،
+   وبعدين المقاس، فبيوصل لتخطيط واحد بس بدل قايمة طويلة. */
+var PLACE_TYPES = [
+  ['bath', 'حمام'], ['kitchen', 'مطبخ'], ['room', 'أوضة'],
+  ['hall', 'صالة'], ['flat', 'شقة كاملة'], ['other', 'غير ذلك']
+];
+function placeName(k){ for(var i = 0; i < PLACE_TYPES.length; i++) if(PLACE_TYPES[i][0] === k) return PLACE_TYPES[i][1]; return 'مكان'; }
+
 var LAYOUTS = [
-  {id:'bath-s', trade:'سباكة', name:'حمام صغير', w:2.0, d:1.6, items:[
+  /* ===== سباكة ===== */
+  {id:'bath-s', trade:'سباكة', place:'bath', name:'حمام صغير', w:2.0, d:1.6, items:[
     {k:'sink',x:0,y:0.45},{k:'toilet',x:0,y:1.15},{k:'shower',x:1.5,y:0.85}]},
-  {id:'bath-m', trade:'سباكة', name:'حمام متوسط', w:2.4, d:2.0, items:[
+  {id:'bath-m', trade:'سباكة', place:'bath', name:'حمام متوسط', w:2.4, d:2.0, items:[
     {k:'sink',x:0,y:0.5},{k:'toilet',x:0,y:1.4},{k:'shower',x:1.9,y:1.5},{k:'washer',x:1.9,y:0.45}]},
-  {id:'bath-l', trade:'سباكة', name:'حمام كامل', w:3.0, d:2.4, items:[
+  {id:'bath-l', trade:'سباكة', place:'bath', name:'حمام كامل', w:3.0, d:2.4, items:[
     {k:'toilet',x:0,y:0.55},{k:'sink',x:0,y:1.35},{k:'shower',x:0.55,y:1.95},
     {k:'bathtub',x:1.95,y:2.02},{k:'washer',x:2.45,y:0.55},{k:'heater',x:3.0,y:0.55}]},
-  {id:'bath-nb', trade:'سباكة', name:'حمام من غير بانيو', w:2.4, d:2.4, items:[
+  {id:'bath-nb', trade:'سباكة', place:'bath', name:'حمام من غير بانيو', w:2.4, d:2.4, items:[
     {k:'sink',x:0,y:0.6},{k:'toilet',x:0,y:1.5},{k:'shower',x:1.85,y:1.9},
-    {k:'washer',x:1.85,y:0.5},{k:'heater',x:2.4,y:0.6}]}
+    {k:'washer',x:1.85,y:0.5},{k:'heater',x:2.4,y:0.6}]},
+  {id:'kit-s', trade:'سباكة', place:'kitchen', name:'مطبخ صغير', w:2.4, d:2.0, items:[
+    {k:'ksink',x:0.6,y:0},{k:'washer',x:2.4,y:0.55},{k:'heater',x:2.4,y:1.45}]},
+  {id:'kit-m', trade:'سباكة', place:'kitchen', name:'مطبخ متوسط', w:3.0, d:2.4, items:[
+    {k:'ksink',x:0.9,y:0},{k:'washer',x:2.4,y:0},{k:'heater',x:3.0,y:1.2},{k:'drain',x:2.1,y:2.4}]},
+
+  /* ===== كهرباء ===== */
+  {id:'el-room-s', trade:'كهرباء', place:'room', name:'أوضة ٣×٣٫٥', w:3.0, d:3.5, items:[
+    {k:'light',x:1.5,y:1.75},{k:'switch',x:0,y:0.35},{k:'socket',x:0,y:1.6},{k:'socket',x:3.0,y:1.6},{k:'walllight',x:1.5,y:3.5}]},
+  {id:'el-room-m', trade:'كهرباء', place:'room', name:'أوضة ٣٫٥×٤', w:3.5, d:4.0, items:[
+    {k:'light',x:1.1,y:1.2},{k:'light',x:2.4,y:2.8},{k:'switch',x:0,y:0.35},{k:'socket',x:0,y:2.0},
+    {k:'socket',x:3.5,y:2.0},{k:'socket',x:3.5,y:3.4},{k:'walllight',x:1.75,y:4.0}]},
+  {id:'el-hall-m', trade:'كهرباء', place:'hall', name:'صالة ٤×٥', w:4.0, d:5.0, items:[
+    {k:'light',x:1.2,y:1.4},{k:'light',x:2.8,y:1.4},{k:'light',x:2.0,y:3.6},{k:'switch',x:0,y:0.4},
+    {k:'socket',x:0,y:2.4},{k:'socket',x:4.0,y:2.4},{k:'socket',x:4.0,y:4.2},{k:'panel',x:4.0,y:0.9}]},
+  {id:'el-kit-s', trade:'كهرباء', place:'kitchen', name:'مطبخ ٢٫٤×٢', w:2.4, d:2.0, items:[
+    {k:'light',x:1.2,y:1.0},{k:'switch',x:0,y:0.35},{k:'socket',x:2.4,y:0.6},{k:'socket',x:2.4,y:1.4}]},
+
+  /* ===== نجارة ===== */
+  {id:'cr-room-m', trade:'نجارة', place:'room', name:'أوضة نوم ٣٫٥×٤', w:3.5, d:4.0, items:[
+    {k:'bed2',x:1.1,y:2.6},{k:'nightstand',x:0,y:3.5},{k:'wardrobe',x:2.6,y:0},{k:'dresser',x:0,y:0.9},{k:'tv',x:1.75,y:0}]},
+  {id:'cr-room-k', trade:'نجارة', place:'room', name:'أوضة أطفال ٣×٣', w:3.0, d:3.0, items:[
+    {k:'bedkid',x:0.9,y:2.1},{k:'wardrobe',x:2.4,y:0},{k:'desk',x:0,y:0.4},{k:'officechair',x:1.1,y:1.0},{k:'shelves',x:2.6,y:2.4}]},
+  {id:'cr-hall-m', trade:'نجارة', place:'hall', name:'صالة ٤×٥', w:4.0, d:5.0, items:[
+    {k:'sofa',x:1.4,y:0.6},{k:'antrie',x:0,y:2.0},{k:'table',x:2.0,y:2.4},{k:'tv',x:2.0,y:4.9},{k:'corner',x:3.2,y:3.6}]},
+  {id:'cr-kit-m', trade:'نجارة', place:'kitchen', name:'مطبخ ٣×٢٫٤', w:3.0, d:2.4, items:[
+    {k:'kitchenlow',x:0.5,y:0},{k:'kitchenlow',x:1.5,y:0},{k:'kitchenlow',x:2.5,y:0},
+    {k:'kitchenhigh',x:0.5,y:0},{k:'kitchenhigh',x:1.5,y:0},{k:'stove',x:2.4,y:1.8},{k:'fridge',x:0.35,y:1.9}]},
+
+  /* ===== سيراميك ===== */
+  {id:'ce-bath-m', trade:'سيراميك', place:'bath', name:'حمام ٢٫٤×٢', w:2.4, d:2.0, items:[
+    {k:'tilefloor',x:1.2,y:1.0},{k:'tilewall',x:1.2,y:0},{k:'tilewall',x:0,y:1.0},{k:'skirting',x:1.2,y:2.0}]},
+  {id:'ce-kit-m', trade:'سيراميك', place:'kitchen', name:'مطبخ ٣×٢٫٤', w:3.0, d:2.4, items:[
+    {k:'tilefloor',x:1.5,y:1.2},{k:'tilewall',x:1.5,y:0},{k:'tilewall',x:0,y:1.2},{k:'skirting',x:1.5,y:2.4}]},
+
+  /* ===== تكييف ===== */
+  {id:'ac-room-m', trade:'تكييف', place:'room', name:'أوضة ٣٫٥×٤', w:3.5, d:4.0, items:[
+    {k:'acin',x:1.75,y:0},{k:'acout',x:3.5,y:1.2},{k:'vent',x:0,y:2.4}]},
+  {id:'ac-hall-m', trade:'تكييف', place:'hall', name:'صالة ٤×٥', w:4.0, d:5.0, items:[
+    {k:'acin',x:1.2,y:0},{k:'acin',x:2.8,y:0},{k:'acout',x:4.0,y:2.4},{k:'vent',x:0,y:3.2}]},
+
+  /* ===== محارة وجبس ونقاشة ===== */
+  {id:'pa-room-m', trade:'محارة وجبس ونقاشة', place:'room', name:'أوضة ٣٫٥×٤', w:3.5, d:4.0, items:[
+    {k:'scaffold',x:1.75,y:1.2},{k:'ladder',x:0.4,y:3.2},{k:'fillerbucket',x:2.9,y:3.4},{k:'trowel',x:1.4,y:2.6}]},
+  {id:'pa-hall-m', trade:'محارة وجبس ونقاشة', place:'hall', name:'صالة ٤×٥', w:4.0, d:5.0, items:[
+    {k:'scaffold',x:1.2,y:1.4},{k:'scaffold',x:2.8,y:3.4},{k:'ladder',x:0.4,y:4.2},
+    {k:'fillerbucket',x:3.4,y:1.0},{k:'roller',x:2.0,y:2.4}]},
+  {id:'pa-flat-m', trade:'محارة وجبس ونقاشة', place:'flat', name:'شقة ٨×١٠', w:8.0, d:10.0, items:[
+    {k:'scaffold',x:2.0,y:2.0},{k:'scaffold',x:6.0,y:2.0},{k:'scaffold',x:2.0,y:7.5},{k:'scaffold',x:6.0,y:7.5},
+    {k:'ladder',x:0.5,y:5.0},{k:'fillerbucket',x:4.0,y:5.0},{k:'trowel',x:4.6,y:5.4}]},
+
+  /* ===== مقاولات ===== */
+  {id:'co-room-m', trade:'مقاولات', place:'room', name:'أوضة ٣٫٥×٤', w:3.5, d:4.0, items:[
+    {k:'column',x:0.4,y:0.4},{k:'beam',x:1.75,y:2.0},{k:'dooropen',x:1.75,y:4.0},{k:'windowopen',x:3.5,y:2.0}]},
+  {id:'co-flat-m', trade:'مقاولات', place:'flat', name:'شقة ٨×١٠', w:8.0, d:10.0, items:[
+    {k:'column',x:0.4,y:0.4},{k:'column',x:7.6,y:0.4},{k:'column',x:0.4,y:9.6},{k:'column',x:7.6,y:9.6},
+    {k:'beam',x:4.0,y:5.0},{k:'dooropen',x:4.0,y:10.0},{k:'windowopen',x:8.0,y:5.0}]},
+
+  /* ===== صيانة ===== */
+  {id:'ma-bath-m', trade:'صيانة', place:'bath', name:'حمام ٢٫٤×٢', w:2.4, d:2.0, items:[
+    {k:'toolbox',x:0.6,y:1.6},{k:'silicon',x:1.6,y:0.3},{k:'wrench',x:2.0,y:1.6}]},
+  {id:'ma-kit-m', trade:'صيانة', place:'kitchen', name:'مطبخ ٣×٢٫٤', w:3.0, d:2.4, items:[
+    {k:'toolbox',x:0.8,y:2.0},{k:'silicon',x:2.0,y:0.3},{k:'wrench',x:2.6,y:2.0}]}
 ];
 var FIX_KINDS = {toilet:1, sink:1, shower:1, bathtub:1, washer:1, heater:1, ksink:1, stove:1, fridge:1};
 
 function layoutsFor(trade){
   if(!trade) return LAYOUTS;
-  return LAYOUTS.filter(function(L){ return canonTrade(L.trade) === trade; });
+  return LAYOUTS.filter(function(L){ return canonTrade(L.trade) === canonTrade(trade); });
 }
-function open3DLayouts(){
-  var old = document.getElementById('v3dlay'); if(old) old.remove();
-  var d = document.createElement('div');
-  d.id = 'v3dlay';
-  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:80;display:flex;align-items:flex-end';
-  d.innerHTML = '<div style="background:#fff;width:100%;max-width:560px;margin:0 auto;border-radius:18px 18px 0 0;padding:16px;max-height:80vh;overflow:auto">' +
-    '<div class="row"><h2 style="margin:0;font-size:18px">تخطيطات جاهزة</h2>' +
-    '<button class="iconbtn" style="background:#eee;color:#333" onclick="closeSheet(\'v3dlay\')" aria-label="قفل">' + ICON.close + '</button></div>' +
-    '<div class="muted small" style="margin:6px 0 10px">دوسة واحدة بتحط القطع بمقاساتها الحقيقية جوه المكان اللي في المخطط. بعدها عدّل أي قطعة براحتك.</div>' +
-    layoutsFor(curTrade()).map(function(L){
+function layoutPlaces(trade){
+  var seen = {}, out = [];
+  layoutsFor(trade).forEach(function(L){
+    if(!seen[L.place]){ seen[L.place] = 1; out.push(L.place); }
+  });
+  return out;
+}
+function layoutsOfPlace(trade, place){
+  return layoutsFor(trade).filter(function(L){ return L.place === place; });
+}
+/* هل المهنة دي عندها تخطيطات أصلاً؟ (بتتسأل قبل ما نفتح الشيت) */
+function hasLayouts(trade){ return layoutsFor(trade).length > 0; }
+
+var LAY_PICK = {place:null, from:'3d'};
+function openLayouts(from){
+  LAY_PICK.from = from || '3d';
+  LAY_PICK.place = null;
+  var tr = curTrade();
+  if(!hasLayouts(tr)){
+    stSheet('تخطيطات جاهزة',
+      '<div class="empty" style="padding:26px 10px">' +
+        '<div style="font-weight:800;font-size:15px;color:#173c37">مفيش تخطيطات لمهنة «' + esc(tr || 'عام') + '»</div>' +
+        '<div class="muted small" style="margin-top:6px">التخطيطات الجاهزة متوفرة لسباكة وكهرباء ونجارة وسيراميك وتكييف ومحارة ونقاشة ومقاولات وصيانة. تقدر تحط الرموز بإيدك من شريط الرموز، أو تختار مهنة تانية من الإعدادات.</div>' +
+      '</div>');
+    return;
+  }
+  layoutsSheetPlaces(tr);
+}
+function layoutsSheetPlaces(tr){
+  tr = tr || curTrade();
+  var pls = layoutPlaces(tr);
+  stSheet('تخطيطات جاهزة — ' + esc(tr),
+    '<div class="muted small" style="margin-bottom:10px">اختار نوع المكان الأول، وبعدين المقاس اللي قريب من اللي عندك. التخطيط بيحط القطع بمقاساتها الحقيقية جوه المكان.</div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+      pls.map(function(k){
+        var n = layoutsOfPlace(tr, k).length;
+        return '<button class="lay-btn" onclick="layoutsSheetSizes(\'' + k + '\')" style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:6px">' +
+          '<b>' + placeName(k) + '</b><span style="margin:0">' + n + ' مقاس</span></button>';
+      }).join('') +
+    '</div>');
+}
+function layoutsSheetSizes(place){
+  var tr = curTrade();
+  var list = layoutsOfPlace(tr, place);
+  stSheet(placeName(place) + ' — المقاسات',
+    '<button class="btn ghost sm" style="margin-bottom:10px" onclick="layoutsSheetPlaces()">‹ كل الأنواع</button>' +
+    list.map(function(L){
       return '<button class="lay-btn" onclick="applyLayout(\'' + L.id + '\')">' +
         '<b>' + esc(L.name) + '</b>' +
-        '<span>' + L.w.toFixed(1) + ' × ' + L.d.toFixed(1) + ' م · ' + L.items.length + ' قطع</span>' +
+        '<span>' + m2(L.w) + ' × ' + m2(L.d) + ' م · ' + L.items.length + ' قطع</span>' +
       '</button>';
-    }).join('') +
-  '</div>';
-  document.body.appendChild(d);
+    }).join(''));
 }
 
 function nearestSideOf(r, x, y){
@@ -4863,20 +5200,39 @@ function snapToWall(r, kind, x, y){
   if(s===2) return {x:x0, y:Math.min(Math.max(y,y0+0.25),y1-0.25)};
   return {x:x1, y:Math.min(Math.max(y,y0+0.25),y1-0.25)};
 }
+function open3DLayouts(){ openLayouts('3d'); }   /* الاسم القديم — بيستدعي الجديد */
 function applyLayout(lid){
   closeSheet('v3dlay');
-  var j = V3D_JOB, L = null;
+  stSheetClose();
+  var L = null;
   (LAYOUTS || []).forEach(function(x){ if(x.id === lid) L = x; });
+  var from = LAY_PICK.from;
+  var j = (from === 'st') ? job(ST.jobId) : V3D_JOB;
   if(!j || !L) return;
-  var room = (j.rooms || [])[0];
+  var room = null;
+  if(from === 'st' && PLAN.selRoom){
+    room = (j.rooms || []).filter(function(r){ return r.id === PLAN.selRoom; })[0] || null;
+  }
+  room = room || (j.rooms || [])[0];
   if(!room){ toast('ضيف مكان في المخطط الأول'); return; }
-  applyLayoutIn(room, L);
-  toast('التخطيط اتظبط — دوس على أي قطعة تعدّلها');
+  /* التخطيط بيجيب مقاسه معاه: المكان بياخد مقاس التخطيط وبعدين القطع بتتحط */
+  room.w = L.w; room.d = L.d;
+  if(!num(room.h)) room.h = 2.8;
+  applyLayoutIn(room, L, j);
+  if(from === 'st'){
+    layoutApartment(j);
+    saveNow();
+    PLAN.zoom = 1; PLAN.tx = 0; PLAN.ty = 0;
+    render();
+    toast('التخطيط اتحط في «' + (room.name || 'المكان') + '» — ' + L.items.length + ' قطعة');
+  } else {
+    toast('التخطيط اتظبط — دوس على أي قطعة تعدّلها');
+  }
 }
 
 /* تخطيط جاهز في مكان واحد بس — مش بيمسح قطع الأماكن التانية */
-function applyLayoutIn(room, L){
-  var j = V3D_JOB;
+function applyLayoutIn(room, L, jobRef){
+  var j = jobRef || V3D_JOB;
   if(!j || !room || !L) return 0;
   ensureRoomOpenings(j);
   var x0=num(room.x), y0=num(room.y), x1=x0+num(room.w), y1=y0+num(room.d);
@@ -5567,7 +5923,13 @@ function planLabelsSvg(j){
 }
 function paletteSvg(trade){
   var groups = groupsFor(trade);
-  if(!groups.length) return '<div class="muted small">مفيش رموز للمهنة دي.</div>';
+  var mine = groups.filter(function(g){ return g !== 'أدوات المخطط'; });
+  if(!mine.length){
+    return '<div class="empty" style="padding:24px 8px">' +
+      '<div style="font-weight:800;font-size:14.5px;color:#173c37">مفيش رموز لمهنة «' + esc(trade || 'عام') + '»</div>' +
+      '<div class="muted small" style="margin-top:6px">كل مهنة ليها رموزها. تقدر تحط باب وشباك من تاب «تركيبات»، أو تغيّر المهنة من الإعدادات.</div>' +
+    '</div>';
+  }
   if(PLAN.group && groups.indexOf(PLAN.group) < 0) PLAN.group = null;
   if(!PLAN.group){
     /* الافتراضي: أول مجموعة فيها رمز من المهنة نفسها، مش من العام */
@@ -5838,6 +6200,8 @@ function onPlanMove(ev){
     if(s){
       var cp = fitPoint(j, p.x, p.y, s.kind, s.r, s);
       s.x = cp.x; s.y = cp.y; s.k = cp.k;
+      /* الباب والشباك بيلزقوا في الحيطة وهما بيتسحبوا، مش بعد ما تسيب بس */
+      if(DOOR_KINDS2[s.kind] || WIN_KINDS2[s.kind]) snapOpeningToWall(j, s);
       redrawSymbols();
     }
   }
@@ -5888,17 +6252,98 @@ function applyTransform(){
   var root = document.getElementById('planroot');
   if(root) root.setAttribute('transform', 'translate(' + PLAN.tx + ',' + PLAN.ty + ') scale(' + PLAN.zoom + ')');
 }
-function planZoom(f){
-  PLAN.zoom = Math.max(0.4, Math.min(4, PLAN.zoom * f));
+/* ===== الزووم =====
+   البينش بيتثبت على نص الشاشة، والتكبير/التصغير من الشيت على نفس المركز.
+   الشريط العايم بيختفي وقت الزووم، وفيه مؤشر مقياس صغير فوق. */
+var PLAN_ZMIN = 0.5, PLAN_ZMAX = 3;
+function stViewCenter(){
+  var vb = PLAN.vb;
+  if(!vb){
+    var svg = document.getElementById('plansvg');
+    if(svg && svg.viewBox && svg.viewBox.baseVal) vb = svg.viewBox.baseVal;
+  }
+  if(!vb) return {x:0, y:0};
+  return {x: vb.x + vb.w / 2, y: vb.y + vb.h / 2};
+}
+function planZoomAt(z2, cx, cy){
+  var z = PLAN.zoom || 1;
+  z2 = Math.max(PLAN_ZMIN, Math.min(PLAN_ZMAX, z2));
+  if(Math.abs(z2 - z) < 0.0005) return;
+  var wx = (cx - PLAN.tx) / z, wy = (cy - PLAN.ty) / z;
+  PLAN.zoom = z2;
+  PLAN.tx = cx - wx * z2;
+  PLAN.ty = cy - wy * z2;
   applyTransform();
+}
+function stZoomBadge(){
+  var el = document.getElementById('stzoom');
+  var wrap = document.getElementById('planwrap');
+  var cv = wrap ? wrap.parentNode : null;
+  if(el){
+    var z = Math.round((PLAN.zoom || 1) * 100) / 100;
+    el.textContent = '×' + (z % 1 === 0 ? z.toFixed(0) : z.toFixed(1));
+    el.classList.add('on');
+  }
+  if(cv) cv.classList.add('zooming');
+  clearTimeout(stZoomBadge._t);
+  stZoomBadge._t = setTimeout(function(){
+    var e2 = document.getElementById('stzoom'); if(e2) e2.classList.remove('on');
+    var w2 = document.getElementById('planwrap'); if(w2 && w2.parentNode) w2.parentNode.classList.remove('zooming');
+  }, 950);
+}
+function planZoom(f){
+  var c = stViewCenter();
+  planZoomAt((PLAN.zoom || 1) * f, c.x, c.y);
+  stZoomBadge();
 }
 function planFit(){
   PLAN.zoom = 1; PLAN.tx = 0; PLAN.ty = 0;
-  var j = job(PLAN.jobId);
-  var b = planBounds(j);
   var svg = document.getElementById('plansvg');
-  if(svg) svg.setAttribute('viewBox', b.x + ' ' + b.y + ' ' + b.w + ' ' + b.h);
+  if(PLAN.station && svg){
+    stFitView();
+  } else {
+    var j = job(PLAN.jobId);
+    var b = planBounds(j);
+    if(svg) svg.setAttribute('viewBox', b.x + ' ' + b.y + ' ' + b.w + ' ' + b.h);
+  }
   applyTransform();
+}
+/* إصبعين = زووم على نص الشاشة. إصبع واحد = سحب عادي زي ما هو. */
+function stBindZoom(){
+  var wrap = document.getElementById('planwrap');
+  if(!wrap) return;
+  var pts = {}, base = null;
+  function keys(){ return Object.keys(pts); }
+  wrap.addEventListener('pointerdown', function(ev){
+    if(ev.pointerType === 'mouse') return;
+    pts[ev.pointerId] = {x: ev.clientX, y: ev.clientY};
+    if(keys().length === 2){
+      PLAN.drag = null;
+      var a = keys().map(function(k){ return pts[k]; });
+      base = {d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), z: PLAN.zoom || 1};
+      if(wrap.parentNode) wrap.parentNode.classList.add('zooming');
+    }
+  }, true);
+  wrap.addEventListener('pointermove', function(ev){
+    if(!pts[ev.pointerId]) return;
+    pts[ev.pointerId] = {x: ev.clientX, y: ev.clientY};
+    if(keys().length === 2 && base){
+      var a = keys().map(function(k){ return pts[k]; });
+      var d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      if(base.d > 6){
+        var c = stViewCenter();
+        planZoomAt(base.z * (d / base.d), c.x, c.y);
+        stZoomBadge();
+      }
+      if(ev.preventDefault) ev.preventDefault();
+    }
+  }, true);
+  function end(ev){
+    delete pts[ev.pointerId];
+    if(keys().length < 2) base = null;
+  }
+  wrap.addEventListener('pointerup', end, true);
+  wrap.addEventListener('pointercancel', end, true);
 }
 /* ================= شاشة تحرير الأرض ================= */
 var LAND_ED = {jobId:'', drag:-1, selEdge:-1, zoom:1, tx:0, ty:0, pan:null, vb:null, scale:32, step:0.05, undo:null};
@@ -6412,7 +6857,24 @@ function redrawSymbols(){
   layer.setAttribute('class','symlayer');
   layer.innerHTML = PLAN.station ? stSymbolsSvg(j) : planSymbolsSvg(j);
   root.appendChild(layer);
+  stDragLabel(j, root);
   bindSymbols();
+}
+/* وأنت بتسحب باب أو شباك: المسافة من ركنة الحيطة بتظهر جنبه */
+function stDragLabel(j, root){
+  var d = PLAN.drag;
+  if(!d || !d.sym || !j) return;
+  var s = (j.symbols || []).filter(function(x){ return x.id === d.sym; })[0];
+  if(!s || !s.wall) return;
+  var info = openingInfo(j, s);
+  if(!info) return;
+  var txt = m2(info.off) + ' م من ' + wallSideName(info.side);
+  var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('pointer-events', 'none');
+  var w = Math.max(0.9, txt.length * 0.085);
+  g.innerHTML = '<rect x="' + (num(s.x) - w / 2) + '" y="' + (num(s.y) - 0.62) + '" width="' + w + '" height="0.3" rx="0.08" fill="#12211f" opacity="0.88"/>' +
+    '<text x="' + num(s.x) + '" y="' + (num(s.y) - 0.41) + '" font-size="0.15" text-anchor="middle" fill="#fff" font-family="Tahoma, sans-serif" font-weight="800">' + txt + '</text>';
+  root.appendChild(g);
 }
 
 function palClick(ev){
@@ -6545,6 +7007,16 @@ function askDeleteSymbol(sid){
       '<div><label style="font-size:12px">العرض (م أو سم)</label><input id="szh" value="' + m2(sz.h) + '" inputmode="decimal" style="padding:8px"></div>' +
     '</div>' +
     '<button class="btn sec sm" style="margin-top:8px" onclick="applySymbolSize(\'' + s.id + '\')">طبّق المقاس ده</button>' +
+    ((DOOR_KINDS2[s.kind] || WIN_KINDS2[s.kind]) ? (function(){
+      var info = openingInfo(j, s);
+      if(!info) return '<div class="hint" style="margin-top:10px">الرمز ده مش على حيطة. اسحبه على أي حيطة وهيلزق فيها.</div>';
+      return '<div class="card" style="margin-top:10px;padding:10px">' +
+        '<div class="muted small">مكانه: <b>' + esc(wallSideName(info.side)) + '</b> — الحيطة طولها ' + m2(info.len) + ' م</div>' +
+        '<label style="font-size:12px;margin-top:6px">المسافة من أول الحيطة (م)</label>' +
+        '<input id="opoff" inputmode="decimal" value="' + m2(info.off) + '" style="padding:8px">' +
+        '<button class="btn sm" style="margin-top:8px" onclick="setOpeningOffset(\'' + s.id + '\', document.getElementById(\'opoff\').value)">ظبّط المكان</button>' +
+      '</div>';
+    })() : '') +
     '<div class="wrap" style="gap:6px;margin-top:12px">' +
       '<button class="btn sm sec" onclick="resizeSymbol(\'' + s.id + '\',1.25)">تكبير +</button>' +
       '<button class="btn sm sec" onclick="resizeSymbol(\'' + s.id + '\',0.8)">تصغير −</button>' +
@@ -6911,7 +7383,8 @@ function viewSettings(){
         return '<div>' + esc(a.name) + ' — <b>' + esc(a.trade) + '</b> · ' + jobCountTxt(st.jobs) + ' · ' + workerCountTxt(st.workers) + '</div>';
       }).join('') +
       (accs.length ? '' : '<div class="muted small">مفيش حسابات مهن لسه.</div>') +
-      '</div></div>';
+      '</div>' +
+      '<button class="btn sec" style="margin-top:10px;width:100%" onclick="addAccountSheet()">' + ICON.plus + ' ضيف حساب مهنة</button></div>';
     html += '<div class="card" style="border:1px solid #0f6b46"><h2>الأدمن</h2>' +
       '<div class="muted small">إنت داخل كأدمن: بتشوف كل المهن. فيه زرار «المهنة» تحت على اليمين في كل شاشة — دوس عليه واختار المهنة اللي عايزها (أو «كل المهن»)، وكذلك من «المزيد». حساب الأدمن مش بيتشال ولا بيتغيّر اسمه، والـPIN هو الطريق الوحيد لفتحه.</div>' +
       '<button class="btn sec" style="margin-top:10px" onclick="changeAdminPin()">غيّر الـPIN</button></div>';
@@ -6920,13 +7393,18 @@ function viewSettings(){
   html += '<div style="height:20px"></div>';
   return html;
 }
+/* الفورم بيتغيّر مع الوقت: خانة المهنة مش موجودة للأدمن خالص.
+   بنقرا كل خانة بـfval، ولو المهنة مش في الفورم بنسيب اللي متسجل. */
 function saveProfile(e){
   e.preventDefault();
   var f=e.target;
-  var nm=(f.name.value||'').trim();
+  var nm=(fval(f,'name')||'').trim();
   if(!nm) return failForm(f, f.name, 'اكتب اسمك الأول');
   clearFormErrs(f);
-  DB.profile = {name:nm, trade:canonTrade(f.trade.value) || 'سباكة', phone:f.phone.value.trim()};
+  var cur = (DB && DB.profile) ? DB.profile : {};
+  var tr = canonTrade(fval(f,'trade')) || canonTrade(cur.trade) || 'سباكة';
+  var ph = fval(f,'phone').trim();
+  DB.profile = {name:nm, trade:tr, phone:ph};
   saveNow(); toast('اتحفظ'); render(); return false;
 }
 
@@ -7186,8 +7664,16 @@ function changeAdminPin(){
   });
 }
 function wipeAll(){
-  askType({title:'مسح كل البيانات', msg:'هيتم مسح كل المشاريع والعمال والحضور والمدفوعات والأسعار والصور من الموبايل. مش هيرجع تاني غير من نسخة احتياطية.', word:'امسح', ok:'امسح كل حاجة', onOk:function(){
-    DB = freshDB(); saveNow(); go('#/'); toast('اتمسح كله');
+  askType({title:'مسح كل البيانات', msg:'هيتم مسح كل المشاريع والعملاء والعمال والحضور والمدفوعات والأسعار والصور من الموبايل. مش هيرجع تاني غير من نسخة احتياطية. اسمك ومهنتك وتليفونك هيفضلوا زي ما هما — تغيّرهم من «بياناتك» فوق.', word:'امسح', ok:'امسح كل حاجة', onOk:function(){
+    var keep = null, keepSet = null;
+    try{ keep = {name:(DB.profile.name||''), trade:(DB.profile.trade||'سباكة'), phone:(DB.profile.phone||'')}; }catch(e){}
+    try{ keepSet = DB.settings ? JSON.parse(JSON.stringify(DB.settings)) : null; }catch(e){}
+    DB = freshDB();
+    if(keep) DB.profile = keep;
+    if(keepSet) DB.settings = keepSet;
+    saveNow();
+    go(keep && keep.name ? '#/' : '#/welcome');
+    toast(keep && keep.name ? 'اتمسح كله — بياناتك فضلت' : 'اتمسح كله — اكتب اسمك من الأول');
   }});
 }
 /* شريط الأدمن في الرئيسية: بيشوف كل المهن ويتنقل بينها */
@@ -7432,7 +7918,7 @@ function labourOf(id, m){
     var parts = k.split('|');
     if(parts[1] !== id) return;
     if(k.indexOf(m + '-') !== 0) return;
-    if(mine.indexOf(att[k].j) < 0) return;
+    if(!attCountsFor(att[k], id, '', mine)) return;
     var v = attVal(att[k].s);
     if(!v) return;
     days += v;
@@ -8216,7 +8702,20 @@ function priceRemember(trade, k, v){
   if(hasNum(v)) DB.prices[priceKey(trade, k)] = num(v);
   else delete DB.prices[priceKey(trade, k)];
 }
+/* البنود اللي بيضيفها المستخدم بإيده — جنب البنود المحسوبة من المقاسات */
+function customCostLines(j){
+  return (j.custom || []).map(function(c){
+    var qty = Math.round(num(c.qty) * 100) / 100;
+    var price = (c.price == null || c.price === '') ? null : num(c.price);
+    return {k:'c:' + c.id, custom:true, cid:c.id, label:(c.label || 'بند'), unit:(c.unit || ''),
+      qty:qty, waste:0, wasteCustom:true, buy:qty, expr:'بند بإيدك',
+      price:price, total:(price == null ? null : Math.round(qty * price * 100) / 100)};
+  });
+}
 function costLines(j){
+  return costAutoLines(j).concat(customCostLines(j));
+}
+function costAutoLines(j){
   var a = jobAreas(j);
   var trade = j.trade || (DB.profile && DB.profile.trade) || 'سباكة';
   var items = tradeItems(trade);
@@ -8244,6 +8743,25 @@ function costLines(j){
             unit:(other ? wsU : it.unit), qty:qty, waste:(other ? 0 : w.pct), wasteCustom:(other ? true : w.custom),
             buy:buy, expr:r.f, price:price, total:(price == null ? null : Math.round(buy*price*100)/100)};
   });
+}
+function addCustomLine(e, id){
+  e.preventDefault();
+  var j = job(id); if(!j) return false;
+  var f = e.target;
+  var label = (fval(f, 'label') || '').trim();
+  if(!label) return failForm(f, f.label, 'اكتب اسم البند');
+  clearFormErrs(f);
+  var qty = parseLen(fval(f, 'qty')) || 1;
+  var unit = (fval(f, 'unit') || '').trim() || 'بند';
+  var price = parseLen(fval(f, 'price'));
+  if(!Array.isArray(j.custom)) j.custom = [];
+  j.custom.push({id:uid(), label:label, unit:unit, qty:qty, price:(price > 0 ? price : null)});
+  saveNow(); render(); toast('البند اتضاف'); return false;
+}
+function delCustomLine(id, cid){
+  var j = job(id); if(!j) return;
+  j.custom = (j.custom || []).filter(function(c){ return c.id !== cid; });
+  saveNow(); render(); toast('البند اتشال');
 }
 function jobCost(j){
   return costLines(j).reduce(function(s,l){ return s + (l.total == null ? 0 : l.total); }, 0);
@@ -8300,6 +8818,22 @@ function viewCost(id){
       : '<div class="calc" style="margin-top:12px;font-size:16px">لسه مفيش أسعار — الكميات بس</div>') +
     '<div class="muted small" style="margin-top:8px">مفيش أسعار من عندي. اكتب سعر الوحدة اللي انت اشتريت بيه، والتطبيق يحسب الإجمالي ويفتكر السعر في الشغل اللي بعده. سيب أي بند فاضي لو مش عايزه في الحساب.</div>' +
   '</div>';
+
+  html += '<div class="card"><h2>بنود بإيدك</h2>' +
+    '<div class="muted small">أي حاجة مش محسوبة من المقاسات: نقل، أجر صنايعي، مستلزمات، إيجار سقالة… بتتضاف هنا وبتدخل في الإجمالي والتقرير.</div>' +
+    (customCostLines(j).length ? customCostLines(j).map(function(l){
+      return '<div class="costline"><div class="row"><div style="flex:1"><b>' + esc(l.label) + '</b>' +
+        '<div class="muted small">' + wsUnitTxt(l.qty, l.unit) + ' × ' + (l.price == null ? 'من غير سعر' : money(l.price)) + '</div></div>' +
+        '<div class="money">' + (l.total == null ? '—' : money(l.total)) + '</div>' +
+        '<button class="btn sm ghost" style="min-width:auto;padding:6px 10px" onclick="delCustomLine(\'' + j.id + '\',\'' + l.cid + '\')">حذف</button></div></div>';
+    }).join('') : '<div class="muted small" style="margin-top:6px">مفيش بنود بإيدك لسه.</div>') +
+    '<form novalidate onsubmit="return addCustomLine(event,\'' + j.id + '\')" style="margin-top:10px">' +
+      '<label>اسم البند</label><input name="label" placeholder="مثال: نقل مخلفات">' +
+      '<div class="two"><div><label>الكمية</label><input name="qty" type="number" inputmode="decimal" min="0" step="0.5" placeholder="1"></div>' +
+      '<div><label>الوحدة</label><input name="unit" placeholder="نقلة / يوم / عدد"></div></div>' +
+      '<label>سعر الوحدة (ج.م)</label><input name="price" type="number" inputmode="decimal" min="0" step="1" placeholder="0">' +
+      '<button class="btn sec" type="submit">' + ICON.plus + ' ضيف البند</button>' +
+    '</form></div>';
 
   html += '<div class="card"><h2>قبل ما تشتري</h2>' +
     '<div class="muted small">الكميات اللي فوق محسوبة بالهالك ومقرّبة لفوق على وحدة بتتباع. راجع المقاس على الأرض قبل ما تحاسب.</div>' +
@@ -11040,12 +11574,20 @@ function attDates(){
   return out;
 }
 /* أيام العامل: حاضر = ١، نص = ٠٫٥، غايب = ٠ — ولو jobId اتحدد يتحسب للمشروع ده بس */
+/* الحضور المسجّل من شاشة «الحضور» العامة بيتخزن من غير مشروع (j = ''),
+   ولازم يتحسب للعامل زي حضور المشروع بالظبط. */
+function attCountsFor(row, id, jobId, mine){
+  if(!row) return false;
+  if(row.j && mine.indexOf(row.j) < 0) return false;
+  if(jobId) return row.j === jobId;
+  return true;
+}
 function workerDays(id, jobId){
-  var sum = 0, att = DB.att || {}, mine = jobId ? [jobId] : tradeJobIds();
+  var sum = 0, att = DB.att || {}, mine = tradeJobIds();
   Object.keys(att).forEach(function(k){
     var parts = k.split('|');
     if(parts[1] !== id) return;
-    if(mine.indexOf(att[k].j) < 0) return;
+    if(!attCountsFor(att[k], id, jobId, mine)) return;
     sum += attVal(att[k].s);
   });
   return Math.round(sum*100)/100;
