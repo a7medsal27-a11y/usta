@@ -613,7 +613,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.52.0';
+var APP_VERSION = '1.52.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1830,6 +1830,15 @@ function render(){
 }
 var afterRender = null;
 
+/* شبكة أمان: أي خطأ مش متوقع لازم يبان للمستخدم — مفيش فشل صامت */
+var _errShownAt = 0;
+window.addEventListener('error', function(){
+  var now = Date.now();
+  if(now - _errShownAt < 8000) return;
+  _errShownAt = now;
+  try{ toast('حصل خطأ — الشغل ماتحفظش. جرّب تاني.'); }catch(e){}
+});
+
 /* ================= الترحيب والحساب ================= */
 function viewWelcome(){
   afterRender = function(){
@@ -2135,29 +2144,33 @@ function viewNew2(id){
   return html;
 }
 function saveStep2(e, id){
-  e.preventDefault();
-  var f = e.target, j = job(id); if(!j) return false;
-  var price = f.price.value.trim() ? readNum(f.price) : 0;
-  if(f.price.value.trim() && !(price > 0)) return failForm(f, f.price, 'السعر لازم يكون أكبر من صفر — سيب الخانة فاضية لو لسه مش متفقين');
+  if(e && e.preventDefault) e.preventDefault();
+  return saveGuard(function(){
+  var f = e ? e.target : null;
+  var j = job(id); if(!j) return false;
+  var price = fval(f, 'price').trim() ? readNum(f.price) : 0;
+  if(fval(f, 'price').trim() && !(price > 0)) return failForm(f, f.price, 'السعر لازم يكون أكبر من صفر — سيب الخانة فاضية لو لسه مش متفقين');
   if(price > 1000000) return failForm(f, f.price, 'السعر ' + money(price) + '؟ راجع الرقم');
-  var dep = (f.deposit && f.deposit.value.trim()) ? readNum(f.deposit) : 0;
-  if(f.deposit && f.deposit.value.trim() && !(dep > 0)) return failForm(f, f.deposit, 'المقدّم لازم يكون أكبر من صفر — سيب الخانة فاضية لو مفيش مقدّم');
+  var dep = fval(f, 'deposit').trim() ? readNum(f.deposit) : 0;
+  if(fval(f, 'deposit').trim() && !(dep > 0)) return failForm(f, f.deposit, 'المقدّم لازم يكون أكبر من صفر — سيب الخانة فاضية لو مفيش مقدّم');
   if(dep > 0 && price > 0 && dep > price) return failForm(f, f.deposit, 'المقدّم ' + money(dep) + ' أكبر من السعر المتفق عليه ' + money(price));
   clearFormErrs(f);
   j.price = price;
-  if(f.startDate) j.startDate = f.startDate.value || '';
-  if(f.endDate) j.endDate = f.endDate.value || '';
+  j.startDate = fval(f, 'startDate');
+  j.endDate = fval(f, 'endDate');
   j.date = j.startDate || '';
-  j.desc = f.desc ? f.desc.value.trim() : '';
-  if(dep > 0) j.payments.push({id:uid(), amount:dep, note:'مقدم', ts:Date.now()});
-  var lw = f.landW && f.landW.value.trim() ? readNum(f.landW) : 0;
-  var ld = f.landD && f.landD.value.trim() ? readNum(f.landD) : 0;
+  j.desc = fval(f, 'desc').trim();
+  if(!j.payments) j.payments = [];
+  if(dep > 0) j.payments.push({id: uid(), amount: dep, note: 'مقدم', ts: Date.now()});
+  var lw = fval(f, 'landW').trim() ? readNum(f.landW) : 0;
+  var ld = fval(f, 'landD').trim() ? readNum(f.landD) : 0;
   if(lw >= 1 && ld >= 1) j.land = {pts: landRectPts(lw, ld)};
   else if(lw > 0 || ld > 0) toast('كتبت بعد واحد بس — الأرض مش هتتحسب');
   saveNow();
-  toast('المشروع اتعمل');
+  toast('المشروع اتحفظ');
   go('#/job/' + id);
   return false;
+  });
 }
 /* الإدخال اليدوي للأوض — من شاشة المشروع أو من المخطط */
 function openManualRooms(jobId){
@@ -2184,50 +2197,71 @@ function landHint(){
   var el = document.getElementById('landhint');
   if(el) el.textContent = (w > 0 && d > 0) ? ('مساحة الأرض: ' + m2(w*d) + ' م²') : '';
 }
+/* أي خانة مش في الفورم بترجع فاضي — الفورم بيتغير مع الوقت ومينفعش الكود يقع */
+function fval(f, name){
+  var el = f ? f[name] : null;
+  return (el && typeof el.value === 'string') ? el.value : '';
+}
+/* أي استثناء في الحفظ لازم يبان للمستخدم — مفيش فشل صامت */
+function saveGuard(fn){
+  try{ return fn(); }
+  catch(e){
+    try{ console.error(e); }catch(_e){}
+    var why = (e && e.message) ? e.message : 'حصل خطأ';
+    toast('ماتحفظش — ' + why + '. جرّب تاني.');
+    return false;
+  }
+}
 function saveNew(e, editId){
-  e.preventDefault();
-  var f=e.target;
-  var title = (f.title.value||'').trim();
-  if(!title) return failForm(f, f.title, 'اكتب اسم المكان أو المشروع');
-  if(!editId && !(f.phone.value||'').trim()) return failForm(f, f.phone, 'اكتب تليفون العميل — محتاجينه في الخطوة الجاية');
-  var price = (f.price && f.price.value.trim()) ? readNum(f.price) : 0;
-  if(f.price && f.price.value.trim() && !(price > 0)) return failForm(f, f.price, 'السعر لازم يكون أكبر من صفر — سيب الخانة فاضية لو لسه مش متفقين');
+  if(e && e.preventDefault) e.preventDefault();
+  return saveGuard(function(){
+  var f = e ? e.target : null;
+  var title = fval(f, 'title').trim();
+  if(!title) return failForm(f, f && f.title, 'اكتب اسم المكان أو المشروع');
+  if(!editId && !fval(f, 'phone').trim()) return failForm(f, f && f.phone, 'اكتب تليفون العميل — محتاجينه في الخطوة الجاية');
+  var price = fval(f, 'price').trim() ? readNum(f.price) : 0;
+  if(fval(f, 'price').trim() && !(price > 0)) return failForm(f, f.price, 'السعر لازم يكون أكبر من صفر — سيب الخانة فاضية لو لسه مش متفقين');
   if(price > 1000000) return failForm(f, f.price, 'السعر ' + money(price) + '؟ راجع الرقم');
+  var dep = fval(f, 'deposit').trim() ? readNum(f.deposit) : 0;
+  if(fval(f, 'deposit').trim() && !(dep > 0)) return failForm(f, f.deposit, 'المقدّم لازم يكون أكبر من صفر — سيب الخانة فاضية لو مفيش مقدّم');
+  if(dep > 0 && price > 0 && dep > price) return failForm(f, f.deposit, 'المقدّم ' + money(dep) + ' أكبر من السعر المتفق عليه ' + money(price));
   if(editId){
-    var j=job(editId); if(!j) return false;
+    var j = job(editId); if(!j) return false;
     var paid = jobPaid(j);
     if(price > 0 && paid > price) return failForm(f, f.price, 'السعر الجديد أقل من اللي اتحصّل (' + money(paid) + '). عدّل السعر أو امسح دفعة الأول.');
     clearFormErrs(f);
-    j.title=title; j.clientName=f.clientName.value.trim(); j.phone=f.phone.value.trim();
-    j.address=f.address.value.trim(); j.trade=canonTrade(f.trade.value) || j.trade || activeTrade(); j.price=price;
-    j.startDate = f.startDate ? (f.startDate.value||'') : (j.startDate||'');
-    j.endDate = f.endDate ? (f.endDate.value||'') : (j.endDate||'');
+    j.title = title; j.clientName = fval(f, 'clientName').trim(); j.phone = fval(f, 'phone').trim();
+    j.address = fval(f, 'address').trim();
+    j.trade = canonTrade(fval(f, 'trade')) || j.trade || activeTrade();
+    j.price = price;
+    j.startDate = fval(f, 'startDate') || (j.startDate || '');
+    j.endDate = fval(f, 'endDate') || (j.endDate || '');
     j.date = j.startDate;
-    j.desc=f.desc.value.trim();
-    saveNow(); toast('التعديل اتحفظ'); go('#/job/'+j.id); return false;
+    j.desc = fval(f, 'desc').trim();
+    saveNow(); toast('التعديل اتحفظ'); go('#/job/' + j.id); return false;
   }
-  var dep = f.deposit.value.trim() ? readNum(f.deposit) : 0;
-  if(f.deposit.value.trim() && !(dep > 0)) return failForm(f, f.deposit, 'المقدّم لازم يكون أكبر من صفر — سيب الخانة فاضية لو مفيش مقدّم');
-  if(dep > 0 && price > 0 && dep > price) return failForm(f, f.deposit, 'المقدّم ' + money(dep) + ' أكبر من السعر المتفق عليه ' + money(price));
   clearFormErrs(f);
-  var nj={id:uid(), title:title, clientName:f.clientName.value.trim(),
-    phone:f.phone.value.trim(), address:(f.address ? f.address.value.trim() : ''), trade:f.trade.value,
-    price:price, date:(f.date ? (f.date.value||'') : ''), desc:(f.desc ? f.desc.value.trim() : ''),
-    createdAt:Date.now(), done:false, paid:0, payments:[],
-    rooms:[], symbols:[], notes:[]};
-  if(dep>0) nj.payments.push({id:uid(), amount:dep, note:'مقدم', ts:Date.now()});
-  var lm = f.landMode ? f.landMode.value : 'none';
+  var nj = {id: uid(), title: title, clientName: fval(f, 'clientName').trim(),
+    phone: fval(f, 'phone').trim(), address: fval(f, 'address').trim(),
+    trade: fval(f, 'trade') || activeTrade(),
+    price: price, date: fval(f, 'date'), desc: fval(f, 'desc').trim(),
+    createdAt: Date.now(), done: false, paid: 0, payments: [],
+    rooms: [], symbols: [], notes: []};
+  if(dep > 0) nj.payments.push({id: uid(), amount: dep, note: 'مقدم', ts: Date.now()});
+  var lm = fval(f, 'landMode') || 'none';
   if(lm === 'rect'){
-    var lw = f.landW && f.landW.value.trim() ? readNum(f.landW) : 0;
-    var ld = f.landD && f.landD.value.trim() ? readNum(f.landD) : 0;
+    var lw = fval(f, 'landW').trim() ? readNum(f.landW) : 0;
+    var ld = fval(f, 'landD').trim() ? readNum(f.landD) : 0;
     if(lw >= 1 && ld >= 1) nj.land = {pts: landRectPts(lw, ld)};
     else if(lw > 0 || ld > 0) toast('كتبت بعد واحد بس — الأرض مش هتتحسب');
   } else if(lm === 'custom'){
     nj.land = {pts: landRectPts(10, 10)};
   }
+  if(!DB.jobs) DB.jobs = [];
   DB.jobs.push(nj); saveNow();
   go('#/new2/' + nj.id);
   return false;
+  });
 }
 function toggleDone(id){
   var j=job(id); if(!j) return;
