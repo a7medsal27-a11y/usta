@@ -225,6 +225,39 @@ audio{width:100%;margin-top:8px}
   padding:12px 18px;border-radius:12px;font-size:15px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;max-width:86vw;text-align:center}
 .toast.show{opacity:1}
 
+/* ===== محطة القياس والمخطط ===== */
+.st{min-height:100vh;background:#F4F2ED;display:flex;flex-direction:column}
+.st-head{display:flex;align-items:center;gap:8px;padding:8px 10px 4px}
+.st-back{width:40px;height:40px;min-width:40px;border-radius:12px;border:1px solid #e4dfd4;background:#fff;color:#1F6E6A;display:flex;align-items:center;justify-content:center}
+.st-tt{flex:1;min-width:0}
+.st-name{font-weight:800;font-size:15.5px;color:#173c37;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-sub{font-size:12px;color:#6b7c78}
+.st-ic{width:40px;height:40px;min-width:40px;border-radius:12px;border:1px solid #e4dfd4;background:#fff;color:#1F6E6A;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:9px;gap:1px}
+.st-seg{display:flex;gap:6px;background:#fff;border:1px solid #e4dfd4;border-radius:999px;padding:4px;margin:6px 10px 4px}
+.st-seg button{flex:1;border:0;background:transparent;border-radius:999px;padding:9px 8px;font-family:inherit;font-size:13.5px;font-weight:800;color:#41524e;display:flex;align-items:center;justify-content:center;gap:6px}
+.st-seg button.on{background:#1F6E6A;color:#fff}
+.st-canvas{position:relative;margin:6px 10px 0;border-radius:14px;background:#FBFAF6;border:1px solid #e7e2d7;overflow:hidden;height:calc(100vh - 330px);min-height:300px}
+.st-canvas .plansvg{width:100%;height:100%;display:block;touch-action:none}
+.st-empty .btn{width:auto;flex:0 0 auto;padding:12px 18px}
+.st-tools{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.96);border:1px solid #e7e2d7;border-radius:14px;padding:6px 4px;box-shadow:0 3px 12px rgba(16,40,36,.08)}
+.st-tools button{width:56px;border:0;background:transparent;color:#1F6E6A;font-family:inherit;font-size:9.5px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:10px}
+.st-tools button:active{background:#eef4f3}
+.st-nums{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap;background:rgba(255,255,255,.96);border:1px solid #e7e2d7;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:800;color:#1F6E6A}
+.st-nums i{font-style:normal;color:#8a9a96;font-weight:700}
+.st-actions{display:flex;gap:8px;margin:8px 10px 0}
+.st-actions .btn{flex:1;min-height:50px;font-size:15px}
+.st-orange{background:#C97A2B;border-color:#C97A2B;color:#fff}
+.st-tabs{display:flex;gap:4px;margin:10px 10px 0;background:#fff;border:1px solid #e7e2d7;border-radius:12px;padding:4px}
+.st-tabs button{flex:1;border:0;background:transparent;border-radius:9px;padding:7px 4px;font-family:inherit;font-size:10.5px;font-weight:800;color:#5b6b66;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px}
+.st-tabs button svg{width:17px;height:17px}
+.st-tools button.on{background:#eef4f3;color:#C97A2B}
+.st-tabs button.on{background:#1F6E6A;color:#fff}
+.st-body{padding:10px 10px 120px}
+.st-card{background:#fff;border:1px solid #e7e2d7;border-radius:14px;padding:12px;margin-bottom:10px}
+.st-card h3{margin:0 0 8px;font-size:14.5px;color:#173c37}
+.st-site{width:100%;height:100%;object-fit:cover;display:block}
+.st-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px;color:#6b7c78;font-size:13px;text-align:center;padding:20px}
+
 /* ===== تقرير ===== */
 .report{background:#fff;margin:12px;padding:20px;border-radius:12px;border:1px solid var(--line)}
 .report h1{font-size:21px;margin:0 0 4px}
@@ -532,8 +565,8 @@ audio{width:100%;margin-top:8px}
 .note-amber{background:var(--cream);border:1px solid var(--cream-line);border-radius:12px;padding:11px 13px;
   color:#6b4a08;font-size:14px;line-height:1.6;margin-top:12px}
 .note-amber b{color:#5a3d06}
-.two{display:flex;gap:10px}
-.two .btn{margin-top:0}
+.two{display:flex;gap:10px;flex-wrap:wrap}
+.two .btn{margin-top:0;flex:1 1 calc(50% - 5px);min-width:0}
 .seg{display:flex;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px;margin:12px}
 .seg button{flex:1;border:0;background:transparent;border-radius:999px;padding:9px 10px;font-family:inherit;
   font-size:13.5px;font-weight:800;color:#5b6b66}
@@ -580,7 +613,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.51.0';
+var APP_VERSION = '1.52.0';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1029,6 +1062,8 @@ function ensureRoomOpenings(j){
 }
 
 function normJob(j){
+  if(!j.startDate && j.date) j.startDate = j.date;   /* الميعاد القديم = تاريخ البداية */
+  if(!j.endDate) j.endDate = '';
   if(!j.rooms) j.rooms=[];
   if(!j.symbols) j.symbols=[];
   if(!j.notes) j.notes=[];
@@ -1054,7 +1089,9 @@ function jobStatus(j){
   if(!j) return 'open';
   if(j.done) return 'done';
   if(num(j.price)>0 && jobDue(j)<=0) return 'paid';
-  if(j.date && j.date < todayISO()) return 'overdue';
+  /* متأخر = تاريخ النهاية عدّى والشغل لسه ما خلصش. من غير تاريخ نهاية مفيش تأخير. */
+  var end = j.endDate || '';
+  if(end && end < todayISO()) return 'overdue';
   return 'open';
 }
 function jobStatusLabel(j){
@@ -1738,6 +1775,7 @@ function lockApp(){
 function render(){
   var h = location.hash || '#/';
   var parts = h.replace(/^#\/?/,'').split('/');
+  if(parts[0] !== 'plan') PLAN.station = false;
   if(parts[0] !== 'view3d') leave3D();
   if(parts[0] !== 'alu') leaveAlu3D();
   var app = document.getElementById('app'), nav = document.getElementById('nav');
@@ -1761,7 +1799,7 @@ function render(){
   else if(parts[0]==='new2' && parts[1]){ app.innerHTML = viewNew2(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='edit' && parts[1]){ app.innerHTML = viewNew(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='measure' && parts[1]){ app.innerHTML = viewMeasure(parts[1]); nav.innerHTML=''; }
-  else if(parts[0]==='plan' && parts[1]){ app.innerHTML = viewPlan(parts[1]); nav.innerHTML=''; }
+  else if(parts[0]==='plan' && parts[1]){ app.innerHTML = viewPlan(parts[1], parts[2]||'meas'); nav.innerHTML=''; }
   else if(parts[0]==='land' && parts[1]){ app.innerHTML = viewLand(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='view3d' && parts[1]){ app.innerHTML = view3D(parts[1]); nav.innerHTML=''; }
   else if(parts[0]==='cost' && parts[1]){ app.innerHTML = viewCost(parts[1]); nav.innerHTML=''; }
@@ -2055,7 +2093,8 @@ function viewNew(editId){
     '<label>نوع الشغل</label><div class="muted" style="margin:-4px 0 10px">' + esc(j ? (j.trade||activeTrade()) : activeTrade()) + ' — تخصصك الحالي. تغييره من الإعدادات.</div><input type="hidden" name="trade" value="' + esc(j ? (j.trade||activeTrade()) : activeTrade()) + '">' +
     (j ? '<label>العنوان</label><input name="address" placeholder="الشارع، المنطقة" value="' + v('address') + '">' : '') +
     (j ? '<label>السعر المتفق عليه (ج.م)</label><input name="price" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + (num(j.price) || '') + '">' : '') +
-    (j ? '<label>ميعاد الشغل</label>' + dateFieldHtml('date', j.date || '') : '') +
+    (j ? '<label>تاريخ البداية</label>' + dateFieldHtml('startDate', j.startDate || j.date || '') : '') +
+    (j ? '<label>تاريخ النهاية</label>' + dateFieldHtml('endDate', j.endDate || '') : '') +
     (j ? '<label>ملاحظات (اختياري)</label><textarea name="desc" placeholder="أي تفاصيل تحب تفتكرها">' + v('desc') + '</textarea>' : '') +
     '<button class="btn" type="submit">' + (j ? 'حفظ التعديل' : 'التالي') + '</button>' +
     '</form></div>';
@@ -2085,8 +2124,10 @@ function viewNew2(id){
     '</div>' +
     '<label>السعر المتفق عليه (ج.م)</label><input name="price" type="number" inputmode="decimal" min="0" step="1" placeholder="0">' +
     '<label>الدفعة المقدمة (ج.م)</label><input name="deposit" type="number" inputmode="decimal" min="0" step="1" placeholder="0">' +
-    '<label>ميعاد الشغل</label>' + dateFieldHtml('date', '') +
-    '<label>ملاحظات (اختياري)</label><textarea name="desc" placeholder="أي تفاصيل تحب تفتكرها"></textarea>' +
+    '<label>تاريخ البداية</label>' + dateFieldHtml('startDate', j.startDate || '') +
+    '<label>تاريخ النهاية</label>' + dateFieldHtml('endDate', j.endDate || '') +
+    '<div class="muted small" style="margin-top:-4px">لو النهاية عدّت والشغل لسه مفتوح، المشروع بيتعلّم «متأخر».</div>' +
+    '<label>ملاحظات (اختياري)</label><textarea name="desc" placeholder="أي تفاصيل تحب تفتكرها">' + esc(j.desc || '') + '</textarea>' +
     '<button class="btn" type="submit">احفظ وكمّل</button>' +
   '</form></div>' +
   '<div class="card"><button class="btn ghost" onclick="go(\'#/job/' + id + '\')">سيبها دلوقتي — هكتبها بعدين</button></div>' +
@@ -2104,7 +2145,9 @@ function saveStep2(e, id){
   if(dep > 0 && price > 0 && dep > price) return failForm(f, f.deposit, 'المقدّم ' + money(dep) + ' أكبر من السعر المتفق عليه ' + money(price));
   clearFormErrs(f);
   j.price = price;
-  j.date = f.date ? (f.date.value || '') : '';
+  if(f.startDate) j.startDate = f.startDate.value || '';
+  if(f.endDate) j.endDate = f.endDate.value || '';
+  j.date = j.startDate || '';
   j.desc = f.desc ? f.desc.value.trim() : '';
   if(dep > 0) j.payments.push({id:uid(), amount:dep, note:'مقدم', ts:Date.now()});
   var lw = f.landW && f.landW.value.trim() ? readNum(f.landW) : 0;
@@ -2157,7 +2200,10 @@ function saveNew(e, editId){
     clearFormErrs(f);
     j.title=title; j.clientName=f.clientName.value.trim(); j.phone=f.phone.value.trim();
     j.address=f.address.value.trim(); j.trade=canonTrade(f.trade.value) || j.trade || activeTrade(); j.price=price;
-    j.date=f.date.value||''; j.desc=f.desc.value.trim();
+    j.startDate = f.startDate ? (f.startDate.value||'') : (j.startDate||'');
+    j.endDate = f.endDate ? (f.endDate.value||'') : (j.endDate||'');
+    j.date = j.startDate;
+    j.desc=f.desc.value.trim();
     saveNow(); toast('التعديل اتحفظ'); go('#/job/'+j.id); return false;
   }
   var dep = f.deposit.value.trim() ? readNum(f.deposit) : 0;
@@ -2196,10 +2242,28 @@ function viewJob(id){
   var paid = jobPaid(j), due = jobDue(j), price = num(j.price);
   var html = topbar('تفاصيل مشروع: ' + (j.clientName || j.title || ''), j.title || '', true);
 
+  html += '<div class="card"><h2>أدوات المشروع</h2>' +
+    '<div class="two">' +
+      '<button class="btn" onclick="go(\'#/plan/' + j.id + '\')">' + ICON.plan + ' المخطط</button>' +
+      '<button class="btn sec" onclick="go(\'#/cost/' + j.id + '\')">' + ICON.box + ' الخامات</button>' +
+      '<button class="btn sec" onclick="go(\'#/ws/' + j.id + '\')">' + ICON.box + ' ورش المهن</button>' +
+      '<button class="btn sec" onclick="go(\'#/att/' + j.id + '\')">' + ICON.user + ' الحضور</button>' +
+    '</div>' +
+    '<button class="btn ghost sm" style="margin-top:10px;width:100%" onclick="jobMoreSheet(\'' + j.id + '\')">المزيد</button>' +
+    '<div class="divider"></div>' +
+    ((j.rooms||[]).length
+      ? (jobCost(j) > 0
+        ? '<div class="row"><span class="muted">تقدير الخامات</span><span class="money">' + money(jobCost(j)) + '</span></div>'
+        : '<div class="muted small">الخامات محسوبة بالكميات — حطّ سعر الوحدة من تبويب الخامات عشان يطلع الإجمالي.</div>')
+      : '<div class="muted small">الخامات بتتحسب بعد أول قياس — قيس مكان الأول.</div>') +
+    (j.address ? '<div class="muted small" style="margin-top:8px">' + esc(j.address) + '</div>' : '') +
+  '</div>';
+
   html += '<div class="mstrip">' +
       '<span>المتبقي: <b>' + money(due) + '</b></span>' +
       '<span>المدفوع: <b>' + money(paid) + '</b></span>' +
     '</div>';
+
 
   var tabs = [['meas','القياسات'],['notes','الملاحظات'],['pay','المدفوعات'],['rep','التقرير']];
   html += '<div class="tabs">' + tabs.map(function(t){
@@ -2252,21 +2316,6 @@ function tabMeas(j){
 
   var lastNote = (j.notes||[]).filter(function(n){ return n.text; }).slice(-1)[0];
   if(lastNote) html += '<div class="note-amber"><b>ملاحظة:</b> ' + esc(lastNote.text) + '</div>';
-
-  html += '<div class="card"><h2>أدوات المشروع</h2>' +
-    '<div class="two">' +
-      '<button class="btn" onclick="go(\'#/plan/' + j.id + '\')">' + ICON.plan + ' المخطط</button>' +
-      '<button class="btn sec" onclick="go(\'#/cost/' + j.id + '\')">' + ICON.box + ' الخامات</button>' +
-      '<button class="btn sec" onclick="go(\'#/ws/' + j.id + '\')">' + ICON.box + ' ورش المهن</button>' +
-      '<button class="btn sec" onclick="go(\'#/att/' + j.id + '\')">' + ICON.user + ' الحضور</button>' +
-    '</div>' +
-    '<button class="btn ghost sm" style="margin-top:10px;width:100%" onclick="jobMoreSheet(\'' + j.id + '\')">المزيد</button>' +
-    '<div class="divider"></div>' +
-    ((j.rooms||[]).length
-      ? '<div class="row"><span class="muted">تقدير الخامات</span><span class="money">' + money(jobCost(j)) + '</span></div>'
-      : '<div class="muted small">الخامات بتتحسب بعد أول قياس — قيس مكان الأول.</div>') +
-    (j.address ? '<div class="muted small" style="margin-top:8px">' + esc(j.address) + '</div>' : '') +
-  '</div>';
 
   html += '<div class="card"><h2>صور الشغل</h2>' +
     '<div class="row"><span class="muted small" id="phcount">' + (photoCountTxt(photoCount(j)) || 'مفيش صور') + '</span>' +
@@ -3929,65 +3978,573 @@ function planBounds(j){
   return {x:minX-pad, y:minY-pad, w:(maxX-minX)+pad*2, h:(maxY-minY)+pad*2};
 }
 
-function viewPlan(id){
+/* ================= محطة القياس والمخطط ================= */
+var ST = {jobId:'', tab:'meas', mode:'2d', tapeOn:false, tape:[], move:false, open:''};
+var ST_MOVE_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>';
+
+function stTradeName(j){ return canonTrade(j.trade) || 'سباكة'; }
+function stSymbolsCountTxt(n){
+  if(!n) return 'مفيش رموز';
+  if(n === 1) return 'رمز واحد';
+  if(n === 2) return 'رمزين';
+  if(n <= 10) return n + ' رموز';
+  return n + ' رمز';
+}
+
+function viewPlan(id, tab){
   var j = job(id);
   if(!j) return topbar('المخطط', '', true) + '<div class="empty">المشروع مش موجود.</div>';
+  normJob(j);
+  ST.jobId = id;
+  ST.tab = (tab === 'cost' || tab === 'pay' || tab === 'rep') ? tab : 'meas';
   var samePlan = (PLAN.jobId === id);
-  PLAN.jobId = id;
-  if(!samePlan){ PLAN.zoom = 1; PLAN.tx = 0; PLAN.ty = 0; }
+  PLAN.jobId = id; PLAN.station = true;
+  if(!samePlan){ PLAN.zoom = 1; PLAN.tx = 0; PLAN.ty = 0; PLAN.selRoom = null; PLAN.undo = null; ST.tape = []; ST.tapeOn = false; ST.move = false; }
   PLAN.pending = null; PLAN.drag = null; PLAN.sel = null; PLAN.hl = null; clearGhost();
-  if(!samePlan){ PLAN.selRoom = null; PLAN.undo = null; }
   var myT = curTrade();
   if(myT){ PLAN.trade = myT; PLAN.group = null; }
-  var b = planBounds(j);
 
-  var html = topbar('مخطط 2D', j.title, true);
-  html += '<div class="seg"><button class="on" onclick="void 0">المخطط 2D</button>' +
-    '<button onclick="go(\'#/view3d/' + id + '\')">3D</button>' +
-    '<button onclick="go(\'#/measure/' + id + '\')">الكاميرا AR</button></div>';
-  html += '<div class="card planfull">' +
-    '<div class="row"><button type="button" class="muted small" id="plancount" onclick="openSymbolList()" style="background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer">' + (j.rooms||[]).length + ' مكان · ' + (j.symbols||[]).length + ' رمز</button>' +
-      '<span class="wrap"><button class="btn sm ghost" onclick="planZoom(1.25)">+</button>' +
-      '<button class="btn sm ghost" onclick="planZoom(0.8)">−</button>' +
-      '<button class="btn sm ghost" onclick="planFit()">ملاءمة</button>' +
-      '<button class="btn sm ghost" onclick="planTidy()">ترتيب تلقائي</button>' +
-      '<button class="btn sm ghost" onclick="furnishAllRooms()">ملء الشقة بالأوض</button>' +
-      '<button class="btn sm ' + (PLAN.locked?'':'ghost') + '" id="planlock" onclick="togglePlanLock()" style="' + (PLAN.locked?'background:#7c3aed;color:#fff;border-color:#7c3aed':'') + '">' + (PLAN.locked?'المكان مقفول ✓':'قفل المكان') + '</button></span></div>' +
-    (landArea(j) > 0 ? '<div class="muted small" id="plandsum" style="margin-top:6px">' + landSummary(j) + '</div>' : '') +
-    '<div class="wrap" style="gap:6px;margin-top:8px">' +
-      '<button class="btn sm sec" onclick="go(\'#/land/' + id + '\')">' + (landArea(j) > 0 ? 'تعديل مساحة الأرض' : 'حدد مساحة الأرض') + '</button>' +
-      '<button class="btn sm sec" onclick="openManualRooms(\'' + id + '\')">✏️ إدخال يدوي للأوض</button>' +
-    '</div>' +
-    '<div id="roompad" style="display:none;margin-top:8px"></div>' +
-    '<div class="planwrap" id="planwrap" style="margin-top:10px">' +
-      '<svg class="plansvg" id="plansvg" viewBox="' + b.x + ' ' + b.y + ' ' + b.w + ' ' + b.h + '" preserveAspectRatio="xMidYMid meet">' +
-        '<defs><pattern id="grid" width="1" height="1" patternUnits="userSpaceOnUse">' +
-          '<path d="M1 0H0V1" fill="none" stroke="#e6e1d6" stroke-width="0.012"/></pattern></defs>' +
-        '<rect x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '" fill="url(#grid)"/>' +
-        '<g id="planroot">' + planLandSvg(j) + '<g id="roomslayer">' + planRoomsSvg(j) + planWallsSvg(j) + planLabelsSvg(j) + '</g>' + planSymbolsSvg(j) + '</g>' +
-      '</svg>' +
-    '</div>' +
-    '<div class="muted small" style="margin-top:8px">دوس على الرمز من تحت، وبعدها دوس على المخطط في المكان اللي عايزه. اسحب أي أوضة أو أي رمز بصباعك عشان تحركه — الأوض بتفضل جوه حدود الأرض وبتقف مكان ما تسيبها، والرمز دوسة عليه بتفتح مقاسه ومسحه.</div>' +
-  '</div>';
+  var rooms = j.rooms || [];
+  var r0 = rooms.filter(function(r){ return r.id === PLAN.selRoom; })[0] || rooms[0] || null;
+  var nm = (r0 ? (r0.name || 'مكان') + ' — ' : '') + (j.title || j.clientName || 'مشروع');
+  var sub = stTradeName(j) + ' · ' + m2(roomsArea(j)) + ' م²';
 
-  html += '<div class="card"><h2>الرموز' + (myT ? ' — ' + esc(myT) : '') + '</h2>' +
-    (myT ? '' : '<div class="wrap trades" style="margin-bottom:8px">' + TRADES.map(function(t){
-      return '<button class="pal-btn ' + (PLAN.trade===t?'on':'') + '" style="flex-direction:row;min-width:auto" onclick="setTrade(\'' + t + '\')">' + t + '</button>';
-    }).join('') + '</div>') +
-    '<div class="palette" id="palette">' + paletteSvg(PLAN.trade) + '</div>' +
-    '<div class="muted small" id="syminfo" style="margin-top:8px">اختار رمز من فوق، وبعدين دوس على المخطط.</div>' +
-  '</div>';
+  var html = '<div class="st">' +
+    '<div class="st-head">' +
+      '<button class="st-back" onclick="go(\'#/job/' + id + '\')" aria-label="رجوع">' + ICON.back + '</button>' +
+      '<div class="st-tt"><div class="st-name">' + esc(nm) + '</div><div class="st-sub">' + esc(sub) + '</div></div>' +
+      '<button class="st-ic" onclick="stSitePhoto()" aria-label="صورة الموقع">' + ICON.cam + '<span>صورة الموقع</span></button>' +
+      '<button class="st-ic" onclick="stToolsSheet()" aria-label="إعدادات">' + ICON.gear + '<span>إعدادات</span></button>' +
+    '</div>';
 
-  html += '<div class="card" style="padding:10px"><div class="wrap" style="gap:6px">' +
-    '<button class="btn sm" onclick="saveNow();toast(\'المخطط اتحفظ\')">' + ICON.check + ' حفظ</button>' +
-    '<button class="btn sm sec" onclick="sharePlanImage(\'' + id + '\')">' + ICON.image + ' صورة للعميل</button>' +
-    '<button class="btn sm sec" onclick="sharePlanText(\'' + id + '\')">واتساب</button>' +
-  '</div></div><div style="height:14px"></div>';
+  if(ST.tab === 'meas'){
+    html += '<div class="st-seg">' +
+      '<button class="' + (ST.mode === '2d' ? 'on' : '') + '" onclick="stMode(\'2d\')">' + ICON.plan + ' مخطط 2D</button>' +
+      '<button class="' + (ST.mode === 'photo' ? 'on' : '') + '" onclick="stMode(\'photo\')">' + ICON.cam + ' صورة الموقع</button>' +
+    '</div>';
+    html += (ST.mode === 'photo') ? stSiteBody(j) : stCanvas(j);
+    html += '<div class="st-actions">' +
+      '<button class="btn" onclick="stSaveNext()">' + ICON.check + ' حفظ ومتابعة</button>' +
+      '<button class="btn st-orange" onclick="stDims()">' + ICON.pen + ' تعديل الأبعاد</button>' +
+    '</div>';
+  }
 
-  afterRender = function(){ bindPlan(); applyTransform(); };
+  var tabs = [['meas', 'القياس والمخطط', ICON.ruler], ['cost', 'الخامات والهالك', ICON.box],
+              ['pay', 'الاتفاق والدفعات', ICON.chat], ['rep', 'التقارير', ICON.doc]];
+  html += '<div class="st-tabs">' + tabs.map(function(t){
+    return '<button class="' + (ST.tab === t[0] ? 'on' : '') + '" onclick="stTab(\'' + t[0] + '\')">' +
+      t[2] + '<span>' + t[1] + '</span></button>';
+  }).join('') + '</div>';
+
+  if(ST.tab === 'cost') html += '<div class="st-body">' + stCostTab(j) + '</div>';
+  else if(ST.tab === 'pay') html += '<div class="st-body">' + stPayTab(j) + '</div>';
+  else if(ST.tab === 'rep') html += '<div class="st-body">' + stRepTab(j) + '</div>';
+  else html += '<div style="height:16px"></div>';
+
+  html += '</div>';
+  afterRender = function(){ if(ST.tab === 'meas' && ST.mode === '2d' && rooms.length){ bindPlan(); applyTransform(); stBindTap(); } };
   return html;
 }
 
+function stCanvas(j){
+  var rooms = j.rooms || [];
+  if(!rooms.length){
+    return '<div class="st-canvas"><div class="st-empty">' +
+      '<div style="font-size:15px;font-weight:800;color:#173c37">المحطة ١ فاضية</div>' +
+      '<div>لسه مفيش أماكن. ابدأ بإضافة أول مكان بمقاساته.</div>' +
+      '<button class="btn" style="margin-top:4px" onclick="openManualRooms(\'' + j.id + '\')">' + ICON.plus + ' إضافة أول مكان</button>' +
+    '</div></div>';
+  }
+  var b0 = planBounds(j), pad = 0.8, padR = 1.15;   /* يمين أوسع عشان شريط الأدوات العايم */
+  var b = {x: b0.x - pad, y: b0.y - pad, w: b0.w + pad + padR, h: b0.h + pad * 2};
+  var per = rooms.reduce(function(s, r){ return s + roomPerimeter(r); }, 0);
+  var pts = (j.symbols || []).length;
+  return '<div class="st-canvas">' +
+    '<div id="planwrap" style="width:100%;height:100%">' +
+      '<svg class="plansvg" id="plansvg" viewBox="' + b.x + ' ' + b.y + ' ' + b.w + ' ' + b.h + '" preserveAspectRatio="xMidYMid meet">' +
+        '<defs><pattern id="stgrid" width="0.5" height="0.5" patternUnits="userSpaceOnUse">' +
+          '<path d="M0.5 0H0V0.5" fill="none" stroke="#e7e2d7" stroke-width="0.012"/></pattern></defs>' +
+        '<rect x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '" fill="url(#stgrid)"/>' +
+        '<g id="planroot">' + planLandSvg(j) +
+          '<g id="roomslayer">' + stRoomsSvg(j) + '</g>' +
+          '<g class="symlayer">' + stSymbolsSvg(j) + '</g>' +
+          '<g id="tapelayer" pointer-events="none">' + stTapeSvg() + '</g>' +
+        '</g>' +
+      '</svg>' +
+    '</div>' +
+    '<div class="st-tools">' +
+      '<button onclick="stAddSheet()">' + ICON.plus + '<span>إضافة حاتط / نقطة</span></button>' +
+      '<button onclick="stDims()">' + ICON.pen + '<span>تعديل مقاس</span></button>' +
+      '<button class="' + (ST.tapeOn ? 'on' : '') + '" onclick="stTape()">' + ICON.ruler + '<span>شريط قياس</span></button>' +
+      '<button class="' + (ST.move ? 'on' : '') + '" onclick="stMove()">' + ST_MOVE_ICON + '<span>تحريك</span></button>' +
+    '</div>' +
+    '<div class="st-nums">' +
+      '<span><i>المساحة:</i> ' + m2(roomsArea(j)) + ' م²</span>' +
+      '<span><i>المحيط:</i> ' + m2(per) + ' م</span>' +
+      '<span>' + stSymbolsCountTxt(pts) + '</span>' +
+    '</div>' +
+  '</div>';
+}
+
+/* أوضة بشكل الموكاب: حيطة بخطين، مقاسات بره الأوضة، والاسم والمساحة والارتفاع والمحيط في النص */
+function stRoomsSvg(j){
+  var rooms = j.rooms || [];
+  return rooms.map(function(r){ return stRoomBlock(j, r); }).join('') + stDimsSvg(j);
+}
+
+function stRoomBlock(j, r){
+  var x = num(r.x), y = num(r.y), w = num(r.w), d = num(r.d);
+  var sel = (PLAN.selRoom === r.id);
+  var warn = roomOutsideLand(j, r) || !!roomClashName(j, r);
+  var t = Math.min(0.11, Math.min(w, d) / 8);
+  var out = '<g class="planroom" data-room="' + r.id + '" style="cursor:' + (ST.move ? 'move' : 'pointer') + '">' +
+    '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + d + '" fill="' + (warn ? '#fdecea' : '#ffffff') + '" stroke="#0a5236" stroke-width="0.022"/>' +
+    '<rect x="' + (x + t) + '" y="' + (y + t) + '" width="' + Math.max(0.02, w - 2 * t) + '" height="' + Math.max(0.02, d - 2 * t) + '" fill="none" stroke="#0a5236" stroke-width="0.022"/>' +
+    (sel ? '<rect x="' + (x - 0.08) + '" y="' + (y - 0.08) + '" width="' + (w + 0.16) + '" height="' + (d + 0.16) + '" fill="none" stroke="#C97A2B" stroke-width="0.03" rx="0.05"/>' : '') +
+    stCenterSvg(r) + '</g>';
+  return out;
+}
+
+function stCenterSvg(r){
+  var x = num(r.x), y = num(r.y), w = num(r.w), d = num(r.d);
+  var cx = x + w / 2, cy = y + d / 2;
+  var area = w * d, per = roomPerimeter(r), hh = num(r.h) || 2.8;
+  var name = r.name || 'مكان';
+  /* الخط بيتصغّر لحد ما السطر يدخل جوّه الأوضة — عشان مفيش كلام يطلع برّه ولا يركب على كلام */
+  function fit(txt, maxFs, cap){
+    var byW = w * 0.92 / Math.max(1, String(txt).length * 0.56);
+    return Math.min(maxFs, cap, byW);
+  }
+  var l1 = 'المساحة: ' + m2(area) + ' م² · الارتفاع: ' + m2(hh) + ' م';
+  var l2 = 'المحيط: ' + m2(per) + ' م';
+  var fsName = fit(name, Math.min(0.32, Math.min(w, d) * 0.17), 0.32);
+  var fs1 = fit(l1, 0.17, 0.17), fs2 = fit(l2, 0.17, 0.17);
+  /* أوضة صغيرة: سطور أقصر بدل ما الكلام يبقى مش مقروء */
+  if(fs1 < 0.105){
+    l1 = m2(area) + ' م² · ' + m2(hh) + ' م';
+    fs1 = fit(l1, 0.15, 0.15);
+  }
+  if(fs2 < 0.105){
+    l2 = 'محيط ' + m2(per) + ' م';
+    fs2 = fit(l2, 0.15, 0.15);
+  }
+  var fsD = Math.min(fs1, fs2);
+  var showLines = (d >= 1.7);
+  var out = '<text pointer-events="none" x="' + cx + '" y="' + (cy - fsName * (showLines ? 1.0 : 0.2)) + '" font-size="' + fsName + '" text-anchor="middle" fill="#173c37" font-family="Tahoma, sans-serif" font-weight="800">' + esc(name) + '</text>';
+  if(showLines){
+    out += '<text pointer-events="none" x="' + cx + '" y="' + (cy + fsName * 0.1) + '" font-size="' + fs1 + '" text-anchor="middle" fill="#5b6b66" font-family="Tahoma, sans-serif">' + l1 + '</text>' +
+      '<text pointer-events="none" x="' + cx + '" y="' + (cy + fsName * 0.1 + fsD * 1.9) + '" font-size="' + fs2 + '" text-anchor="middle" fill="#5b6b66" font-family="Tahoma, sans-serif">' + l2 + '</text>';
+  }
+  return out;
+}
+function stDimsSvg(j){
+  var rooms = j.rooms || [];
+  if(!rooms.length) return '';
+  var gap = 0.42, out = '';
+  function shared(r, side){
+    return rooms.some(function(o){
+      if(o.id === r.id) return false;
+      var ox = num(o.x), oy = num(o.y), ow = num(o.w), od = num(o.d);
+      var x = num(r.x), y = num(r.y), w = num(r.w), d = num(r.d);
+      var ox2 = ox + ow, oy2 = oy + od, x2 = x + w, y2 = y + d;
+      if(side === 't') return Math.abs(oy2 - y) < 0.03 && ox < x2 - 0.03 && ox2 > x + 0.03;
+      if(side === 'b') return Math.abs(oy - y2) < 0.03 && ox < x2 - 0.03 && ox2 > x + 0.03;
+      if(side === 'l') return Math.abs(ox2 - x) < 0.03 && oy < y2 - 0.03 && oy2 > y + 0.03;
+      return Math.abs(ox - x2) < 0.03 && oy < y2 - 0.03 && oy2 > y + 0.03;
+    });
+  }
+  rooms.forEach(function(r){
+    var x = num(r.x), y = num(r.y), w = num(r.w), d = num(r.d);
+    if(!shared(r, 't')) out += stDim(x, y - gap, x + w, y - gap, m2(w) + ' م', 'h', -0.13);
+    if(!shared(r, 'b')) out += stDim(x, y + d + gap, x + w, y + d + gap, m2(w) + ' م', 'h', 0.24);
+    if(!shared(r, 'l')) out += stDim(x - gap, y, x - gap, y + d, m2(d) + ' م', 'v', -0.13);
+    if(!shared(r, 'r')) out += stDim(x + w + gap, y, x + w + gap, y + d, m2(d) + ' م', 'v', 0.24);
+  });
+  return '<g pointer-events="none" id="dimlayer">' + out + '</g>';
+}
+
+function stDim(x1, y1, x2, y2, label, dir, off){
+  var tick = 0.09;
+  var line = '<path d="M' + x1 + ' ' + y1 + 'L' + x2 + ' ' + y2 + '" stroke="#8aa39c" stroke-width="0.014"/>';
+  var t1, t2, tx, ty, rot = 0;
+  if(dir === 'h'){
+    t1 = '<path d="M' + x1 + ' ' + (y1 - tick) + 'V' + (y1 + tick) + '" stroke="#8aa39c" stroke-width="0.014"/>';
+    t2 = '<path d="M' + x2 + ' ' + (y2 - tick) + 'V' + (y2 + tick) + '" stroke="#8aa39c" stroke-width="0.014"/>';
+    tx = (x1 + x2) / 2; ty = y1 + off;
+  } else {
+    t1 = '<path d="M' + (x1 - tick) + ' ' + y1 + 'H' + (x1 + tick) + '" stroke="#8aa39c" stroke-width="0.014"/>';
+    t2 = '<path d="M' + (x2 - tick) + ' ' + y2 + 'H' + (x2 + tick) + '" stroke="#8aa39c" stroke-width="0.014"/>';
+    tx = x1 + off; ty = (y1 + y2) / 2; rot = -90;
+  }
+  return line + t1 + t2 +
+    '<text x="' + tx + '" y="' + ty + '" font-size="0.2" text-anchor="middle" fill="#41524e" font-family="Tahoma, sans-serif" font-weight="700"' +
+    (rot ? ' transform="rotate(' + rot + ' ' + tx + ' ' + ty + ')"' : '') + '>' + label + '</text>';
+}
+
+/* ---------- رسم الرموز في المحطة: الباب والشباك على الحيطة، والليبل جوّه الأوضة ---------- */
+function stRoomOf(rooms, x, y){
+  var inside = roomOfPointIn(rooms, x, y);
+  if(inside) return inside;
+  var best = null, bd = 1e9;
+  rooms.forEach(function(r){
+    var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+    var cx = Math.min(Math.max(x, x0), x1), cy = Math.min(Math.max(y, y0), y1);
+    var d = Math.hypot(x - cx, y - cy);
+    if(d < bd){ bd = d; best = r; }
+  });
+  return best;
+}
+/* على أنهي حيطة من الأوضة، وناحية جوّه الأوضة */
+function stSideOf(r, x, y){
+  var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+  var cands = [
+    {side: 't', d: Math.abs(y - y0), nx: 0, ny: 1},
+    {side: 'b', d: Math.abs(y - y1), nx: 0, ny: -1},
+    {side: 'l', d: Math.abs(x - x0), nx: 1, ny: 0},
+    {side: 'r', d: Math.abs(x - x1), nx: -1, ny: 0}
+  ].sort(function(a, b){ return a.d - b.d; });
+  return cands[0];
+}
+function stLabelFits(rooms, box, placed){
+  var ok = rooms.some(function(r){
+    var x0 = num(r.x) + 0.04, y0 = num(r.y) + 0.04, x1 = num(r.x) + num(r.w) - 0.04, y1 = num(r.y) + num(r.d) - 0.04;
+    return box.x0 >= x0 && box.x1 <= x1 && box.y0 >= y0 && box.y1 <= y1;
+  });
+  if(!ok) return false;
+  return !placed.some(function(p){
+    return !(box.x1 < p.x0 || box.x0 > p.x1 || box.y1 < p.y0 || box.y0 > p.y1);
+  });
+}
+function stLabelBox(x, y, text, fs){
+  var w = fs * 0.60 * String(text).length, h = fs * 1.2;
+  return {x: x, y: y, x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2, w: w, h: h, text: text, fs: fs};
+}
+/* بندوّر على مكان للّيبل جوّه الأوضة، ومش فوق ليبل تاني */
+function stPlaceLabel(rooms, s, sz, text, placed){
+  var x = num(s.x), y = num(s.y);
+  var r = stRoomOf(rooms, x, y);
+  var fs = 0.14;
+  var cands = [];
+  if(r){
+    var cx = num(r.x) + num(r.w) / 2, cy = num(r.y) + num(r.d) / 2;
+    var vx = cx - x, vy = cy - y, L = Math.hypot(vx, vy) || 1;
+    vx /= L; vy /= L;
+    var d0 = sz.h / 2 + 0.18;
+    cands.push([x + vx * d0, y + vy * d0]);
+    cands.push([x + vx * d0 * 1.7, y + vy * d0 * 1.7]);
+    cands.push([x, y + sz.h / 2 + 0.18]);
+    cands.push([x, y - sz.h / 2 - 0.18]);
+    cands.push([x + sz.w / 2 + 0.3, y]);
+    cands.push([x - sz.w / 2 - 0.3, y]);
+  } else {
+    cands.push([x, y + sz.h / 2 + 0.18]);
+  }
+  var fallback = null;
+  for(var i = 0; i < cands.length; i++){
+    var box = stLabelBox(cands[i][0], cands[i][1], text, fs);
+    if(stLabelFits(rooms, box, placed)){ placed.push(box); return box; }
+    if(!fallback && r){
+      var inside = rooms.some(function(rr){
+        var x0 = num(rr.x) + 0.04, y0 = num(rr.y) + 0.04, x1 = num(rr.x) + num(rr.w) - 0.04, y1 = num(rr.y) + num(rr.d) - 0.04;
+        return box.x0 >= x0 && box.x1 <= x1 && box.y0 >= y0 && box.y1 <= y1;
+      });
+      if(inside) fallback = box;
+    }
+  }
+  if(fallback){ placed.push(fallback); return fallback; }
+  return null;
+}
+function stLabelSvg(b){
+  if(!b) return '';
+  return '<text pointer-events="none" x="' + b.x + '" y="' + (b.y + b.fs * 0.36) + '" font-size="' + b.fs + '" text-anchor="middle" fill="#5b6b66" font-family="Tahoma, sans-serif" font-weight="700">' + esc(b.text) + '</text>';
+}
+/* باب: فتحة في الحيطة + الضلفة والقوس جوّه الأوضة */
+function stDoorSvg(rooms, s){
+  var x = num(s.x), y = num(s.y);
+  var r = stRoomOf(rooms, x, y);
+  if(!r) return '';
+  var sz = symSize(s.kind, s.r, s.k || 1, s);
+  var side = stSideOf(r, x, y);
+  var w = Math.min(sz.w, num(r.w) - 0.1, num(r.d) - 0.1);
+  var t = Math.min(0.11, Math.min(num(r.w), num(r.d)) / 8);
+  var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+  var out = '';
+  if(side.side === 't' || side.side === 'b'){
+    var wy = side.side === 't' ? y0 : y1;
+    var iny = side.side === 't' ? 1 : -1;
+    var a = Math.min(Math.max(x - w / 2, x0 + 0.08), x1 - 0.08 - w);
+    out += '<rect x="' + a + '" y="' + (wy - t / 2) + '" width="' + w + '" height="' + (t + 0.02) + '" fill="#ffffff"/>';
+    var hx = a, hy = wy + iny * (t / 2);
+    out += '<path d="M' + hx + ' ' + hy + 'L' + hx + ' ' + (hy + iny * w) + '" stroke="#0a5236" stroke-width="0.025"/>';
+    out += '<path d="M' + hx + ' ' + (hy + iny * w) + 'A' + w + ' ' + w + ' 0 0 ' + (iny > 0 ? 1 : 0) + ' ' + (hx + w) + ' ' + hy + '" fill="none" stroke="#0a5236" stroke-width="0.02" stroke-dasharray="0.1 0.06"/>';
+  } else {
+    var wx = side.side === 'l' ? x0 : x1;
+    var inx = side.side === 'l' ? 1 : -1;
+    var b0 = Math.min(Math.max(y - w / 2, y0 + 0.08), y1 - 0.08 - w);
+    out += '<rect x="' + (wx - t / 2) + '" y="' + b0 + '" width="' + (t + 0.02) + '" height="' + w + '" fill="#ffffff"/>';
+    var gx = wx + inx * (t / 2), gy = b0;
+    out += '<path d="M' + gx + ' ' + gy + 'L' + (gx + inx * w) + ' ' + gy + '" stroke="#0a5236" stroke-width="0.025"/>';
+    out += '<path d="M' + (gx + inx * w) + ' ' + gy + 'A' + w + ' ' + w + ' 0 0 ' + (inx > 0 ? 1 : 0) + ' ' + gx + ' ' + (gy + w) + '" fill="none" stroke="#0a5236" stroke-width="0.02" stroke-dasharray="0.1 0.06"/>';
+  }
+  return out;
+}
+/* شباك: فتحة في الحيطة وتلات خطوط جواها */
+function stWindowSvg(rooms, s){
+  var x = num(s.x), y = num(s.y);
+  var r = stRoomOf(rooms, x, y);
+  if(!r) return '';
+  var sz = symSize(s.kind, s.r, s.k || 1, s);
+  var side = stSideOf(r, x, y);
+  var t = Math.min(0.11, Math.min(num(r.w), num(r.d)) / 8);
+  var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+  var out = '';
+  if(side.side === 't' || side.side === 'b'){
+    var wy = side.side === 't' ? y0 : y1;
+    var a = Math.min(Math.max(x - sz.w / 2, x0 + 0.08), x1 - 0.08 - sz.w);
+    out += '<rect x="' + a + '" y="' + (wy - t / 2) + '" width="' + sz.w + '" height="' + (t + 0.02) + '" fill="#ffffff"/>';
+    [0.2, 0.5, 0.8].forEach(function(k){
+      out += '<path d="M' + a + ' ' + (wy - t / 2 + t * k) + 'H' + (a + sz.w) + '" stroke="#0a5236" stroke-width="0.02"/>';
+    });
+  } else {
+    var wx = side.side === 'l' ? x0 : x1;
+    var b0 = Math.min(Math.max(y - sz.w / 2, y0 + 0.08), y1 - 0.08 - sz.w);
+    out += '<rect x="' + (wx - t / 2) + '" y="' + b0 + '" width="' + (t + 0.02) + '" height="' + sz.w + '" fill="#ffffff"/>';
+    [0.2, 0.5, 0.8].forEach(function(k){
+      out += '<path d="M' + (wx - t / 2 + t * k) + ' ' + b0 + 'V' + (b0 + sz.w) + '" stroke="#0a5236" stroke-width="0.02"/>';
+    });
+  }
+  return out;
+}
+function stSymbolsSvg(j){
+  var rooms = j.rooms || [];
+  var placed = [];
+  /* نص الأوضة محجوز — الليبلات مش بتركب على الاسم والمساحة */
+  rooms.forEach(function(r){
+    var cx = num(r.x) + num(r.w) / 2, cy = num(r.y) + num(r.d) / 2;
+    var hw = num(r.w) * 0.44, hh = Math.min(0.5, num(r.d) * 0.24);
+    placed.push({x: cx, y: cy, x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh});
+  });
+  var art = '', labels = '';
+  (j.symbols || []).forEach(function(s){
+    var sz = symSize(s.kind, s.r, s.k || 1, s);
+    var d = SYMS[s.kind] || {};
+    var nm = d.name || '';
+    if(DOOR_KINDS2[s.kind] || WIN_KINDS2[s.kind]){
+      art += DOOR_KINDS2[s.kind] ? stDoorSvg(rooms, s) : stWindowSvg(rooms, s);
+      /* الليبل جوّه الأوضة جنب الفتحة */
+      var r = stRoomOf(rooms, num(s.x), num(s.y));
+      if(r && nm){
+        var side = stSideOf(r, num(s.x), num(s.y));
+        /* جنب الفتحة على الحيطة نفسها، جوه الأوضة — مش في نص الأوضة فوق الرموز */
+        var ax = side.ny, ay = side.nx;           /* اتجاه موازي للحيطة */
+        var off = sz.w / 2 + 0.28;
+        var cands = [
+          [num(s.x) + ax * off + side.nx * 0.3, num(s.y) + ay * off + side.ny * 0.3],
+          [num(s.x) - ax * off + side.nx * 0.3, num(s.y) - ay * off + side.ny * 0.3],
+          [num(s.x) + side.nx * 0.5, num(s.y) + side.ny * 0.5]
+        ];
+        var box = null;
+        for(var ci = 0; ci < cands.length && !box; ci++){
+          var bx = stLabelBox(cands[ci][0], cands[ci][1], nm, 0.13);
+          if(stLabelFits(rooms, bx, placed)){ placed.push(bx); box = bx; }
+        }
+        if(!box) box = stPlaceLabel(rooms, s, sz, nm, placed);
+        labels += stLabelSvg(box);
+      }
+      return;
+    }
+    var col = (PLAN.hl === s.id) ? '#7c3aed' : '#0f6b46';
+    art += '<g class="plansym" data-id="' + s.id + '" transform="translate(' + num(s.x) + ',' + num(s.y) + ') rotate(' + (num(s.r) || 0) + ')" style="cursor:grab">' +
+      '<rect x="' + (-sz.w / 2) + '" y="' + (-sz.h / 2) + '" width="' + sz.w + '" height="' + sz.h + '" fill="none" stroke="none" pointer-events="all"/>' +
+      '<g fill="none" stroke="' + col + '" stroke-linejoin="round" stroke-linecap="round">' + symArt(s.kind, sz.w, sz.h, 0.02, col) + '</g>' +
+    '</g>';
+    if(nm) labels += stLabelSvg(stPlaceLabel(rooms, s, sz, nm, placed));
+  });
+  return art + '<g pointer-events="none">' + labels + '</g>';
+}
+
+function stTapeSvg(){
+  if(!ST.tape.length) return '';
+  var a = ST.tape[0], b = ST.tape[1];
+  var out = '<circle cx="' + a.x + '" cy="' + a.y + '" r="0.05" fill="#C97A2B"/>';
+  if(!b) return out + '<text x="' + (a.x + 0.12) + '" y="' + (a.y - 0.1) + '" font-size="0.16" fill="#C97A2B" font-family="Tahoma, sans-serif">دوس النقطة التانية</text>';
+  var dist = Math.sqrt(Math.pow(b.x - a.x, 2) + Math.pow(b.y - a.y, 2));
+  return out + '<circle cx="' + b.x + '" cy="' + b.y + '" r="0.05" fill="#C97A2B"/>' +
+    '<path d="M' + a.x + ' ' + a.y + 'L' + b.x + ' ' + b.y + '" stroke="#C97A2B" stroke-width="0.03" stroke-dasharray="0.12 0.08"/>' +
+    '<rect x="' + ((a.x + b.x) / 2 - 0.34) + '" y="' + ((a.y + b.y) / 2 - 0.2) + '" width="0.68" height="0.26" rx="0.08" fill="#fff" stroke="#C97A2B" stroke-width="0.014"/>' +
+    '<text x="' + ((a.x + b.x) / 2) + '" y="' + ((a.y + b.y) / 2 - 0.02) + '" font-size="0.17" text-anchor="middle" fill="#C97A2B" font-family="Tahoma, sans-serif" font-weight="800">' + m2(dist) + ' م</text>';
+}
+
+function stRe(){ if(location.hash === '#/plan/' + ST.jobId + '/' + ST.tab) render(); else go('#/plan/' + ST.jobId + '/' + ST.tab); }
+function stMode(m){ ST.mode = (m === 'photo') ? 'photo' : '2d'; ST.tape = []; ST.tapeOn = false; stRe(); }
+function stTab(t){ ST.tab = t; ST.tape = []; ST.tapeOn = false; stRe(); }
+function stSaveNext(){ try{ saveNow(); }catch(e){} toast('المخطط اتحفظ'); stTab('cost'); }
+
+function stDims(){
+  var j = job(ST.jobId); if(!j) return;
+  var rooms = j.rooms || [];
+  if(!rooms.length){ openManualRooms(ST.jobId); return; }
+  var r = rooms.filter(function(x){ return x.id === PLAN.selRoom; })[0] || rooms[0];
+  PLAN.selRoom = r.id;
+  editRoom(ST.jobId, r.id);
+}
+function stTape(){
+  ST.tapeOn = !ST.tapeOn; ST.tape = [];
+  stRe();
+  toast(ST.tapeOn ? 'دوس نقطتين على المخطط — هيقيس المسافة بينهم' : 'شريط القياس اتقفل');
+}
+function stMove(){
+  ST.move = !ST.move;
+  stRe();
+  toast(ST.move ? 'وضع التحريك: اسحب أي مكان بصباعك' : 'التحريك اتقفل — اللمسة بتحدد المكان بس');
+}
+function stBindTap(){
+  var w = document.getElementById('planwrap');
+  if(!w) return;
+  if(ST.tapeOn) w.onpointerdown = function(ev){ stTapeTap(ev); };
+}
+function stTapeTap(ev){
+  var j = job(ST.jobId); if(!j) return;
+  var p = planPoint(ev);
+  if(ST.tape.length >= 2) ST.tape = [];
+  ST.tape.push({x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100});
+  var layer = document.getElementById('tapelayer');
+  if(layer) layer.innerHTML = stTapeSvg();
+  if(ST.tape.length === 2){
+    var a = ST.tape[0], b = ST.tape[1];
+    var d = Math.sqrt(Math.pow(b.x - a.x, 2) + Math.pow(b.y - a.y, 2));
+    toast('المسافة ' + m2(d) + ' م');
+  }
+}
+
+/* شيت عام */
+function stSheet(title, inner){
+  var old = document.getElementById('stsheet'); if(old) old.remove();
+  var d = document.createElement('div');
+  d.id = 'stsheet';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:80;display:flex;align-items:flex-end';
+  d.innerHTML = '<div style="background:#fff;width:100%;max-width:560px;margin:0 auto;border-radius:18px 18px 0 0;padding:16px;max-height:85vh;overflow:auto">' +
+    '<div class="row"><h2 style="margin:0;font-size:18px">' + title + '</h2>' +
+      '<button class="iconbtn" style="background:#eee;color:#333" onclick="stSheetClose()" aria-label="قفل">' + ICON.close + '</button></div>' +
+    '<div style="margin-top:12px">' + inner + '</div></div>';
+  document.body.appendChild(d);
+}
+function stSheetClose(){ var d = document.getElementById('stsheet'); if(d) d.remove(); }
+
+function stAddSheet(){
+  var j = job(ST.jobId); if(!j) return;
+  stSheet('إضافة حاتط / نقطة',
+    '<div class="morelist">' +
+      '<a href="#" onclick="stSheetClose();openManualRooms(\'' + j.id + '\');return false"><span class="ic">' + ICON.plus + '</span><span>أوضة جديدة<small>بتضيف حيوط المكان بمقاساته</small></span></a>' +
+      '<a href="#" onclick="stSheetClose();stSymbolSheet();return false"><span class="ic">' + ICON.box + '</span><span>رمز / نقطة على المخطط<small>حوض، قاعدة، دش، باب، شباك…</small></span></a>' +
+      '<a href="#" onclick="stSheetClose();go(\'#/land/' + j.id + '\');return false"><span class="ic">' + ICON.plan + '</span><span>مساحة الأرض<small>اختياري — الأرض مش شرط للمخطط</small></span></a>' +
+    '</div>');
+}
+
+function stSymbolSheet(){
+  var j = job(ST.jobId); if(!j) return;
+  var myT = curTrade();
+  stSheet('الرموز' + (myT ? ' — ' + esc(myT) : ''),
+    (myT ? '' : '<div class="wrap trades" style="margin-bottom:8px">' + TRADES.map(function(t){
+      return '<button class="pal-btn ' + (PLAN.trade === t ? 'on' : '') + '" style="flex-direction:row;min-width:auto" onclick="PLAN.trade=\'' + t + '\';PLAN.group=null;stSheetClose();stSymbolSheet()">' + t + '</button>';
+    }).join('') + '</div>') +
+    '<div id="palette" onclick="palClick(event)">' + paletteSvg(PLAN.trade) + '</div>' +
+    '<div class="muted small" style="margin-top:8px">اختار رمز، اقفل الشيت، وبعدين دوس على المخطط في المكان اللي عايزه.</div>');
+}
+
+function stToolsSheet(){
+  var j = job(ST.jobId); if(!j) return;
+  var id = j.id;
+  stSheet('إعدادات المخطط',
+    '<div class="morelist">' +
+      '<a href="#" onclick="stSheetClose();planZoom(1.25);return false"><span class="ic">' + ICON.search + '</span><span>تكبير<small>قرّب على المخطط</small></span></a>' +
+      '<a href="#" onclick="stSheetClose();planZoom(0.8);return false"><span class="ic">' + ICON.search + '</span><span>تصغير<small>بعّد عن المخطط</small></span></a>' +
+      '<a href="#" onclick="stSheetClose();planFit();return false"><span class="ic">' + ICON.plan + '</span><span>ملاءمة الشاشة<small>المخطط كله في النص</small></span></a>' +
+      '<a href="#" onclick="stSheetClose();planTidy();return false"><span class="ic">' + ICON.box + '</span><span>ترتيب تلقائي<small>بيرص الأوض من جديد</small></span></a>' +
+      '<a href="#" onclick="stSheetClose();furnishAllRooms();return false"><span class="ic">' + ICON.jobs + '</span><span>ملء الشقة بالأوض<small>الأوض الجاهزة للمهنة</small></span></a>' +
+      '<a href="#" onclick="stSheetClose();togglePlanLock();return false"><span class="ic">' + ICON.check + '</span><span>' + (PLAN.locked ? 'افتح القفل' : 'قفل المكان') + '<small>مفيش لمسة هتحرك الرموز</small></span></a>' +
+      '<a href="#/view3d/' + id + '" onclick="stSheetClose()"><span class="ic">' + ICON.plan + '</span><span>مخطط 3D<small>شوف المكان وانت واقف فيه</small></span></a>' +
+      '<a href="#/measure/' + id + '" onclick="stSheetClose()"><span class="ic">' + ICON.cam + '</span><span>قياس بالكاميرا<small>AR أو من صورة</small></span></a>' +
+      '<a href="#" onclick="stSheetClose();sharePlanImage(\'' + id + '\');return false"><span class="ic">' + ICON.image + '</span><span>صورة للعميل<small>المخطط كصورة</small></span></a>' +
+    '</div>');
+}
+
+function stSitePhoto(){ ST.mode = 'photo'; stRe(); }
+function stSiteBody(j){
+  if(j.photos && j.photos.measure){
+    return '<div class="st-canvas" style="height:auto">' +
+      '<img class="st-site" src="' + j.photos.measure + '" alt="صورة الموقع" style="border-radius:14px" onclick="openPhotoFull(\'' + j.id + '\')">' +
+    '</div>' +
+    '<div class="st-actions">' +
+      '<button class="btn" onclick="pickPhoto(\'' + j.id + '\',\'measure\')">' + ICON.cam + ' صورة تانية</button>' +
+      '<button class="btn sec" onclick="stMode(\'2d\')">' + ICON.plan + ' ارجع للمخطط</button>' +
+    '</div><input id="phfile" type="file" accept="image/*" capture="environment" style="display:none" onchange="setPhoto(event)">';
+  }
+  return '<div class="st-canvas"><div class="st-empty">' +
+    '<div style="font-size:15px;font-weight:800;color:#173c37">مفيش صورة موقع</div>' +
+    '<div>صوّر المكان عشان تفضل معاك في المشروع.</div>' +
+    '<button class="btn" onclick="pickPhoto(\'' + j.id + '\',\'measure\')">' + ICON.cam + ' صوّر المكان</button>' +
+  '</div></div>' +
+  '<input id="phfile" type="file" accept="image/*" capture="environment" style="display:none" onchange="setPhoto(event)">';
+}
+
+function stCostTab(j){
+  if(!(j.rooms || []).length) return '<div class="st-card"><h3>الخامات والهالك</h3><div class="muted small">لسه مفيش أماكن — الخامات بتتحسب بعد أول قياس.</div></div>';
+  var lines = costLines(j);
+  var total = lines.reduce(function(s, l){ return s + (l.total || 0); }, 0);
+  return '<div class="st-card"><h3>تقدير الخامات</h3>' +
+    '<div class="row"><span class="muted small">الإجمالي</span><span class="money">' + money(total) + '</span></div>' +
+    '<div class="muted small" style="margin-top:4px">صافي + هالك = اللي بتشتريه.</div></div>' +
+    lines.map(function(l){
+      return '<div class="st-card"><div class="row"><div style="flex:1"><b>' + esc(l.label) + '</b>' +
+        '<div class="muted small">صافي ' + wsUnitTxt(l.qty, l.unit) + ' · هالك ' + l.waste + '٪</div></div>' +
+        '<div class="money">' + wsUnitTxt(l.buy, l.unit) + '</div></div>' +
+        '<div class="muted small" style="margin-top:4px">' + (l.price == null ? 'مفيش سعر للوحدة' : money(l.total)) + '</div></div>';
+    }).join('') +
+    '<button class="btn sec" style="width:100%" onclick="go(\'#/cost/' + j.id + '\')">' + ICON.box + ' افتح الخامات بالتفصيل</button>';
+}
+
+function stPayTab(j){
+  var paid = jobPaid(j), price = num(j.price), due = jobDue(j);
+  return '<div class="st-card"><h3>الاتفاق</h3>' +
+    '<form novalidate onsubmit="return stSaveOffer(event)">' +
+      '<label>السعر المتفق عليه (ج.م)</label>' +
+      '<input name="price" type="number" inputmode="decimal" min="0" step="1" value="' + (price || '') + '" placeholder="0">' +
+      '<label>تاريخ البداية</label>' + dateFieldHtml('startDate', j.startDate || '') +
+      '<label>تاريخ النهاية</label>' + dateFieldHtml('endDate', j.endDate || '') +
+      '<button class="btn sec" type="submit">حفظ الاتفاق</button>' +
+    '</form>' +
+    '<div class="row" style="margin-top:10px"><span class="muted">المدفوع</span><span class="money green">' + money(paid) + '</span></div>' +
+    '<div class="row" style="margin-top:6px"><span class="muted">المتبقي</span><span class="money ' + (due > 0 ? 'red' : '') + '">' + money(due) + '</span></div>' +
+  '</div>' + tabPay(j);
+}
+function stSaveOffer(e){
+  e.preventDefault();
+  var f = e.target, j = job(ST.jobId); if(!j) return false;
+  j.price = f.price.value.trim() ? num(f.price.value) : 0;
+  j.startDate = (f.startDate && f.startDate.value) || '';
+  j.endDate = (f.endDate && f.endDate.value) || '';
+  j.date = j.startDate;
+  saveNow(); toast('الاتفاق اتحفظ'); render();
+  return false;
+}
+
+function stRepTab(j){
+  var cost = (j.rooms || []).length ? jobCost(j) : 0, paid = jobPaid(j), price = num(j.price);
+  var st = jobStatus(j);
+  return '<div class="st-card"><h3>ملخص المشروع</h3>' +
+    '<div class="row"><span class="muted">الحالة</span><b>' + jobStatusLabel(j) + '</b></div>' +
+    '<div class="row" style="margin-top:6px"><span class="muted">تاريخ البداية</span><b class="ltr">' + (j.startDate || '—') + '</b></div>' +
+    '<div class="row" style="margin-top:6px"><span class="muted">تاريخ النهاية</span><b class="ltr">' + (j.endDate || '—') + '</b></div>' +
+    '<div class="row" style="margin-top:6px"><span class="muted">الأماكن</span><b>' + (j.rooms || []).length + '</b></div>' +
+    '<div class="row" style="margin-top:6px"><span class="muted">المساحة</span><b>' + m2(roomsArea(j)) + ' م²</b></div>' +
+    '<div class="row" style="margin-top:6px"><span class="muted">تقدير الخامات</span><b class="money">' + money(cost) + '</b></div>' +
+    '<div class="row" style="margin-top:6px"><span class="muted">السعر / المدفوع</span><b class="money">' + money(price) + ' / ' + money(paid) + '</b></div>' +
+    (st === 'overdue' ? '<div class="note-amber" style="margin-top:10px">المشروع متأخر عن تاريخ النهاية.</div>' : '') +
+  '</div>' +
+  '<button class="btn" style="width:100%" onclick="go(\'#/report/' + j.id + '\')">' + ICON.doc + ' افتح التقرير واطبعه</button>' +
+  '<button class="btn sec" style="width:100%;margin-top:8px" onclick="saveTemplate(\'' + j.id + '\')">احفظ المشروع كقالب</button>';
+}
 
 /* ================= المخطط 3D ================= */
 var V3D = null, V3D_LOADING = false, V3D_PENDING = [], V3D_SEL = null, V3D_JOB = null, V3D_WALK = false;
@@ -5132,6 +5689,11 @@ function bindRooms(){
         }
         return;
       }
+      if(PLAN.station && !ST.move){
+        /* المحطة: اللمسة بتحدد المكان بس — التحريك لما «تحريك» يبقى شغال */
+        if(PLAN.selRoom !== id){ PLAN.selRoom = id; redrawRooms(); }
+        return;
+      }
       var p = planPoint(ev);
       PLAN.drag = {room:id, sx:ev.clientX, sy:ev.clientY, moved:false, ox:num(r.x), oy:num(r.y), px:p.x, py:p.y,
         syms:(j.symbols||[]).filter(function(s){ return roomOfPointIn(j, num(s.x), num(s.y)) === r; })
@@ -5144,7 +5706,7 @@ function redrawRooms(){
   var j = job(PLAN.jobId); if(!j) return;
   var layer = document.getElementById('roomslayer');
   if(!layer) return;
-  layer.innerHTML = planRoomsSvg(j) + planWallsSvg(j) + planLabelsSvg(j);
+  layer.innerHTML = PLAN.station ? stRoomsSvg(j) : (planRoomsSvg(j) + planWallsSvg(j) + planLabelsSvg(j));
   bindRooms();
   var ds = document.getElementById('plandsum');
   if(ds && landArea(j) > 0) ds.textContent = landSummary(j);
@@ -5814,7 +6376,7 @@ function redrawSymbols(){
   var old = root.querySelectorAll('.symlayer'); [].forEach.call(old, function(o){ o.remove(); });
   var layer = document.createElementNS('http://www.w3.org/2000/svg','g');
   layer.setAttribute('class','symlayer');
-  layer.innerHTML = planSymbolsSvg(j);
+  layer.innerHTML = PLAN.station ? stSymbolsSvg(j) : planSymbolsSvg(j);
   root.appendChild(layer);
   bindSymbols();
 }
@@ -6795,7 +7357,7 @@ function adminTradePill(){
   }
   var h = location.hash || '';
   var hasChip = !!(document.querySelector('#app .admchip') || document.querySelector('#app .adbar'));
-  var hide = hasChip || /view3d|#\/alu|#\/photo|#\/land/.test(h);
+  var hide = hasChip || /view3d|#\/alu|#\/photo|#\/land|#\/plan/.test(h);
   if(!el){
     el = document.createElement('button');
     el.id = 'admtrade';

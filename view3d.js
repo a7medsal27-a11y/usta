@@ -140,6 +140,43 @@ function contactShadow(w, d){
 }
 
 /* ---------------------------- لافتة على الأرض ---------------------------- */
+/* اللافتات بحجم ثابت على الشاشة: بتكبر مع البعد عشان تفضل بنفس الحجم مهما قربت */
+const LABELS = [];
+let GLASS = [];
+const LABEL_REF_D = 3.0;
+/* زجاج القطع (زي كابينة الدش): لو الكاميرا لازقة فيه بيغطي الشاشة كلها، فبنشيله وهي قريبة */
+function collectGlass(){
+  GLASS = [];
+  if(!S) return;
+  S.fixG.traverse(function(o){
+    if(o.isMesh && o.material && o.material.transparent && o.material.opacity < 0.9) GLASS.push(o);
+  });
+}
+function updateGlassNear(){
+  if(!S || !GLASS.length) return;
+  const cam = S.camera.position;
+  for(let i = 0; i < GLASS.length; i++){
+    const e = GLASS[i].matrixWorld.elements;
+    const dx = cam.x - e[12], dz = cam.z - e[14];
+    GLASS[i].visible = (dx * dx + dz * dz) > 0.6 * 0.6;
+  }
+}
+
+function updateLabelScales(){
+  if(!S) return;
+  const cam = S.camera.position;
+  for(let i = 0; i < LABELS.length; i++){
+    const sp = LABELS[i];
+    if(!sp.userData.base) continue;
+    const d = Math.max(0.6, cam.distanceTo(sp.position));
+    /* الاسم بيتقري بنفس الحجم على الشاشة — بنحده عشان ما يكبّرشش وهو جنبك */
+    const f = Math.max(0.55, Math.min(1.5, d / LABEL_REF_D));
+    const rb = sp.userData.room;
+    /* وانت جوه الأوضة الاسم بتاعها بيتشال — مش بيتلزق في وشك */
+    sp.visible = !(rb && cam.x > rb.x0 && cam.x < rb.x1 && cam.z > rb.y0 && cam.z < rb.y1);
+    sp.scale.set(sp.userData.base.w * f, sp.userData.base.h * f, 1);
+  }
+}
 function floorLabel(txt, w, d){
   if(!txt) return null;
   const fs = 72, pad = 20;
@@ -163,6 +200,8 @@ function floorLabel(txt, w, d){
   /* Sprite بتفضل دايمًا في وش الكاميرا، فالكلام بيتقري أفقي مهما لفيت */
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, transparent: true, depthWrite: false, depthTest: false}));
   sp.scale.set(Math.min(h * cv.width / cv.height, w * 0.8), h, 1);
+  sp.userData.base = {w: sp.scale.x, h: sp.scale.y};   /* مقاس اللافتة على بعد ٣ متر */
+  LABELS.push(sp);
   sp.renderOrder = 999;   /* يتفضل فوق الخطوط */
   return sp;
 }
@@ -236,7 +275,8 @@ function buildRoom(job, room, group, mats, SYMS){
 
   const lab = floorLabel(room.name || '', num(room.w), num(room.d));
   if(lab){
-    lab.position.set((x0 + x1) / 2, 1.25, (y0 + y1) / 2);   /* فوق الأرض شوية عشان تتقري */
+    lab.position.set((x0 + x1) / 2, 1.25, (y0 + y1) / 2);
+    lab.userData.room = {x0: x0, y0: y0, x1: x1, y1: y1};   /* فوق الأرض شوية عشان تتقري */
     group.add(lab);
   }
 
@@ -459,6 +499,8 @@ export function buildScene(){
   if(!S) return;
   const st = S;
   clearGroup(st.wallsG); clearGroup(st.fixG); clearGroup(st.openG);
+  LABELS.length = 0;
+  GLASS = [];
   st.fixtures = []; st.byId = {}; st.sel = null;
 
   /* حدود الأرض */
@@ -473,6 +515,7 @@ export function buildScene(){
   buildWalls(st.job, st.wallsG, st.mats, st.SYMS);
   (st.job.symbols || []).forEach(function(sym){ addFixture3D(sym); });
   (st.job.symbols || []).forEach(function(sym){ placeOpening(sym); });
+  collectGlass();
   st.dirty = true;
 }
 
@@ -707,16 +750,73 @@ export function setCam(r, theta, phi){
   updateCam();
 }
 
+/* الأوضة اللي الكاميرا واقفة جواها دلوقتي */
+function roomAtPoint(x, y){
+  const rs = S.job.rooms || [];
+  for(let i = 0; i < rs.length; i++){
+    const r = rs[i];
+    if(x > num(r.x) + 1e-6 && x < num(r.x) + num(r.w) - 1e-6 &&
+       y > num(r.y) + 1e-6 && y < num(r.y) + num(r.d) - 1e-6) return r;
+  }
+  return null;
+}
+/* فيه باب على الحيطة دي قريب من النقطة؟ */
+function doorNearPoint(x, y, tol){
+  tol = tol || 0.75;
+  return (S.job.symbols || []).some(function(sym){
+    if(!DOOR_KINDS[sym.kind]) return false;
+    return Math.hypot(num(sym.x) - x, num(sym.y) - y) < tol;
+  });
+}
+/* أوضة المدخل: أوضة بابها على وش الشقة (أو الصالة، أو أول أوضة) */
+function entryRoom(){
+  const rs = S.job.rooms || [];
+  const doors = (S.job.symbols || []).filter(function(s){ return DOOR_KINDS[s.kind]; });
+  let best = null, bestScore = -1;
+  rs.forEach(function(r){
+    const x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+    let score = 0;
+    doors.forEach(function(sym){
+      const x = num(sym.x), y = num(sym.y);
+      const onTop = Math.abs(y - y0) < 0.2 && x > x0 - 0.2 && x < x1 + 0.2;
+      const onBot = Math.abs(y - y1) < 0.2 && x > x0 - 0.2 && x < x1 + 0.2;
+      const onLeft = Math.abs(x - x0) < 0.2 && y > y0 - 0.2 && y < y1 + 0.2;
+      const onRight = Math.abs(x - x1) < 0.2 && y > y0 - 0.2 && y < y1 + 0.2;
+      if(!(onTop || onBot || onLeft || onRight)) return;
+      /* الحيطة على وش الشقة؟ مفيش أوضة على الناحية التانية */
+      const probe = onTop ? {x: x, y: y0 - 0.2} : onBot ? {x: x, y: y1 + 0.2} : onLeft ? {x: x0 - 0.2, y: y} : {x: x1 + 0.2, y: y};
+      let outside = true;
+      rs.forEach(function(o){
+        if(o === r) return;
+        if(probe.x > num(o.x) && probe.x < num(o.x) + num(o.w) && probe.y > num(o.y) && probe.y < num(o.y) + num(o.d)) outside = false;
+      });
+      if(outside) score += 3;
+    });
+    if(roomKindName(r) === 'hall') score += 1;
+    if(score > bestScore){ bestScore = score; best = r; }
+  });
+  return best || rs[0] || null;
+}
+function roomKindName(r){
+  const n = String((r && r.name) || '');
+  return /(صاله|صالون|معيشه|ريسبشن|انتريه|هول)/.test(n.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه')) ? 'hall' : '';
+}
 export function setWalk(on){
   if(!S) return;
   S.walk = !!on;
   if(S.walk){
-    const r = (S.job.rooms || [])[0] || null;
+    const r = entryRoom();
     const b = bounds();
     if(r){
       const x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
       const cx = (x0 + x1) / 2, cz = (y0 + y1) / 2;
-      const door = (S.job.symbols || []).filter(function(s){ return DOOR_KINDS[s.kind]; })[0] || null;
+      /* الباب بتاع الأوضة دي نفسه (اللي على حيطها) */
+      const door = (S.job.symbols || []).filter(function(s){
+        if(!DOOR_KINDS[s.kind]) return false;
+        const x = num(s.x), y = num(s.y);
+        return (Math.abs(y - y0) < 0.25 || Math.abs(y - y1) < 0.25) && x > x0 - 0.3 && x < x1 + 0.3 ||
+               (Math.abs(x - x0) < 0.25 || Math.abs(x - x1) < 0.25) && y > y0 - 0.3 && y < y1 + 0.3;
+      })[0] || (S.job.symbols || []).filter(function(s){ return DOOR_KINDS[s.kind]; })[0] || null;
       const dxp = door ? num(door.x) : cx, dzp = door ? num(door.y) : y0;
       /* نتجاه الحيط اللي فيه الباب وندخل جوّه */
       let nx = 0, nz = 1;
@@ -724,27 +824,30 @@ export function setWalk(on){
       else if(y1 - dzp <= Math.min(dxp - x0, x1 - dxp)){ nx = 0; nz = -1; }
       else if(dxp - x0 <= x1 - dxp){ nx = 1; nz = 0; }
       else { nx = -1; nz = 0; }
-      /* نقف في الناحية التانية من الأوضة ونبص على الباب */
-      let px = cx, pz = cz;
-      if(nz !== 0){ pz = (nz > 0 ? y1 - 0.55 : y0 + 0.55); }
-      else { px = (nx > 0 ? x1 - 0.55 : x0 + 0.55); }
-      px = Math.min(Math.max(px, x0 + 0.35), x1 - 0.35);
-      pz = Math.min(Math.max(pz, y0 + 0.35), y1 - 0.35);
-      let vx = dxp - px, vz = dzp - pz;
+      /* نبدأ من عند الباب بس مش لازق في حيطة ولا جوّه قطعة:
+         بندوّر على أقرب مكان فاضي في الأوضة (بعيد عن الحيطة ٥٠ سم و٠٫٨٥ م عن أي قطعة) */
+      const margin = 0.5;
+      let best = null, bestScore = 1e9;
+      for(let gx = x0 + margin; gx <= x1 - margin + 1e-6; gx += 0.25){
+        for(let gz = y0 + margin; gz <= y1 - margin + 1e-6; gz += 0.25){
+          let free = true;
+          S.fixtures.forEach(function(f){
+            if(Math.hypot(f.obj.position.x - gx, f.obj.position.z - gz) < 1.0) free = false;
+          });
+          if(!free) continue;
+          const sc = Math.hypot(gx - dxp, gz - dzp);
+          if(sc < bestScore){ bestScore = sc; best = {x: gx, z: gz}; }
+        }
+      }
+      let px = best ? best.x : cx, pz = best ? best.z : cz;
+      let vx = cx - px, vz = cz - pz;
+      if(Math.abs(vx) < 0.1 && Math.abs(vz) < 0.1){ vx = -nx; vz = -nz; }
       let vlen = Math.hypot(vx, vz) || 1;
       vx = vx / vlen; vz = vz / vlen;
-      for(let tries = 0; tries < 10; tries++){
-        let clash = false;
-        S.fixtures.forEach(function(f){
-          if(Math.hypot(f.obj.position.x - px, f.obj.position.z - pz) < 0.55) clash = true;
-        });
-        if(!clash) break;
-        px = Math.min(Math.max(px - vx * 0.25, x0 + 0.35), x1 - 0.35);
-        pz = Math.min(Math.max(pz - vz * 0.25, y0 + 0.35), y1 - 0.35);
-      }
       S.pos.set(px, S.eye, pz);
+      S.roomId = r.id;
       S.yaw = Math.atan2(vx, vz);
-      S.pitch = -0.20;
+      S.pitch = -0.12;
     } else if(b){
       S.pos.set((b.x0 + b.x1) / 2, S.eye, (b.y0 + b.y1) / 2);
       S.yaw = Math.PI; S.pitch = -0.06;
@@ -755,21 +858,40 @@ export function setWalk(on){
 
 export function walkStep(dir){
   if(!S || !S.walk) return;
-  const step = 0.30;
+  const step = 0.22;
   const fx = Math.sin(S.yaw), fz = Math.cos(S.yaw);
-  const r = (S.job.rooms || [])[0] || null;
+  const rs = S.job.rooms || [];
+  const cur = rs.filter(function(r){ return r.id === S.roomId; })[0] || roomAtPoint(S.pos.x, S.pos.z) || rs[0];
+  if(!cur) return;
   let nx = S.pos.x + (dir === 'f' ? fx * step : -fx * step);
   let nz = S.pos.z + (dir === 'f' ? fz * step : -fz * step);
-  if(r){
-    /* الحيطة سد: مش بنعدّيها ولا بنخرج من الغرفة */
-    const x0 = num(r.x) + 0.28, y0 = num(r.y) + 0.28;
-    const x1 = num(r.x) + num(r.w) - 0.28, y1 = num(r.y) + num(r.d) - 0.28;
-    nx = Math.min(Math.max(nx, x0), Math.max(x0, x1));
-    nz = Math.min(Math.max(nz, y0), Math.max(y0, y1));
+  const M = 0.26;                       /* مسافة الأمان من الحيطة */
+  const inside = function(r, x, y){
+    return x > num(r.x) + M && x < num(r.x) + num(r.w) - M && y > num(r.y) + M && y < num(r.y) + num(r.d) - M;
+  };
+  if(inside(cur, nx, nz)){
+    S.pos.x = nx; S.pos.z = nz; S.pos.y = S.eye;
+    updateCam();
+    return;
   }
-  S.pos.x = nx;
-  S.pos.z = nz;
-  S.pos.y = S.eye;
+  /* مكانش جوه الأوضة الحالية: يا إما باب لأوضة تانية، يا إما حيطة */
+  const other = roomAtPoint(nx, nz);
+  if(other && other.id !== cur.id){
+    /* نقطة العبور على الحيطة المشتركة */
+    const cx = Math.min(Math.max(nx, num(cur.x) + M), num(cur.x) + num(cur.w) - M);
+    const cz = Math.min(Math.max(nz, num(cur.y) + M), num(cur.y) + num(cur.d) - M);
+    if(doorNearPoint(cx, cz, 0.85) || doorNearPoint(nx, nz, 0.85)){
+      S.pos.x = nx; S.pos.z = nz; S.pos.y = S.eye;
+      S.roomId = other.id;
+      updateCam();
+    }
+    return;                              /* مفيش باب = الحيطة سد */
+  }
+  /* جوه الأوضة نفسها بس على الحد: بنزحلق على الحيطة بدل ما نقف */
+  let sx = S.pos.x, sz = S.pos.z;
+  if(inside(cur, nx, S.pos.z)) sx = nx;
+  if(inside(cur, S.pos.x, nz)) sz = nz;
+  S.pos.x = sx; S.pos.z = sz; S.pos.y = S.eye;
   updateCam();
 }
 
@@ -1144,7 +1266,14 @@ function loop(){
   S.raf = requestAnimationFrame(loop);
   if(S.dirty){
     S.dirty = false;
+    updateLabelScales();
+    updateGlassNear();
     cutaway();
     S.renderer.render(S.scene, S.camera);
   }
+}
+
+/* موضع الكاميرا — بيتستخدم في الاختبارات والتشخيص */
+export function camPos(){
+  return S ? {x: S.pos.x, z: S.pos.z, yaw: S.yaw, room: S.roomId || ''} : null;
 }
