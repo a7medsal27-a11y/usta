@@ -241,6 +241,11 @@ audio{width:100%;margin-top:8px}
 .st-seg button.on{background:#1F6E6A;color:#fff}
 .st-canvas{position:relative;margin:6px 8px 0;border-radius:16px;border:1px solid #e7e2d7;overflow:hidden;height:calc(100vh - 356px);min-height:260px;background-color:#FBFAF6;background-image:linear-gradient(#eceee9 1px,transparent 1px),linear-gradient(90deg,#eceee9 1px,transparent 1px);background-size:26px 26px}
 .st-canvas .plansvg{width:100%;height:100%;display:block;touch-action:none}
+.st-canvas:fullscreen{width:100vw;height:100vh;border:0;border-radius:0;margin:0}
+.st-fs{overflow:hidden}
+.st-fs .st-canvas{position:fixed;inset:0;z-index:95;margin:0;border:0;border-radius:0;width:100vw;height:100vh}
+.st-fs .st-head,.st-fs .st-seg,.st-fs .st-nums,.st-fs .st-actions,.st-fs .st-tabs{display:none!important}
+.st-fs .st-tools{top:14px;right:10px}
 .st-empty .btn{width:auto;flex:0 0 auto;padding:12px 18px}
 .st-tools{position:absolute;right:6px;top:10px;width:48px;display:flex;flex-direction:column;gap:2px;background:rgba(255,255,255,.97);border:1px solid #e7e2d7;border-radius:13px;padding:5px 3px;box-shadow:0 3px 12px rgba(16,40,36,.08);transition:opacity .18s}
 .st-tools button{width:100%;border:0;background:transparent;color:#1F6E6A;font-family:inherit;font-size:8.5px;font-weight:800;line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 1px;border-radius:9px}
@@ -1238,6 +1243,7 @@ var ICON = {
   logo:'<svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.2a3.6 3.6 0 0 0 4.8 4.8l-8.6 8.6a2.3 2.3 0 0 1-3.3 0l-.5-.5a2.3 2.3 0 0 1 0-3.3z"/><path d="M6.5 17.5l-2 2"/><path d="M3.6 6.6l2.6 2.6M9 3.4l1.2 3.4M12.4 8.8l3.4 1.2"/></svg>',
   phone:'<svg class="icons" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.5 2.1L8.1 9.6a16 16 0 0 0 6 6l1.1-1.1a2 2 0 0 1 2.1-.5c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.7 2z"/></svg>',
   search:'<svg class="icons" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>',
+  expand:'<svg class="icons" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 15v5h-5M20 9V4h-5M4 15v5h5"/></svg>',
   more:'<svg class="icons" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
   image:'<svg class="icons" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4 4 3 3-2 4 3"/></svg>'
 };
@@ -4289,7 +4295,7 @@ function viewPlan(id, tab){
   html += '</div>';
   afterRender = function(){
     if(ST.tab === 'meas' && ST.mode === '2d' && rooms.length){
-      stFitView(); bindPlan(); applyTransform(); stBindTap(); stBindZoom();
+      stFsBind(); stFitView(); bindPlan(); applyTransform(); stBindTap(); stBindZoom();
     }
   };
   return html;
@@ -4374,6 +4380,7 @@ function stCanvas(j){
       '<button onclick="stDims()">' + ICON.pen + '<span>تعديل مقاس</span></button>' +
       '<button class="' + (ST.tapeOn ? 'on' : '') + '" onclick="stTape()">' + ICON.ruler + '<span>شريط قياس</span></button>' +
       '<button class="' + (ST.move ? 'on' : '') + '" onclick="stMove()">' + ST_MOVE_ICON + '<span>تحريك</span></button>' +
+      '<button data-fs="1" class="' + (ST_FS.on ? 'on' : '') + '" onclick="stFullscreenToggle()">' + (ST_FS.on ? ICON.close : ICON.expand) + '<span>' + (ST_FS.on ? 'خروج' : 'شاشة كاملة') + '</span></button>' +
     '</div>' +
   '</div>';
 }
@@ -4838,6 +4845,84 @@ function stDims(){
   PLAN.selRoom = r.id;
   editRoom(ST.jobId, r.id);
 }
+/* ===== شاشة كاملة للمخطط (بالعرض لو الموبايل ساعد) ===== */
+var ST_FS = {on:false, zoom:1, tx:0, ty:0, vb:null};
+/* الحالة اللي بترجع زي ما هي — دالة نقية عشان تتختبر */
+function stFsRemember(plan){
+  return {zoom:(plan && plan.zoom) || 1, tx:(plan && plan.tx) || 0, ty:(plan && plan.ty) || 0,
+          vb: (plan && plan.vb) ? {x:plan.vb.x, y:plan.vb.y, w:plan.vb.w, h:plan.vb.h} : null};
+}
+function stFsApply(plan, saved){
+  if(!plan || !saved) return plan;
+  plan.zoom = saved.zoom; plan.tx = saved.tx; plan.ty = saved.ty;
+  return plan;
+}
+function stFullscreenToggle(){ if(ST_FS.on) stFullscreenExit(); else stFullscreenEnter(); }
+/* زرار الدخول/الخروج بيتغيّر مكانه من غير ما نعيد رسم الصفحة (إعادة الرسم بتخرج من الشاشة الكاملة) */
+function stFsButton(){
+  var b = document.querySelector('.st-tools button[data-fs]');
+  if(!b) return;
+  b.classList.toggle('on', ST_FS.on);
+  b.innerHTML = (ST_FS.on ? ICON.close : ICON.expand) + '<span>' + (ST_FS.on ? 'خروج' : 'شاشة كاملة') + '</span>';
+}
+function stFullscreenEnter(){
+  var cv = document.querySelector('.st-canvas');
+  if(!cv) return;
+  var saved = stFsRemember(PLAN);
+  ST_FS.on = true; ST_FS.zoom = saved.zoom; ST_FS.tx = saved.tx; ST_FS.ty = saved.ty; ST_FS.vb = saved.vb;
+  document.documentElement.classList.add('st-fs');
+  try{
+    var p = cv.requestFullscreen ? cv.requestFullscreen() : (cv.webkitRequestFullscreen ? cv.webkitRequestFullscreen() : null);
+    if(p && p.catch) p.catch(function(){});
+  }catch(e){}
+  /* قفل الاتجاه لو مدعوم — لو مش مدعوم (iOS) الشاشة الكاملة بتشتغل عادي */
+  try{
+    if(screen.orientation && screen.orientation.lock){
+      var r = screen.orientation.lock('landscape');
+      if(r && r.catch) r.catch(function(){});
+    }
+  }catch(e){}
+  setTimeout(function(){ if(ST_FS.on){ stFitView(); applyTransform(); } }, 320);
+  stFsButton();
+  toast('شاشة كاملة — لف الموبايل بالعرض لو الشاشة ما اتلفتش لوحدها');
+}
+function stFullscreenExit(quiet){
+  try{
+    if(document.exitFullscreen) document.exitFullscreen();
+    else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
+  }catch(e){}
+  stFsCleanup(quiet);
+}
+/* التنضيف: بيتنادى من أي طريق خروج — الزر، Esc، زر رجوع الأندرويد، أو خروج النظام */
+function stFsCleanup(quiet){
+  var was = ST_FS.on;
+  ST_FS.on = false;
+  document.documentElement.classList.remove('st-fs');
+  try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+  stSheetClose();
+  stFsApply(PLAN, {zoom:ST_FS.zoom, tx:ST_FS.tx, ty:ST_FS.ty});
+  stFsButton();
+  setTimeout(function(){
+    stFitView(); applyTransform(); stFsButton();
+    if(was && !quiet) toast('رجعت للشاشة العادية');
+  }, 220);
+}
+function stFsBind(){
+  if(ST_FS_BOUND) return;
+  ST_FS_BOUND = true;
+  document.addEventListener('fullscreenchange', function(){
+    if(!document.fullscreenElement && ST_FS.on) stFsCleanup(true);
+  });
+  document.addEventListener('webkitfullscreenchange', function(){
+    if(!document.fullscreenElement && !document.webkitFullscreenElement && ST_FS.on) stFsCleanup(true);
+  });
+  window.addEventListener('popstate', function(){ if(ST_FS.on) stFullscreenExit(true); });
+  /* أي تغيير في مقاس الشاشة (لف الموبايل أو خروج من الشاشة الكاملة) بيعيد ضبط الرسم */
+  var refit = function(){ if(document.querySelector('.st-canvas')){ stFitView(); applyTransform(); } };
+  window.addEventListener('orientationchange', function(){ setTimeout(refit, 250); });
+  window.addEventListener('resize', function(){ setTimeout(refit, 120); });
+}
+var ST_FS_BOUND = false;
 function stTape(){
   ST.tapeOn = !ST.tapeOn; ST.tape = [];
   stRe();
@@ -4877,7 +4962,7 @@ function stSheet(title, inner){
     '<div class="row"><h2 style="margin:0;font-size:18px">' + title + '</h2>' +
       '<button class="iconbtn" style="background:#eee;color:#333" onclick="stSheetClose()" aria-label="قفل">' + ICON.close + '</button></div>' +
     '<div style="margin-top:12px">' + inner + '</div></div>';
-  document.body.appendChild(d);
+  (document.fullscreenElement || document.body).appendChild(d);
 }
 function stSheetClose(){ var d = document.getElementById('stsheet'); if(d) d.remove(); }
 

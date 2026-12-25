@@ -159,6 +159,26 @@ function runTests() {
   const tinyW = C.openingWallFor({ rooms: [tiny] }, 0.2, 0.2);
   ok('أوضة أصغر من نص متر ما بتكسرش السحب', !!tinyW && tinyW.side, JSON.stringify(tinyW));
 
+  /* ===== ٣د) ١.٥٤.١: الشاشة الكاملة بترجّع الحالة زي ما كانت ===== */
+  C = ctx();
+  run(C, ['stFsRemember', 'stFsApply']);
+  const plan0 = { zoom: 1.7, tx: -0.35, ty: 0.12, vb: { x: -1.2, y: -0.8, w: 6.4, h: 4.2 } };
+  const saved0 = C.stFsRemember(plan0);
+  ok('الشاشة الكاملة بتحفظ الزووم والتمركز والـviewBox',
+    saved0.zoom === 1.7 && saved0.tx === -0.35 && saved0.ty === 0.12 &&
+    saved0.vb.w === 6.4 && saved0.vb.x === -1.2, JSON.stringify(saved0));
+  const plan1 = { zoom: 1, tx: 0, ty: 0, vb: { x: 0, y: 0, w: 3, h: 2 } };
+  C.stFsApply(plan1, saved0);
+  ok('الخروج بيرجّع نفس الزووم والتمركز',
+    plan1.zoom === 1.7 && plan1.tx === -0.35 && plan1.ty === 0.12, JSON.stringify(plan1));
+  C.stFsApply(plan1, saved0);
+  ok('تنضيف تاني مش بيغيّر حاجة', plan1.zoom === 1.7 && plan1.tx === -0.35 && plan1.ty === 0.12);
+  ok('حفظ من غير vb ما بيكسرش', (function () {
+    const sv = C.stFsRemember({ zoom: 2 });
+    return sv.zoom === 2 && sv.tx === 0 && sv.vb === null;
+  })());
+  ok('apply من غير حفظ ما بيكسرش', C.stFsApply({ zoom: 1 }, null).zoom === 1);
+
   /* ===== ٤-٧) معادلات البنود ===== */
   C = ctx();
   run(C, AREA_FNS.concat(['tradeItems']), AREA_VARS.concat(['TRADE_ITEMS', 'TRADE_MAP']));
