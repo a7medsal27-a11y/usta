@@ -244,7 +244,7 @@ audio{width:100%;margin-top:8px}
 .st-canvas:fullscreen{width:100vw;height:100vh;border:0;border-radius:0;margin:0}
 .st-fs{overflow:hidden}
 .st-fs .st-canvas{position:fixed;inset:0;z-index:95;margin:0;border:0;border-radius:0;width:100vw;height:100vh}
-.st-fs .st-head,.st-fs .st-seg,.st-fs .st-nums,.st-fs .st-actions,.st-fs .st-tabs{display:none!important}
+.st-fs .st-head,.st-fs .st-seg,.st-fs .st-nums,.st-fs .st-actions,.st-fs .st-tabs,.st-fs .st-quick,.st-fs .st-hint{display:none!important}
 .st-fs .st-tools{top:14px;right:10px}
 .st-empty .btn{width:auto;flex:0 0 auto;padding:12px 18px}
 .st-tools{position:absolute;right:6px;top:10px;width:48px;display:flex;flex-direction:column;gap:2px;background:rgba(255,255,255,.97);border:1px solid #e7e2d7;border-radius:13px;padding:5px 3px;box-shadow:0 3px 12px rgba(16,40,36,.08);transition:opacity .18s}
@@ -256,6 +256,12 @@ audio{width:100%;margin-top:8px}
 .st-zoom.on{opacity:1}
 .st-nums{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:nowrap;width:max-content;max-width:94%;margin:8px auto 0;background:rgba(255,255,255,.97);border:1px solid #e7e2d7;border-radius:999px;padding:6px 13px;font-size:11px;font-weight:800;color:#1F6E6A}
 .st-nums i{font-style:normal;color:#8a9a96;font-weight:700}
+.st-quick{display:flex;gap:4px;overflow:hidden;padding:8px 7px 0}
+.st-quick button{flex:1 1 auto;min-width:0;border:1px solid #e7e2d7;background:#fff;border-radius:999px;padding:7px 4px;font-family:inherit;font-size:11px;font-weight:800;color:#1F6E6A;white-space:nowrap;text-align:center;line-height:1.1}
+.st-quick button.on{background:#1F6E6A;color:#fff;border-color:#1F6E6A}
+.st-quick button.soon{color:#a9b3ae;background:#f4f2ed;border-style:dashed}
+.st-quick button small{display:block;font-size:9px;font-weight:700;line-height:1.05}
+.st-hint{margin:8px 10px 0;font-size:11.5px;color:#7b8a85;text-align:center}
 .st-nums .sep{color:#d7d2c6;font-weight:400}
 .st-actions{display:flex;gap:8px;background:#fff;border:1px solid #e7e2d7;border-radius:16px;padding:8px;margin:8px 8px 0;box-shadow:0 2px 10px rgba(16,40,36,.05)}
 .st-actions .btn{flex:1;min-height:44px;font-size:14px;border-radius:11px}
@@ -635,7 +641,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.54.1';
+var APP_VERSION = '1.54.2';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -4242,7 +4248,7 @@ function viewPlan(id, tab){
   ST.tab = (tab === 'cost' || tab === 'pay' || tab === 'rep') ? tab : 'meas';
   var samePlan = (PLAN.jobId === id);
   PLAN.jobId = id; PLAN.station = true;
-  if(!samePlan){ PLAN.zoom = 1; PLAN.tx = 0; PLAN.ty = 0; PLAN.selRoom = null; PLAN.undo = null; ST.tape = []; ST.tapeOn = false; ST.move = false; }
+  if(!samePlan){ PLAN.zoom = 1; PLAN.tx = 0; PLAN.ty = 0; PLAN.selRoom = null; PLAN.selWall = null; PLAN.undo = null; ST.tape = []; ST.tapeOn = false; ST.move = false; }
   PLAN.pending = null; PLAN.drag = null; PLAN.sel = null; PLAN.hl = null; clearGhost();
   var myT = curTrade();
   var prevT = PLAN.trade;
@@ -4273,6 +4279,8 @@ function viewPlan(id, tab){
     } else {
       html += stCanvas(j);
       html += stNumsBar(j);
+      html += stQuickAdd(j);
+      html += '<div class="st-hint">اضغط على أي رقم لتعديل المقاس فورًا</div>';
     }
     html += '<div class="st-actions">' +
       '<button class="btn st-orange" onclick="stDims()">' + ICON.pen + ' تعديل الأبعاد</button>' +
@@ -4295,10 +4303,34 @@ function viewPlan(id, tab){
   html += '</div>';
   afterRender = function(){
     if(ST.tab === 'meas' && ST.mode === '2d' && rooms.length){
-      stFsBind(); stFitView(); bindPlan(); applyTransform(); stBindTap(); stBindZoom();
+      stFsBind(); stFitView(); bindPlan(); bindDimChips(); applyTransform(); stBindTap(); stBindZoom();
     }
   };
   return html;
+}
+
+/* صف إضافة سريع تحت المخطط: غرفة، باب، شباك، نقطة مياه */
+function stQuickAdd(j){
+  function on(k){ return PLAN.sel === k ? ' on' : ''; }
+  return '<div class="st-quick">' +
+    '<button onclick="openManualRooms(\'' + j.id + '\')">غرفة +</button>' +
+    '<button class="soon" disabled>غرفة L <small>قريبًا</small></button>' +
+    '<button class="' + on('door').slice(1) + '" onclick="stQuickSym(\'door\')">باب +</button>' +
+    '<button class="' + on('window').slice(1) + '" onclick="stQuickSym(\'window\')">شباك +</button>' +
+    '<button class="' + on('water').slice(1) + '" onclick="stQuickSym(\'water\')">مياه +</button>' +
+  '</div>';
+}
+function stQuickSym(kind){
+  if(!SYMS[kind]) return;
+  stSheetClose();
+  /* مفيش إعادة رسم هنا: الرندر بيفضّي التختيار (viewPlan بتعمل PLAN.sel = null) */
+  PLAN.sel = kind; PLAN.pending = null;
+  updatePlanHint('اتختار ' + SYMS[kind].name + ' — دوس على الحيطة في المكان اللي عايزه.');
+  document.querySelectorAll('.st-quick button[onclick]').forEach(function(b){
+    var m = /stQuickSym\('([^']+)'\)/.exec(b.getAttribute('onclick') || '');
+    b.classList.toggle('on', !!(m && m[1] === kind));
+  });
+  toast('دوس على الحيطة في المكان اللي عايزه');
 }
 
 /* الأرقام في كبسولة صغيرة تحت المخطط — مش شريط بعرض الشاشة */
@@ -4370,6 +4402,7 @@ function stCanvas(j){
         '<g id="planroot">' + planLandSvg(j) +
           '<g id="roomslayer">' + stRoomsSvg(j) + '</g>' +
           '<g class="symlayer">' + stSymbolsSvg(j) + '</g>' +
+          '<g id="dimslayer">' + stDimsSvg(j) + '</g>' +
           '<g id="tapelayer" pointer-events="none">' + stTapeSvg() + '</g>' +
         '</g>' +
       '</svg>' +
@@ -4386,9 +4419,11 @@ function stCanvas(j){
 }
 
 /* أوضة بشكل الموكاب: حيطة بخطين، مقاسات بره الأوضة، والاسم والمساحة والارتفاع والمحيط في النص */
-function stRoomsSvg(j){
+function stRoomsSvg(j, withDims){
   var rooms = j.rooms || [];
-  return rooms.map(function(r){ return stRoomBlock(j, r); }).join('') + stDimsSvg(j);
+  var blocks = rooms.map(function(r){ return stRoomBlock(j, r); }).join('');
+  /* في المحطة الأبعاد ليها طبقة لوحدها فوق الرموز — عشان دوسة الرقم توصل */
+  return blocks + (withDims ? stDimsSvg(j) : '');
 }
 
 function stRoomBlock(j, r){
@@ -4400,10 +4435,23 @@ function stRoomBlock(j, r){
     '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + d + '" fill="' + (warn ? '#fdecea' : '#ffffff') + '" stroke="#0a5236" stroke-width="0.022"/>' +
     '<rect x="' + (x + t) + '" y="' + (y + t) + '" width="' + Math.max(0.02, w - 2 * t) + '" height="' + Math.max(0.02, d - 2 * t) + '" fill="none" stroke="#0a5236" stroke-width="0.022"/>' +
     (sel ? '<rect x="' + (x - 0.08) + '" y="' + (y - 0.08) + '" width="' + (w + 0.16) + '" height="' + (d + 0.16) + '" fill="none" stroke="#C97A2B" stroke-width="0.03" rx="0.05"/>' : '') +
+    stSelWallLine(r) +
     stCenterSvg(r) + '</g>';
   return out;
 }
 
+/* الحيطة المختارة بتتعلّم بخط برتقالي على الحيطة نفسها */
+function stSelWallLine(r){
+  var sw = PLAN.selWall;
+  if(!sw || sw.room !== r.id) return '';
+  var x = num(r.x), y = num(r.y), w = num(r.w), d = num(r.d), a = 0.12;
+  var seg = '';
+  if(sw.side === 't') seg = 'M' + (x + a) + ' ' + y + 'H' + (x + w - a);
+  else if(sw.side === 'b') seg = 'M' + (x + a) + ' ' + (y + d) + 'H' + (x + w - a);
+  else if(sw.side === 'l') seg = 'M' + x + ' ' + (y + a) + 'V' + (y + d - a);
+  else seg = 'M' + (x + w) + ' ' + (y + a) + 'V' + (y + d - a);
+  return '<path d="' + seg + '" stroke="#C97A2B" stroke-width="0.075" stroke-linecap="round" fill="none"/>';
+}
 function stTextDy(r){ return Math.min(0.06, num(r.d) * 0.03); }
 /* أوضة صغيرة مليانة رموز: بنسيب المساحة والمحيط بره الرسمة (موجودين تحت المخطط)
    عشان الليبلات تلاقي مكان جنب رموزها */
@@ -4464,17 +4512,19 @@ function stDimsSvg(j){
       return Math.abs(ox - x2) < 0.03 && oy < y2 - 0.03 && oy2 > y + 0.03;
     });
   }
+  var sel = PLAN.selWall || null;
+  function W(r, side){ return {room:r.id, side:side, sel: !!(sel && sel.room === r.id && sel.side === side)}; }
   rooms.forEach(function(r){
     var x = num(r.x), y = num(r.y), w = num(r.w), d = num(r.d);
-    if(!shared(r, 't')) out += stDim(x, y - gap, x + w, y - gap, m2(w) + ' م', 'h', -0.13);
-    if(!shared(r, 'b')) out += stDim(x, y + d + gap, x + w, y + d + gap, m2(w) + ' م', 'h', 0.24);
-    if(!shared(r, 'l')) out += stDim(x - gap, y, x - gap, y + d, m2(d) + ' م', 'v', -0.13);
-    if(!shared(r, 'r')) out += stDim(x + w + gap, y, x + w + gap, y + d, m2(d) + ' م', 'v', 0.24);
+    if(!shared(r, 't')) out += stDim(x, y - gap, x + w, y - gap, m2(w) + ' م', 'h', -0.13, W(r, 't'));
+    if(!shared(r, 'b')) out += stDim(x, y + d + gap, x + w, y + d + gap, m2(w) + ' م', 'h', 0.24, W(r, 'b'));
+    if(!shared(r, 'l')) out += stDim(x - gap, y, x - gap, y + d, m2(d) + ' م', 'v', -0.13, W(r, 'l'));
+    if(!shared(r, 'r')) out += stDim(x + w + gap, y, x + w + gap, y + d, m2(d) + ' م', 'v', 0.24, W(r, 'r'));
   });
-  return '<g pointer-events="none" id="dimlayer">' + out + '</g>';
+  return '<g id="dimlayer">' + out + '</g>';
 }
 
-function stDim(x1, y1, x2, y2, label, dir, off){
+function stDim(x1, y1, x2, y2, label, dir, off, wall){
   var tick = 0.09;
   var line = '<path d="M' + x1 + ' ' + y1 + 'L' + x2 + ' ' + y2 + '" stroke="#8aa39c" stroke-width="0.014"/>';
   var t1, t2, tx, ty, rot = 0;
@@ -4487,9 +4537,16 @@ function stDim(x1, y1, x2, y2, label, dir, off){
     t2 = '<path d="M' + (x2 - tick) + ' ' + y2 + 'H' + (x2 + tick) + '" stroke="#8aa39c" stroke-width="0.014"/>';
     tx = x1 + off; ty = (y1 + y2) / 2; rot = -90;
   }
-  return line + t1 + t2 +
-    '<text x="' + tx + '" y="' + ty + '" font-size="0.2" text-anchor="middle" fill="#41524e" font-family="Tahoma, sans-serif" font-weight="700"' +
+  var txt = '<text x="' + tx + '" y="' + ty + '" font-size="0.2" text-anchor="middle" fill="' + (wall && wall.sel ? '#ffffff' : '#41524e') + '" font-family="Tahoma, sans-serif" font-weight="700"' +
     (rot ? ' transform="rotate(' + rot + ' ' + tx + ' ' + ty + ')"' : '') + '>' + label + '</text>';
+  /* شريحة الرقم: قابلة للدوس عشان تتعدّل الحيطة من المخطط */
+  var cw = Math.max(0.62, String(label).length * 0.135 + 0.22), ch = 0.34;
+  var chip = '<g class="dimchip" data-wall="' + (wall ? wall.room + ':' + wall.side : '') + '" style="cursor:pointer"' +
+    (rot ? ' transform="rotate(' + rot + ' ' + tx + ' ' + ty + ')"' : '') + '>' +
+    '<rect x="' + (tx - cw / 2) + '" y="' + (ty - ch / 2) + '" width="' + cw + '" height="' + ch + '" rx="0.07" pointer-events="all" fill="' +
+      (wall && wall.sel ? '#C97A2B' : '#FBFAF6') + '" fill-opacity="0.95" stroke="' + (wall && wall.sel ? '#C97A2B' : '#cfc9ba') + '" stroke-width="0.014"/>' +
+    txt + '</g>';
+  return '<g pointer-events="none">' + line + t1 + t2 + '</g>' + (wall ? chip : '<g pointer-events="none">' + txt + '</g>');
 }
 
 /* ---------- رسم الرموز في المحطة: الباب والشباك على الحيطة، والليبل جوّه الأوضة ---------- */
@@ -4857,6 +4914,89 @@ function stFsApply(plan, saved){
   plan.zoom = saved.zoom; plan.tx = saved.tx; plan.ty = saved.ty;
   return plan;
 }
+/* ===== تعديل مقاس حيطة من المخطط ===== */
+var ST_WALL = {v: ''};
+function wallLenOf(r, side){ return (side === 't' || side === 'b') ? num(r.w) : num(r.d); }
+function wallSideTxt(side){ return ({t:'اللي فوق', b:'اللي تحت', l:'الشمال', r:'اليمين'})[side] || ''; }
+function stWallSelect(roomId, side){
+  var j = job(ST.jobId); if(!j) return;
+  var r = (j.rooms || []).filter(function(x){ return x.id === roomId; })[0];
+  if(!r) return;
+  PLAN.selWall = {room:roomId, side:side};
+  PLAN.selRoom = roomId;
+  redrawRooms();
+  stWallSheet();
+}
+function stWallSheet(){
+  var j = job(ST.jobId); if(!j || !PLAN.selWall) return;
+  var r = (j.rooms || []).filter(function(x){ return x.id === PLAN.selWall.room; })[0];
+  if(!r) return;
+  var side = PLAN.selWall.side, cur = wallLenOf(r, side);
+  ST_WALL.v = String(Math.round(cur * 100) / 100);
+  stSheet('تعديل مقاس الحائط المختار',
+    '<div class="row" style="margin-bottom:10px"><span class="muted small">الحائط ' + wallSideTxt(side) + ' — ' + esc(r.name || 'مكان') + '</span>' +
+      '<b class="ltr">' + m2(cur) + ' م</b></div>' +
+    '<div style="display:flex;gap:8px;align-items:center">' +
+      '<button class="btn sec" style="width:auto;flex:0 0 84px;min-height:52px;font-size:15px" onclick="stWallStep(-0.10)">− ٠٫١٠</button>' +
+      '<input id="wallval" inputmode="decimal" value="' + (Math.round(cur * 100) / 100) + '" oninput="ST_WALL.v=this.value" style="flex:1 1 0;min-width:0;width:auto;text-align:center;font-size:22px;font-weight:800;padding:10px;direction:ltr">' +
+      '<button class="btn sec" style="width:auto;flex:0 0 84px;min-height:52px;font-size:15px" onclick="stWallStep(0.10)">+ ٠٫١٠</button>' +
+    '</div>' +
+    '<button class="btn" style="margin-top:12px" onclick="stWallApply()">' + ICON.check + ' حفظ واعتماد المقاس</button>' +
+    '<div class="muted small" style="margin-top:8px">المقاس بيتغيّر في الاتجاه ده بس — المساحة والمحيط بيتحدّثوا على طول.</div>');
+}
+function stWallStep(d){
+  var el = document.getElementById('wallval');
+  var v = parseLen(el ? el.value : ST_WALL.v);
+  if(!(v > 0)) v = parseLen(ST_WALL.v) || 1;
+  var nv = Math.max(0.3, Math.round((v + d) * 100) / 100);
+  ST_WALL.v = String(nv);
+  if(el) el.value = nv;
+}
+/* تغيير مقاس الحيطة على الأوضة — دالة نقية عشان تتختبر */
+function stWallSet(room, side, v){
+  if(!room) return false;
+  var n = parseLen(v);
+  if(!(n > 0)) return false;
+  n = Math.max(0.3, Math.round(n * 100) / 100);
+  if(side === 't' || side === 'b') room.w = n; else room.d = n;
+  room.touched = 1;
+  return true;
+}
+function stWallApply(){
+  var j = job(ST.jobId); if(!j || !PLAN.selWall) return;
+  var r = (j.rooms || []).filter(function(x){ return x.id === PLAN.selWall.room; })[0];
+  if(!r) return;
+  var el = document.getElementById('wallval');
+  var v = parseLen(el ? el.value : ST_WALL.v);
+  if(!(v > 0)){ toast('اكتب مقاس بالمتر (مثال: 3.45)'); return; }
+  if(!stWallSet(r, PLAN.selWall.side, v)){ toast('اكتب مقاس بالمتر (مثال: 3.45)'); return; }
+  var nv = wallLenOf(r, PLAN.selWall.side);
+  var side = PLAN.selWall.side;
+  /* لو المقاس الجديد دخل في أوضة تانية، الشقة تتظبط عليه زي السحب بالظبط */
+  var clash = roomClashName(j, r);
+  var moved = null;
+  if(clash){ try{ moved = reflowAround(j, r); }catch(e){ moved = null; } }
+  saveNow();
+  stSheetClose();
+  render();                     /* المخطط + المساحة + المحيط يتحدّثوا فورًا */
+  PLAN.selWall = {room:r.id, side:side};   /* الحيطة تفضل متعلّمة */
+  if(moved && moved.fits === false) toast(layoutMsg(moved));
+  else if(moved) toast('مقاس الحيطة بقى ' + m2(nv) + ' م والشقة اتظبطت عليه');
+  else toast('مقاس الحيطة بقى ' + m2(nv) + ' م');
+}
+/* دوسة على شريحة الرقم في المخطط */
+function bindDimChips(){
+  document.querySelectorAll('.dimchip').forEach(function(el){
+    el.onpointerdown = function(ev){
+      if(ev.stopPropagation) ev.stopPropagation();
+      var w = String(el.getAttribute('data-wall') || '');
+      if(!w || w.indexOf(':') < 0) return;
+      var p = w.split(':');
+      stWallSelect(p[0], p[1]);
+    };
+  });
+}
+
 function stFullscreenToggle(){ if(ST_FS.on) stFullscreenExit(); else stFullscreenEnter(); }
 /* زرار الدخول/الخروج بيتغيّر مكانه من غير ما نعيد رسم الصفحة (إعادة الرسم بتخرج من الشاشة الكاملة) */
 function stFsButton(){
@@ -4888,8 +5028,9 @@ function stFullscreenEnter(){
 }
 function stFullscreenExit(quiet){
   try{
-    if(document.exitFullscreen) document.exitFullscreen();
-    else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
+    var ex = document.exitFullscreen ? document.exitFullscreen() :
+             (document.webkitExitFullscreen ? document.webkitExitFullscreen() : null);
+    if(ex && ex.catch) ex.catch(function(){});
   }catch(e){}
   stFsCleanup(quiet);
 }
@@ -6420,6 +6561,10 @@ function redrawRooms(){
   var layer = document.getElementById('roomslayer');
   if(!layer) return;
   layer.innerHTML = PLAN.station ? stRoomsSvg(j) : (planRoomsSvg(j) + planWallsSvg(j) + planLabelsSvg(j));
+  if(PLAN.station){
+    var dl = document.getElementById('dimslayer');
+    if(dl){ dl.innerHTML = stDimsSvg(j); bindDimChips(); }
+  }
   bindRooms();
   var ds = document.getElementById('plandsum');
   if(ds && landArea(j) > 0) ds.textContent = landSummary(j);
@@ -12382,7 +12527,7 @@ function repPlanSvg(j){
   var pad = Math.max(b.w, b.h) * 0.10 + 0.25;
   var inner = '';
   /* رسم المحطة نفسه (حيط بخطين ومقاسات واسم) — أوضح من رسم المحرر في التقرير */
-  try{ inner += (typeof stRoomsSvg === 'function' ? stRoomsSvg(j) : planRoomsSvg(j)); }catch(e){ inner += planRoomsSvg(j); }
+  try{ inner += (typeof stRoomsSvg === 'function' ? stRoomsSvg(j, true) : planRoomsSvg(j)); }catch(e){ inner += planRoomsSvg(j); }
   try{ if(typeof stSymbolsSvg === 'function') inner += stSymbolsSvg(j); }catch(e){}
   if(!inner) return '';
   return '<div class="divider"></div><h3>مخطط المشروع</h3>' +

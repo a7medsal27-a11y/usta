@@ -179,6 +179,54 @@ function runTests() {
   })());
   ok('apply من غير حفظ ما بيكسرش', C.stFsApply({ zoom: 1 }, null).zoom === 1);
 
+  /* ===== ٣هـ) ١.٥٤.٢: تعديل مقاس الحيطة من المخطط ===== */
+  C = ctx();
+  run(C, ['stWallSet', 'wallLenOf', 'wallSideTxt', 'parseLen', 'num', 'r2', 'm2', 'm1', 'roomArea', 'roomPerimeter']);
+  const wr = { id: 'r1', name: 'حمام', x: 0, y: 0, w: 3.45, d: 2.8, h: 2.8 };
+  ok('حيطة فوق/تحت بتقيس العرض', C.wallLenOf(wr, 'b') === 3.45 && C.wallLenOf(wr, 't') === 3.45);
+  ok('حيطة شمال/يمين بتقيس الطول', C.wallLenOf(wr, 'l') === 2.8 && C.wallLenOf(wr, 'r') === 2.8);
+  ok('اسم الحيطة بالعربي', C.wallSideTxt('b') === 'اللي تحت' && C.wallSideTxt('l') === 'الشمال');
+  const before = C.roomArea(wr), beforePer = C.roomPerimeter(wr);
+  ok('تعديل الحيطة اللي تحت بيغيّر العرض', C.stWallSet(wr, 'b', 3.75) && wr.w === 3.75 && wr.d === 2.8);
+  ok('المساحة والمحيط بيتحدّثوا بعد التعديل', C.roomArea(wr) > before && C.roomPerimeter(wr) > beforePer,
+    C.roomArea(wr) + ' / ' + before);
+  ok('تعديل الحيطة اليمين بيغيّر الطول', C.stWallSet(wr, 'r', 3.1) && wr.d === 3.1 && wr.w === 3.75);
+  ok('المقاس بيتقرّب لخانتين', C.stWallSet(wr, 'b', '3.456') && wr.w === 3.46, wr.w);
+  ok('مقاس صفر أو نص مرفوض', C.stWallSet(wr, 'b', 0) === false && C.stWallSet(wr, 'b', '') === false);
+  ok('الحد الأدنى ٠٫٣ م', C.stWallSet(wr, 'b', 0.05) && wr.w === 0.3, wr.w);
+  ok('الأوضة بتتعلم كمتعدّلة', wr.touched === 1);
+
+  /* شريحة الرقم على المخطط: ليها data-wall وبتتلوّن لما تتختار */
+  C = ctx();
+  run(C, ['stDim', 'num', 'm2'], ['PLAN']);
+  C.PLAN = {};
+  const chipPlain = C.stDim(0, 0, 3.45, 0, '3.45 م', 'h', -0.13, { room: 'r1', side: 't', sel: false });
+  ok('شريحة المقاس ليها data-wall', chipPlain.indexOf('data-wall="r1:t"') >= 0);
+  ok('الشريحة مش متعلمة بتبقى بلون الورق', chipPlain.indexOf('#FBFAF6') >= 0 && chipPlain.indexOf('#C97A2B') < 0);
+  const chipSel = C.stDim(0, 0, 3.45, 0, '3.45 م', 'h', -0.13, { room: 'r1', side: 't', sel: true });
+  ok('الشريحة المتعلمة بتبقى برتقالي', chipSel.indexOf('#C97A2B') >= 0);
+  const chipV = C.stDim(0, 0, 0, 2.8, '2.80 م', 'v', -0.13, { room: 'r1', side: 'l', sel: true });
+  ok('شريحة الحيطة الرأسية متلفوفة بدوران', chipV.indexOf('rotate(-90') >= 0 && chipV.indexOf('data-wall="r1:l"') >= 0);
+
+  /* ===== ٣و) ١.٥٤.٢: صف الإضافة السريع ===== */
+  C = ctx();
+  run(C, ['stQuickAdd'], ['PLAN', 'ICON', 'SYMS']);
+  C.PLAN = {};
+  const qa = C.stQuickAdd({ id: 'j1' });
+  ok('الصف فيه غرفة', qa.indexOf('غرفة +') >= 0 && qa.indexOf("openManualRooms('j1')") >= 0);
+  ok('الصف فيه باب وشباك ومياه',
+    qa.indexOf("stQuickSym('door')") >= 0 && qa.indexOf("stQuickSym('window')") >= 0 && qa.indexOf("stQuickSym('water')") >= 0);
+  ok('تسميات الصف قصيرة (بتدخل كلها في ٣٩٠ من غير سحب)',
+    qa.indexOf('نقطة مياه') < 0 && qa.indexOf('غرفة مستطيلة') < 0 && (qa.match(/<button/g) || []).length === 5);
+  ok('غرفة L موجودة ومعطّلة ومكتوب قريبًا', /غرفة L <small>قريبًا<\/small>/.test(qa) && qa.indexOf('disabled') >= 0);
+  C.PLAN = { sel: 'window' };
+  ok('الرمز المختار بيتعلّم في الصف', C.stQuickAdd({ id: 'j1' }).indexOf('class="on" onclick="stQuickSym(\'window\')"') >= 0);
+
+  /* ===== ٣ز) التنضيف على الخروج من الشاشة الكاملة ===== */
+  const src2 = readApp();
+  ok('exitFullscreen بيلقط الـpromise بدل ما يسيبها', /exitFullscreen \(document\.exitFullscreen/.test(src2) === false &&
+    /if\(ex && ex\.catch\) ex\.catch\(function\(\)\{\}\);/.test(src2));
+
   /* ===== ٤-٧) معادلات البنود ===== */
   C = ctx();
   run(C, AREA_FNS.concat(['tradeItems']), AREA_VARS.concat(['TRADE_ITEMS', 'TRADE_MAP']));
