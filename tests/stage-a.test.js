@@ -116,6 +116,49 @@ function runTests() {
     return C.symsFor('نجارة', g).length > 0;
   }), C.groupsFor('نجارة').join(','));
 
+  /* ===== ٣ج) ١.٥٤.١: سحب الباب/الشباك على الحيطة ===== */
+  C = ctx();
+  run(C, ['openingWallFor', 'snapOpeningToWall', 'openingOff', 'openingPos', 'openingLen', 'r2', 'num', 'roomOfPointIn'],
+    ['DOOR_KINDS2', 'WIN_KINDS2']);
+  const roomA = { id: 'r1', name: 'أوضة', x: 0, y: 0, w: 4, d: 3, h: 2.8 };
+  const jA = { rooms: [roomA], symbols: [] };
+  const dr = { id: 'd1', kind: 'door', x: 1.2, y: 3, r: 0, k: 1 };
+  jA.symbols.push(dr);
+  C.snapOpeningToWall(jA, dr);
+  ok('الباب بيتلزق على الحيطة السفلية عند ١٫٢', dr.wall && dr.wall.side === 'b' && Math.abs(dr.wall.off - 1.2) < 0.02,
+    JSON.stringify(dr.wall));
+  /* (أ) سحب ناحية الركنة الشمال */
+  dr.x = 0.4; dr.y = 3.05;
+  C.snapOpeningToWall(jA, dr);
+  ok('السحب ناحية الركنة بيقلل الـoff', dr.wall.side === 'b' && dr.wall.off < 1.2 && dr.wall.off >= 0.25,
+    JSON.stringify(dr.wall));
+  ok('الباب بيمشي مع الصباع على نفس الحيطة', Math.abs(dr.x - 0.4) < 0.02 && Math.abs(dr.y - 3) < 0.001, dr.x + ',' + dr.y);
+  /* (ب) سحب على الحيطة الشمال */
+  dr.x = 0.05; dr.y = 1.5;
+  C.snapOpeningToWall(jA, dr);
+  ok('السحب على حيطة تانية بيغيّر الـside', dr.wall.side === 'l', JSON.stringify(dr.wall));
+  ok('الـoff بيتحسب من الحيطة الجديدة', Math.abs(dr.wall.off - 1.5) < 0.02, dr.wall.off);
+  ok('الباب وقف على الحيطة الشمال بالظبط', dr.x === 0 && Math.abs(dr.y - 1.5) < 0.02, dr.x + ',' + dr.y);
+  /* (د) مش بيقف في نص الأوضة أبدًا */
+  const mid = { id: 'd2', kind: 'door', x: 2, y: 1.5, r: 0, k: 1 };
+  C.snapOpeningToWall(jA, mid);
+  ok('الباب ما بيقفش في نص الأوضة', mid.x === 0 || mid.x === 4 || mid.y === 0 || mid.y === 3, mid.x + ',' + mid.y);
+  /* (ج) الحفظ وإعادة التحميل */
+  const saved = JSON.parse(JSON.stringify(jA));
+  const dr2 = saved.symbols.filter(function (x) { return x.id === 'd1'; })[0];
+  const back = C.openingPos(saved.rooms[0], dr2.wall.side, dr2.wall.off);
+  ok('الحفظ وإعادة التحميل بيرجّعوا نفس المكان', Math.abs(back.x - dr.x) < 0.02 && Math.abs(back.y - dr.y) < 0.02,
+    JSON.stringify(back) + ' / ' + dr.x + ',' + dr.y);
+  /* الرقم من الشيت لسه شغال وبنفس الحدود */
+  const posA = C.openingPos(roomA, 'b', 1.2);
+  ok('رقم الشيت (١٫٢) لسه بيحط الباب صح', posA.x === 1.2 && posA.y === 3, JSON.stringify(posA));
+  const posEdge = C.openingPos(roomA, 'b', 0.02);
+  ok('الحد ٠٫٢٥ من الركنة لسه شغال', posEdge.x === 0.25, JSON.stringify(posEdge));
+  /* الأوضة الصغيرة ما بتكسرش */
+  const tiny = { id: 'r2', x: 0, y: 0, w: 0.4, d: 0.4, h: 2.8 };
+  const tinyW = C.openingWallFor({ rooms: [tiny] }, 0.2, 0.2);
+  ok('أوضة أصغر من نص متر ما بتكسرش السحب', !!tinyW && tinyW.side, JSON.stringify(tinyW));
+
   /* ===== ٤-٧) معادلات البنود ===== */
   C = ctx();
   run(C, AREA_FNS.concat(['tradeItems']), AREA_VARS.concat(['TRADE_ITEMS', 'TRADE_MAP']));

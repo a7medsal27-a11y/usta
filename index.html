@@ -3140,16 +3140,26 @@ function openingPos(r, side, off){
 function openingWallFor(j, x, y){
   var rooms = j.rooms || [];
   if(!rooms.length) return null;
-  var home = roomOfPointIn(j, x, y);
+  var px = num(x), py = num(y);
+  var home = roomOfPointIn(j, px, py);
   var list = home ? [home].concat(rooms.filter(function(r){ return r.id !== home.id; })) : rooms;
   var best = null, bd = Infinity;
   list.forEach(function(r, idx){
-    var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d), m = 0.25;
-    var cx = Math.min(Math.max(num(x), x0 + m), Math.max(x0 + m, x1 - m));
-    var cy = Math.min(Math.max(num(y), y0 + m), Math.max(y0 + m, y1 - m));
-    var cands = [{side:'t', x:cx, y:y0}, {side:'b', x:cx, y:y1}, {side:'l', x:x0, y:cy}, {side:'r', x:x1, y:cy}];
+    var x0 = num(r.x), y0 = num(r.y), x1 = x0 + num(r.w), y1 = y0 + num(r.d);
+    /* هامش ٠٫٢٥ من كل ركنة، ومعاهوش حائط أقصر من كده */
+    var mx = Math.min(0.25, Math.max(0.02, (x1 - x0) / 2 - 0.02));
+    var my = Math.min(0.25, Math.max(0.02, (y1 - y0) / 2 - 0.02));
+    /* إسقاط الصباع عمودي على كل حيطة، محبوس في حدود الحيطة نفسها — مش منتصفها */
+    var qx = Math.min(Math.max(px, x0 + mx), Math.max(x0 + mx, x1 - mx));
+    var qy = Math.min(Math.max(py, y0 + my), Math.max(y0 + my, y1 - my));
+    var cands = [
+      {side:'t', x:qx, y:y0},
+      {side:'b', x:qx, y:y1},
+      {side:'l', x:x0, y:qy},
+      {side:'r', x:x1, y:qy}
+    ];
     cands.forEach(function(c){
-      var d = Math.hypot(c.x - num(x), c.y - num(y));
+      var d = Math.hypot(c.x - px, c.y - py);
       if(idx === 0) d *= 0.55;          /* المكان اللي النقطة جواه أولى بالباب */
       if(d < bd){ bd = d; best = {room:r, side:c.side, x:c.x, y:c.y}; }
     });
@@ -4778,7 +4788,13 @@ function stSymbolsSvg(j){
   items.forEach(function(it){
     var s = it.s, sz = it.sz;
     if(it.open){
-      art += DOOR_KINDS2[s.kind] ? stDoorSvg(rooms, s) : stWindowSvg(rooms, s);
+      /* الباب والشباك بيتسحبوا زي أي رمز: ملفوفين في plansym بمستطيل لمس */
+      var isDoor = !!DOOR_KINDS2[s.kind];
+      var hw2 = sz.w / 2 + 0.06, hh2 = (isDoor ? Math.max(sz.h, sz.w) : sz.h) / 2 + 0.06;
+      art += '<g class="plansym' + (PLAN.hl === s.id ? ' on' : '') + '" data-id="' + s.id + '" style="cursor:grab">' +
+        '<rect x="' + (it.dp.x - hw2) + '" y="' + (it.dp.y - hh2) + '" width="' + (hw2 * 2) + '" height="' + (hh2 * 2) + '" fill="none" stroke="none" pointer-events="all"/>' +
+        (isDoor ? stDoorSvg(rooms, s) : stWindowSvg(rooms, s)) +
+      '</g>';
       return;
     }
     var col = (PLAN.hl === s.id) ? '#7c3aed' : '#0f6b46';
@@ -7078,6 +7094,9 @@ function redrawSymbols(){
 }
 /* وأنت بتسحب باب أو شباك: المسافة من ركنة الحيطة بتظهر جنبه */
 function stDragLabel(j, root){
+  /* ليبل واحد بس: القديم بيتشال قبل ما نرسم الجديد — مفيش تراكم أثناء السحب */
+  var old = document.getElementById('stdraglbl');
+  if(old && old.parentNode) old.parentNode.removeChild(old);
   var d = PLAN.drag;
   if(!d || !d.sym || !j) return;
   var s = (j.symbols || []).filter(function(x){ return x.id === d.sym; })[0];
@@ -7086,6 +7105,7 @@ function stDragLabel(j, root){
   if(!info) return;
   var txt = m2(info.off) + ' م من ' + wallSideName(info.side);
   var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('id', 'stdraglbl');
   g.setAttribute('pointer-events', 'none');
   var w = Math.max(0.9, txt.length * 0.085);
   g.innerHTML = '<rect x="' + (num(s.x) - w / 2) + '" y="' + (num(s.y) - 0.62) + '" width="' + w + '" height="0.3" rx="0.08" fill="#12211f" opacity="0.88"/>' +
