@@ -630,7 +630,7 @@ body::after{ content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 var KEY = 'usta2_v1';
 /* جوه تطبيق أندرويد؟ الجسر الأصلي موجود، أو دي WebView (بصمة ; wv) */
 var IN_APP = (typeof window.UstaNative !== 'undefined') || /;\s*wv\)/i.test(navigator.userAgent);
-var APP_VERSION = '1.54.0';
+var APP_VERSION = '1.54.1';
 var BUILD = 'v';  /* بيتغيّر مع كل نشر عشان المتصفح ما يقراش نسخة قديمة */
 var SCHEMA = 2;
 var DB = null;
@@ -1355,23 +1355,18 @@ function symsFor(trade, group){
     var s = SYMS[k];
     var g = s.group || 'تركيبات';
     if(g !== group) return false;
-    if(s.all) return true;                                        /* الباب والشباك لكل المهن */
-    if(s.trade === 'عام') return g === 'أدوات المخطط';             /* أدوات الرسم في تابها بس */
+    /* الباب والشباك بيترسموا أوتوماتيك مع كل أوضة — مش رموز في شريط أي مهنة */
+    if(s.all) return false;
+    /* أدوات الرسم (ملاحظة وسهم بُعد) لكل المهن — مش رموز شغل */
+    if(s.trade === 'عام') return g === 'أدوات المخطط';
     if(tradeFams(trade).indexOf(s.trade) >= 0) return true;
     /* رموز الإنشائي (عمود/كمرة/فتحة) بتشتغل للمقاولات كمان */
     return canonTrade(trade) === 'مقاولات' && s.trade === 'محارة' && g === 'إنشائي';
   });
 }
 function groupsFor(trade){
-  var g = {};
-  Object.keys(SYMS).forEach(function(k){
-    var s = SYMS[k];
-    var gr = s.group || 'تركيبات';
-    if(s.all) g[gr] = 1;
-    else if(s.trade === 'عام'){ if(gr === 'أدوات المخطط') g[gr] = 1; }
-    else if(tradeFams(trade).indexOf(s.trade) >= 0 || (canonTrade(trade) === 'مقاولات' && gr === 'إنشائي')) g[gr] = 1;
-  });
-  return SYM_GROUPS.filter(function(x){ return g[x]; });
+  /* التابات اللي فيها رمز فعلاً للمهنة دي — مفيش تاب فاضي */
+  return SYM_GROUPS.filter(function(g){ return symsFor(trade, g).length > 0; });
 }
 
 var TRADES = ['سباكة','كهرباء','سيراميك','محارة وجبس ونقاشة','نجارة','تكييف','مقاولات','صيانة','ألوميتال','عام'];

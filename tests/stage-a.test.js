@@ -82,6 +82,40 @@ function runTests() {
   ok('ألوميتال عندها ٥ رموز على الأقل', alu.length >= 5, alu.join(','));
   ok('ألوميتال فيها شباك سحاب وباب مفصلي', alu.indexOf('winslide') >= 0 && alu.indexOf('doorhinge') >= 0, alu.join(','));
 
+  /* ===== ٣ب) ١.٥٤.١: كل مهنة تشوف رموزها بس ===== */
+  const allTrades = C.TRADE_PICK.slice();
+  const leaks = [];
+  allTrades.forEach(function (t) {
+    C.groupsFor(t).forEach(function (g) {
+      C.symsFor(t, g).forEach(function (k) {
+        const s = C.SYMS[k];
+        if (s.all) leaks.push(t + '/' + g + ':all:' + k);
+      });
+    });
+  });
+  ok('مفيش باب ولا شباك في شريط أي مهنة', leaks.length === 0, leaks.join(' | '));
+  const toolsMissing = allTrades.filter(function (t) {
+    const g = C.groupsFor(t);
+    return g.indexOf('أدوات المخطط') < 0 || C.symsFor(t, 'أدوات المخطط').indexOf('note') < 0 ||
+      C.symsFor(t, 'أدوات المخطط').indexOf('dim') < 0;
+  });
+  ok('أدوات الرسم (ملاحظة وسهم) متاحة في كل المهن', toolsMissing.length === 0, toolsMissing.join(','));
+  const sinkTrades = allTrades.filter(function (t) { return C.symsFor(t, 'تركيبات').indexOf('sink') >= 0; });
+  ok('الحوض بيظهر للسباكة بس', sinkTrades.length === 1 && sinkTrades[0] === 'سباكة', sinkTrades.join(','));
+  const colTrades = allTrades.filter(function (t) {
+    return C.groupsFor(t).some(function (g) { return C.symsFor(t, g).indexOf('column') >= 0; });
+  });
+  ok('العمود بيظهر للمحارة والمقاولات بس', colTrades.length === 2 &&
+    colTrades.indexOf('محارة وجبس ونقاشة') >= 0 && colTrades.indexOf('مقاولات') >= 0, colTrades.join(','));
+  ok('تاب إنشائي لسه بيطلع للمحارة', C.groupsFor('محارة وجبس ونقاشة').indexOf('إنشائي') >= 0,
+    C.groupsFor('محارة وجبس ونقاشة').join(','));
+  ok('رموز ألوميتال مش ظاهرة في مهنة تانية', allTrades.filter(function (t) {
+    return t !== 'ألوميتال' && C.groupsFor(t).some(function (g) { return C.symsFor(t, g).indexOf('winslide') >= 0; });
+  }).length === 0);
+  ok('النجارة عندها رموزها من غير تاب تركيبات فاضي', C.groupsFor('نجارة').every(function (g) {
+    return C.symsFor('نجارة', g).length > 0;
+  }), C.groupsFor('نجارة').join(','));
+
   /* ===== ٤-٧) معادلات البنود ===== */
   C = ctx();
   run(C, AREA_FNS.concat(['tradeItems']), AREA_VARS.concat(['TRADE_ITEMS', 'TRADE_MAP']));

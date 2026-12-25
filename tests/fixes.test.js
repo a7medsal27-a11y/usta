@@ -144,21 +144,24 @@ function runTests() {
   vm.runInContext(symBlock, C);
   const sb = C.symsFor('سباكة', 'تركيبات');
   const el = C.symsFor('كهرباء', 'تركيبات');
-  ok('السباكة بتشوف رموزها + باب وشباك', sb.indexOf('toilet') >= 0 && sb.indexOf('door') >= 0 && sb.indexOf('window') >= 0, sb.join(','));
+  ok('السباكة بتشوف رموزها بس (من غير باب وشباك)', sb.indexOf('toilet') >= 0 && sb.indexOf('door') < 0 && sb.indexOf('window') < 0, sb.join(','));
   ok('السباكة مش بتشوف رموز الكهرباء', sb.indexOf('socket') < 0 && sb.indexOf('light') < 0, sb.join(','));
   ok('الكهرباء مش بتشوف رموز السباكة', el.indexOf('toilet') < 0 && el.indexOf('sink') < 0, el.join(','));
   ok('أدوات الرسم (ملاحظة/سهم) مش وسط رموز المهنة', sb.indexOf('note') < 0 && el.indexOf('dim') < 0);
   ok('أدوات الرسم ليها تاب لوحدها', C.groupsFor('سباكة').indexOf('أدوات المخطط') >= 0, C.groupsFor('سباكة').join(','));
-  ok('الباب والشباك موجودين لكل المهن', ['سباكة', 'كهرباء', 'نجارة', 'سيراميك', 'ألوميتال'].every(function (t) {
-    const g = C.groupsFor(t);
-    const tr = C.symsFor(t, 'تركيبات');
-    return g.indexOf('تركيبات') >= 0 && tr.indexOf('door') >= 0 && tr.indexOf('window') >= 0;
+  /* ١.٥٤.١: الباب والشباك مش في شريط أي مهنة — بيترسموا أوتوماتيك مع الأوضة */
+  ok('الباب والشباك مش ظاهرين في شريط أي مهنة', ['سباكة', 'كهرباء', 'نجارة', 'سيراميك', 'ألوميتال', 'مقاولات'].every(function (t) {
+    return C.groupsFor(t).every(function (g) {
+      const l = C.symsFor(t, g);
+      return l.indexOf('door') < 0 && l.indexOf('window') < 0;
+    });
   }));
+  ok('الباب والشباك لسه موجودين كرموز على المخطط', !!C.SYMS.door && !!C.SYMS.window);
   ok('النقاشة بتشوف رموز المحارة (كانت ضايعة)', C.groupsFor('محارة وجبس ونقاشة').indexOf('إنشائي') >= 0 &&
     C.symsFor('محارة وجبس ونقاشة', 'إنشائي').indexOf('column') >= 0, C.groupsFor('محارة وجبس ونقاشة').join(','));
   const aluTr = C.symsFor('ألوميتال', 'تركيبات');
-  ok('مهنة ألوميتال عندها الباب والشباك ورموزها (من ١.٥٤)',
-    aluTr.indexOf('door') >= 0 && aluTr.indexOf('window') >= 0 && aluTr.indexOf('winslide') >= 0 &&
+  ok('مهنة ألوميتال عندها رموزها بس (من ١.٥٤)',
+    aluTr.indexOf('winslide') >= 0 && aluTr.indexOf('door') < 0 && aluTr.indexOf('window') < 0 &&
     aluTr.indexOf('sink') < 0 && aluTr.indexOf('socket') < 0, aluTr.join(','));
 
   /* ===== ٧. الباب والشباك على الحيطة دايماً ===== */
